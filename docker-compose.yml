@@ -1,0 +1,30 @@
+# MySQL 8 for local development. Start with: docker compose up -d
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: seat-five-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      MYSQL_DATABASE: ${DB_NAME:-backend_db}
+      MYSQL_USER: ${DB_USERNAME:-backend_user}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-backend_user}
+      TZ: UTC
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+00:00
+      # Needed so the app user can create triggers while binary logging is on
+      - --log-bin-trust-function-creators=1
+    ports:
+      - "${DB_PORT:-3307}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  mysql_data:

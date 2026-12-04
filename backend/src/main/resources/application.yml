@@ -1,0 +1,39 @@
+spring:
+  application:
+    name: backend_db
+
+  datasource:
+    # Connector/J: treat every connection as UTC and force the session time zone
+    url: "${DB_URL:jdbc:mysql://localhost:3307/backend_db?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true}"
+    username: ${DB_USERNAME:backend_db}
+    password: ${DB_PASSWORD:backend_db}
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate        # Flyway owns the schema; Hibernate only checks it
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+  jackson:
+    time-zone: UTC
+
+app:
+  football-data:
+    base-url: https://api.football-data.org/v4
+    token: ${FOOTBALL_DATA_TOKEN}      # sent as the X-Auth-Token header
+    season: 2026
+    competitions: PL,PD,BL1,SA,FL1
+    request-delay-ms: 6500             # free plan: 10 requests/minute
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
