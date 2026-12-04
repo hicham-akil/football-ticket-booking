@@ -5,8 +5,8 @@ spring:
   datasource:
     # Connector/J: treat every connection as UTC and force the session time zone
     url: "${DB_URL:jdbc:mysql://localhost:3307/backend_db?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true}"
-    username: ${DB_USERNAME:backend_db}
-    password: ${DB_PASSWORD:backend_db}
+    username: ${DB_USERNAME:backend_user}
+    password: ${DB_PASSWORD:backend_pass}
 
   jpa:
     open-in-view: false
