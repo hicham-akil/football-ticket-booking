@@ -27,7 +27,7 @@ spring:
 app:
   football-data:
     base-url: https://api.football-data.org/v4
-    token: ${FOOTBALL_DATA_TOKEN}      # sent as the X-Auth-Token header
+    token: ${FOOTBALL_DATA_TOKEN:}      # sent as the X-Auth-Token header
     season: 2026
     competitions: PL,PD,BL1,SA,FL1
     request-delay-ms: 6500             # free plan: 10 requests/minute
