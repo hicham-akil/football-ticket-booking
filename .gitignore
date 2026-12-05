@@ -1,10 +1,21 @@
+
+# IDE
 .idea/
 *.iml
 .vscode/
+
+# Environment
 .env
+**/.env
+
+# Backend
 backend/target/
 backend/HELP.md
+
+# Frontend
 frontend/node_modules/
 frontend/dist/
+
+# OS
 .DS_Store
 Thumbs.db
