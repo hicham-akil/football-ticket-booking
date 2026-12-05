@@ -24,4 +24,10 @@ public class Competition {
 
     @Column(nullable = false, length = 60)
     private String country;
+
+    public Competition(String code, String name, String country) {
+        this.code = code;
+        this.name = name;
+        this.country = country;
+    }
 }

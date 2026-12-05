@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 import com.backend.enums.OrderStatus;
-import com.backend.enums.PaymentStatus;
+import com.backend.enums.OrderPaymentStatus;
 
 import jakarta.persistence.*;
 import lombok.AccessLevel;
@@ -36,7 +36,7 @@ public class Order {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "payment_status", nullable = false)
-    private PaymentStatus paymentStatus = PaymentStatus.NOT_ATTEMPTED;
+    private OrderPaymentStatus paymentStatus = OrderPaymentStatus.NOT_ATTEMPTED;
 
     @Column(name = "payment_reference", length = 40)
     private String paymentReference;
@@ -55,4 +55,9 @@ public class Order {
 
     @Column(name = "updated_at", insertable = false, updatable = false)
     private LocalDateTime updatedAt;
+
+    public Order(User user, BigDecimal totalAmount) {
+        this.user = user;
+        this.totalAmount = totalAmount;
+    }
 }

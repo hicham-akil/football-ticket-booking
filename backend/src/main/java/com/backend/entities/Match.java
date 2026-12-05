@@ -63,4 +63,14 @@ public class Match {
 
     @Column(name = "updated_at", insertable = false, updatable = false)
     private LocalDateTime updatedAt;
+
+    public Match(Integer apiId, Competition competition, int season,
+                 Team homeTeam, Team awayTeam, LocalDateTime kickoffAt) {
+        this.apiId = apiId;
+        this.competition = competition;
+        this.season = season;
+        this.homeTeam = homeTeam;
+        this.awayTeam = awayTeam;
+        this.kickoffAt = kickoffAt;
+    }
 }

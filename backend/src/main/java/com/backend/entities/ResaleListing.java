@@ -69,7 +69,7 @@ public class ResaleListing {
     @Column(name = "new_qr_token", length = 36)
     private String newQrToken;
 
-    // Generated column: read-only, never written
+    @Setter(AccessLevel.NONE)
     @Column(name = "open_ticket_id", insertable = false, updatable = false)
     private Integer openTicketId;
 
@@ -78,4 +78,10 @@ public class ResaleListing {
 
     @Column(name = "updated_at", insertable = false, updatable = false)
     private LocalDateTime updatedAt;
+
+    public ResaleListing(Ticket ticket, User seller, BigDecimal price) {
+        this.ticket = ticket;
+        this.seller = seller;
+        this.price = price;
+    }
 }

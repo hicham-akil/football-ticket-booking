@@ -49,4 +49,12 @@ public class Seat {
 
     @Column(name = "lock_expires_at")
     private LocalDateTime lockExpiresAt;
+
+    public Seat(Match match, Zone zone, int seatRow, int seatNumber, BigDecimal price) {
+        this.match = match;
+        this.zone = zone;
+        this.seatRow = seatRow;
+        this.seatNumber = seatNumber;
+        this.price = price;
+    }
 }

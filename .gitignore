@@ -1,0 +1,10 @@
+.idea/
+*.iml
+.vscode/
+.env
+backend/target/
+backend/HELP.md
+frontend/node_modules/
+frontend/dist/
+.DS_Store
+Thumbs.db

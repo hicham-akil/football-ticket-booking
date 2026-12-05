@@ -20,7 +20,6 @@ import lombok.Setter;
 @Setter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Ticket {
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
@@ -44,7 +43,6 @@ public class Ticket {
     @Column(nullable = false)
     private TicketStatus status = TicketStatus.VALID;
 
-    // CHAR(36) in MySQL: tell Hibernate so schema validation does not expect VARCHAR
     @JdbcTypeCode(SqlTypes.CHAR)
     @Column(name = "qr_token", nullable = false, length = 36)
     private String qrToken;
@@ -52,7 +50,7 @@ public class Ticket {
     @Column(name = "qr_active", nullable = false)
     private boolean qrActive = true;
 
-    // Generated column: read-only, never written
+    @Setter(AccessLevel.NONE)
     @Column(name = "active_seat_id", insertable = false, updatable = false)
     private Integer activeSeatId;
 
@@ -61,4 +59,12 @@ public class Ticket {
 
     @Column(name = "updated_at", insertable = false, updatable = false)
     private LocalDateTime updatedAt;
+
+    public Ticket(Order order, Seat seat, User owner, BigDecimal originalPrice, String qrToken) {
+        this.order = order;
+        this.seat = seat;
+        this.owner = owner;
+        this.originalPrice = originalPrice;
+        this.qrToken = qrToken;
+    }
 }
