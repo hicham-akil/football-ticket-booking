@@ -45,4 +45,13 @@ public class User {
 
     @Column(name = "updated_at", insertable = false, updatable = false)
     private LocalDateTime updatedAt;
+
+    public User(String lastName, String firstName, String email, String passwordHash, UserRole role) {
+        this.lastName = lastName;
+        this.firstName = firstName;
+        this.email = email;
+        this.passwordHash = passwordHash;
+        this.role = role;
+    }
+
 }
