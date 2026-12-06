@@ -40,6 +40,9 @@ services:
     ports:
       - "8080:8080"
 
+    env_file:
+      - ./backend/.env
+
     environment:
       DB_URL: jdbc:mysql://mysql:3306/backend_db?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
       DB_USERNAME: ${DB_USERNAME:-backend_user}
