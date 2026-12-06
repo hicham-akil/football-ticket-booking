@@ -1,2 +1,2 @@
-﻿/** Package: com.backend.revente.dto */
+/** Package: com.backend.revente.dto */
 package com.backend.revente.dto;

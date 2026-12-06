@@ -1,2 +1,2 @@
-﻿/** Package: com.backend.auth.mapper */
+/** Package: com.backend.auth.mapper */
 package com.backend.auth.mapper;

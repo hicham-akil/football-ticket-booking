@@ -1,2 +1,2 @@
-﻿/** Package: com.backend.place.service */
+/** Package: com.backend.place.service */
 package com.backend.place.service;

@@ -1,2 +1,2 @@
-﻿/** Package: com.backend.commande.controller */
+/** Package: com.backend.commande.controller */
 package com.backend.commande.controller;

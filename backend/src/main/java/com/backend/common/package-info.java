@@ -1,2 +1,2 @@
-﻿/** Package: com.backend.common */
+/** Package: com.backend.common */
 package com.backend.common;

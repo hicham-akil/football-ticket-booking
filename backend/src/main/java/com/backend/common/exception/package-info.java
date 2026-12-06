@@ -1,2 +1,2 @@
-﻿/** Package: com.backend.common.exception */
+/** Package: com.backend.common.exception */
 package com.backend.common.exception;

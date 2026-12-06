@@ -7,8 +7,9 @@ import com.backend.user.repository.UserRepository;
 import jakarta.transaction.Transactional;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
-
+@Service
 public class AuthService{
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;

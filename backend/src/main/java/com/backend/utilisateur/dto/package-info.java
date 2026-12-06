@@ -1,2 +1,2 @@
-﻿/** Package: com.backend.utilisateur.dto */
+/** Package: com.backend.utilisateur.dto */
 package com.backend.utilisateur.dto;
