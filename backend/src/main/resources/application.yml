@@ -1,6 +1,8 @@
 spring:
   application:
     name: backend_db
+  config:
+    import: optional:file:.env[.properties]
 
   datasource:
     # Connector/J: treat every connection as UTC and force the session time zone
@@ -37,5 +39,7 @@ management:
     web:
       exposure:
         include: health,info
+
+
 jwt:
   secret: ${JWT_SECRET}
