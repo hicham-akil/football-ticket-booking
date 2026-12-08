@@ -37,7 +37,8 @@ public class CompetitionService {
         }
 
         Competition saved = competitionRepository.save(competitionMapper.toEntity(request));
-        log.info("Competition created: id={}, code={}", saved.getId(), saved.getCode());
+
+        log.info("Competition created: id: {}, code: {}", saved.getId(), saved.getCode());
         return competitionMapper.toResponse(saved);
     }
 
@@ -76,7 +77,7 @@ public class CompetitionService {
 
         competitionMapper.updateEntity(existing, request);
         Competition updated = competitionRepository.save(existing);
-        log.info("Competition updated: id={}, code={}", updated.getId(), updated.getCode());
+        log.info("Competition updated: id: {}, code: {}", updated.getId(), updated.getCode());
         return competitionMapper.toResponse(updated);
     }
 
@@ -85,6 +86,6 @@ public class CompetitionService {
         Competition competition = competitionRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Competition not found"));
         competitionRepository.delete(competition);
-        log.info("Competition deleted: id={}", id);
+        log.info("Competition deleted: id: {}", id);
     }
 }
