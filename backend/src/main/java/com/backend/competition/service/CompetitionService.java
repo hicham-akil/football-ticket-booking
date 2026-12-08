@@ -1,5 +1,6 @@
 package com.backend.competition.service;
 
+import com.backend.common.response.PagedResponse;
 import com.backend.competition.dto.CompetitionRequest;
 import com.backend.competition.dto.CompetitionResponse;
 import com.backend.competition.entity.Competition;
@@ -7,12 +8,17 @@ import com.backend.competition.mapper.CompetitionMapper;
 import com.backend.competition.repository.CompetitionRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -24,6 +30,7 @@ public class CompetitionService {
     private final CompetitionMapper competitionMapper;
 
     @Transactional
+    @CacheEvict(cacheNames = "competitions", allEntries = true)
     public CompetitionResponse create(CompetitionRequest request) {
         String name = request.name().trim();
         String code = request.code().trim().toUpperCase();
@@ -42,13 +49,15 @@ public class CompetitionService {
         return competitionMapper.toResponse(saved);
     }
 
-    public List<CompetitionResponse> getAll() {
-        return competitionRepository.findAll()
-                .stream()
-                .map(competitionMapper::toResponse)
-                .toList();
+    @Cacheable(
+            cacheNames = "competitions",
+            key = "'page:' + #pageable.pageNumber + ':size:' + #pageable.pageSize + ':sort:' + #pageable.sort.toString()"
+    )
+    public PagedResponse<CompetitionResponse> getAll(Pageable pageable) {
+        return PagedResponse.from(competitionRepository.findAll(pageable).map(competitionMapper::toResponse));
     }
 
+    @Cacheable(cacheNames = "competitions", key = "'id:' + #id")
     public CompetitionResponse getById(Integer id) {
         Competition competition = competitionRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Competition not found"));
@@ -56,6 +65,7 @@ public class CompetitionService {
     }
 
     @Transactional
+    @CacheEvict(cacheNames = "competitions", allEntries = true)
     public CompetitionResponse update(Integer id, CompetitionRequest request) {
         Competition existing = competitionRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Competition not found"));
@@ -82,6 +92,7 @@ public class CompetitionService {
     }
 
     @Transactional
+    @CacheEvict(cacheNames = "competitions", allEntries = true)
     public void delete(Integer id) {
         Competition competition = competitionRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Competition not found"));

@@ -11,7 +11,7 @@ import com.backend.auth.dto.AuthResponse;
 import com.backend.auth.dto.LoginRequest;
 import com.backend.auth.dto.RegisterRequest;
 import com.backend.security.JwtService;
-import com.backend.user.entity.Role;
+import com.backend.user.enums.Role;
 import com.backend.user.entity.User;
 import com.backend.user.repository.UserRepository;
 

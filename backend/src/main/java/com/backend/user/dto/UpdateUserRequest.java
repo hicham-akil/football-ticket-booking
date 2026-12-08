@@ -1,6 +1,6 @@
 package com.backend.user.dto;
 
-import com.backend.user.entity.Role;
+import com.backend.user.enums.Role;
 import jakarta.validation.constraints.*;
 
 public record UpdateUserRequest(

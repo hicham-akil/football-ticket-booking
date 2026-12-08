@@ -1,6 +1,6 @@
 package com.backend.user.repository;
 
-import com.backend.user.entity.Role;
+import com.backend.user.enums.Role;
 import com.backend.user.entity.User;
 import org.springframework.data.jpa.repository.JpaRepository;
 

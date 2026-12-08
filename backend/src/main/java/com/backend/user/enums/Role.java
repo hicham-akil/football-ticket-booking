@@ -1,4 +1,4 @@
-package com.backend.user.entity;
+package com.backend.user.enums;
 
 public enum Role {
   SUPPORTER,

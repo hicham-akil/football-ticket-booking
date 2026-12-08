@@ -1,5 +1,6 @@
 package com.backend.user.entity;
 
+import com.backend.user.enums.Role;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;

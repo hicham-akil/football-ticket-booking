@@ -1,0 +1,26 @@
+package com.backend.match.dto;
+
+import com.backend.match.enums.MatchStatus;
+
+import java.time.LocalDateTime;
+
+public record MatchResponse(
+        Integer id,
+        String competitionCode,
+        String competitionName,
+        Integer season,
+        Integer matchday,
+        String homeTeamName,
+        String homeTeamShortName,
+        String homeTeamCrestUrl,
+        String awayTeamName,
+        String awayTeamShortName,
+        String awayTeamCrestUrl,
+        String stadiumName,
+        String stadiumCity,
+        String stadiumCountry,
+        LocalDateTime kickoffAt,
+        MatchStatus status,
+        boolean published
+) {
+}

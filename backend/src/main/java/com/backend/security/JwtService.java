@@ -8,25 +8,27 @@ import io.jsonwebtoken.security.Keys;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
-import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class JwtService {
 
+    private static final String REVOKED_TOKEN_PREFIX = "jwt:revoked:";
+
     private final JwtProperties jwtProperties;
     private final Clock clock;
-    private final Map<String, Instant> revokedTokens = new ConcurrentHashMap<>();
+    private final StringRedisTemplate redisTemplate;
     private SecretKey signingKey;
 
     @PostConstruct
@@ -62,6 +64,7 @@ public class JwtService {
     public boolean isTokenValid(Claims claims, UserDetails userDetails) {
         return !isTokenRevoked(claims)
                 && userDetails.getUsername().equals(claims.getSubject())
+                && claims.getExpiration() != null
                 && claims.getExpiration().toInstant().isAfter(clock.instant());
     }
 
@@ -69,9 +72,10 @@ public class JwtService {
         Claims claims = parseClaims(token);
         String jti = claims.getId();
         if (jti != null && claims.getExpiration() != null) {
-            Instant now = clock.instant();
-            revokedTokens.entrySet().removeIf(entry -> !entry.getValue().isAfter(now));
-            revokedTokens.put(jti, claims.getExpiration().toInstant());
+            Duration ttl = Duration.between(clock.instant(), claims.getExpiration().toInstant());
+            if (!ttl.isNegative() && !ttl.isZero()) {
+                redisTemplate.opsForValue().set(REVOKED_TOKEN_PREFIX + jti, "1", ttl);
+            }
         }
     }
 
@@ -80,14 +84,6 @@ public class JwtService {
         if (jti == null) {
             return false;
         }
-        Instant expiresAt = revokedTokens.get(jti);
-        if (expiresAt == null) {
-            return false;
-        }
-        if (!expiresAt.isAfter(clock.instant())) {
-            revokedTokens.remove(jti);
-            return false;
-        }
-        return true;
+        return Boolean.TRUE.equals(redisTemplate.hasKey(REVOKED_TOKEN_PREFIX + jti));
     }
 }
