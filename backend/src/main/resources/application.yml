@@ -26,6 +26,11 @@ spring:
   jackson:
     time-zone: UTC
 
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+
 app:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
@@ -35,6 +40,8 @@ app:
     season: 2026
     competitions: PL,PD,BL1,SA,FL1
     request-delay-ms: 6500             # free plan: 10 requests/minute
+    sync-interval-days: 7
+    sync-on-startup-if-empty: true
 
 management:
   endpoints:

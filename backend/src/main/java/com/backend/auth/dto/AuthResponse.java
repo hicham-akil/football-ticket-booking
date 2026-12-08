@@ -1,7 +1,7 @@
 package com.backend.auth.dto;
 
 
-import com.backend.user.entity.Role;
+import com.backend.user.enums.Role;
 
 public record AuthResponse(
         Integer id,

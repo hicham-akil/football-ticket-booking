@@ -2,6 +2,9 @@ package com.backend.competition.controller;
 
 import java.util.List;
 
+import com.backend.common.response.PagedResponse;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -36,8 +39,8 @@ public class CompetitionController {
     }
 
     @GetMapping
-    public List<CompetitionResponse> getAll() {
-        return competitionService.getAll();
+    public PagedResponse<CompetitionResponse> getAll(@PageableDefault(size = 5) Pageable pageable) {
+        return competitionService.getAll(pageable);
     }
 
     @GetMapping("/{id}")

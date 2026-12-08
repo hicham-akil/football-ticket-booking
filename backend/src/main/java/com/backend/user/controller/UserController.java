@@ -1,17 +1,18 @@
 package com.backend.user.controller;
 
+import com.backend.common.response.PagedResponse;
 import com.backend.user.dto.CreateUserRequest;
 import com.backend.user.dto.UpdateUserRequest;
 import com.backend.user.dto.UserResponse;
 import com.backend.user.service.UserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/users")
@@ -29,8 +30,8 @@ public class UserController {
 
     @GetMapping
     @PreAuthorize("hasRole('ADMIN')")
-    public List<UserResponse> getAll() {
-        return userService.getAll();
+    public PagedResponse<UserResponse> getAll(@PageableDefault(size = 5) Pageable pageable) {
+        return userService.getAll(pageable);
     }
 
     @GetMapping("/me")

@@ -1,15 +1,17 @@
 package com.backend.user.service;
 
+import com.backend.common.response.PagedResponse;
 import com.backend.user.dto.CreateUserRequest;
 import com.backend.user.dto.UpdateUserRequest;
 import com.backend.user.dto.UserResponse;
-import com.backend.user.entity.Role;
+import com.backend.user.enums.Role;
 import com.backend.user.entity.User;
 import com.backend.user.mapper.UserMapper;
 import com.backend.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -50,8 +52,8 @@ public class UserService {
         return userMapper.toResponse(saved);
     }
 
-    public List<UserResponse> getAll() {
-        return userRepository.findAll().stream().map(userMapper::toResponse).toList();
+    public PagedResponse<UserResponse> getAll(Pageable pageable) {
+        return PagedResponse.from(userRepository.findAll(pageable).map(userMapper::toResponse));
     }
 
     public UserResponse getById(Integer id) {
