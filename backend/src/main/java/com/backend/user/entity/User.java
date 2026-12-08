@@ -1,8 +1,9 @@
 package com.backend.user.entity;
 
-import com.backend.user.entity.Role;
 import jakarta.persistence.*;
+import lombok.AccessLevel;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.LocalDateTime;
@@ -10,19 +11,20 @@ import java.time.LocalDateTime;
 @Entity
 @Getter
 @Setter
-@Table(name="users")
-public class User{
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Table(name = "users")
+public class User {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
 
-    @Column(name = "last_name",nullable = false,length = 60)
+    @Column(name = "last_name", nullable = false, length = 60)
     private String lastName;
 
-    @Column(name = "first_name",nullable = false,length = 60)
+    @Column(name = "first_name", nullable = false, length = 60)
     private String firstName;
 
-    @Column(nullable = false,unique = true,length = 120)
+    @Column(nullable = false, unique = true, length = 120)
     private String email;
     @Column(length = 16)
     private String phone;
@@ -40,5 +42,15 @@ public class User{
     @Column(name = "updated_at", insertable = false, updatable = false)
     private LocalDateTime updatedAt;
 
-
+    public static User create(String firstName, String lastName, String email,
+                              String phone, String passwordHash, Role role) {
+        User user = new User();
+        user.firstName = firstName;
+        user.lastName = lastName;
+        user.email = email;
+        user.phone = phone;
+        user.passwordHash = passwordHash;
+        user.role = role;
+        return user;
+    }
 }

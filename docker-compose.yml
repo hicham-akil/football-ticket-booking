@@ -47,7 +47,6 @@ services:
       DB_URL: jdbc:mysql://mysql:3306/backend_db?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
       DB_USERNAME: ${DB_USERNAME:-backend_user}
       DB_PASSWORD: ${DB_PASSWORD:-backend_pass}
-      FOOTBALL_DATA_TOKEN: ${FOOTBALL_DATA_TOKEN:-}
 
     depends_on:
       mysql:
