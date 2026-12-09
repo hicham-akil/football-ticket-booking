@@ -84,10 +84,12 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleUnexpected(Exception ex, HttpServletRequest request) {
+        if (ex instanceof org.springframework.web.ErrorResponse framework) {
+            return buildResponse(framework.getStatusCode(), "Request failed", request, null);
+        }
         log.error("Unhandled exception on {} {}", request.getMethod(), request.getRequestURI(), ex);
         return buildResponse(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred", request, null);
     }
-
     private ResponseEntity<ErrorResponse> buildResponse(HttpStatusCode statusCode,
                                                         String message,
                                                         HttpServletRequest request,
