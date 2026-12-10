@@ -44,7 +44,7 @@ services:
       - ./backend/.env
 
     environment:
-      DB_URL: jdbc:mysql://mysql:3306/backend_db?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
+      DB_URL: jdbc:mysql://mysql:3306/backend_db?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&rewriteBatchedStatements=true
       DB_USERNAME: ${DB_USERNAME:-backend_user}
       DB_PASSWORD: ${DB_PASSWORD:-backend_pass}
       SPRING_DATA_REDIS_HOST: redis
