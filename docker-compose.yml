@@ -29,7 +29,19 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
-
+  phpmyadmin:
+    image: phpmyadmin:5.2-apache
+    container_name: football-phpmyadmin
+    restart: unless-stopped
+    environment:
+      PMA_HOST: backend-mysql
+      PMA_PORT: 3306
+      PMA_USER: backend_user
+      PMA_PASSWORD: backend_pass
+    ports:
+      - "8081:80"
+    depends_on:
+      - mysql
   backend:
     build:
       context: ./backend
