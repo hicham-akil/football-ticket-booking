@@ -2,7 +2,7 @@ package com.backend.match.entity;
 
 import com.backend.competition.entity.Competition;
 import com.backend.match.enums.MatchStatus;
-import com.backend.stade.entity.Stadium;
+import com.backend.stadium.entity.Stadium;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;

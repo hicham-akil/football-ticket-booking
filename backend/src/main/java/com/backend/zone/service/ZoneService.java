@@ -1,8 +1,8 @@
 
 package com.backend.zone.service;
 
-import com.backend.stade.entity.Stadium;
-import com.backend.stade.repository.StadiumRepository;
+import com.backend.stadium.entity.Stadium;
+import com.backend.stadium.repository.StadiumRepository;
 import com.backend.zone.dto.ZoneRequest;
 import com.backend.zone.dto.ZoneResponse;
 import com.backend.zone.entity.Zone;

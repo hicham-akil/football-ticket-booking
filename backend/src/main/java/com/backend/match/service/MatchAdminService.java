@@ -4,7 +4,7 @@ import com.backend.match.dto.PublishMatchRequest;
 import com.backend.match.dto.PublishMatchResponse;
 import com.backend.match.entity.Match;
 import com.backend.match.repository.MatchRepository;
-import com.backend.place.repository.SeatRepository;
+import com.backend.seat.repository.SeatRepository;
 import com.backend.zone.entity.Zone;
 import com.backend.zone.repository.ZoneRepository;
 import lombok.RequiredArgsConstructor;
