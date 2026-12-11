@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/v1")
+@RequestMapping("/api")
 @RequiredArgsConstructor
 public class ZoneController {
 
@@ -22,7 +22,7 @@ public class ZoneController {
 
     // CREATE ZONE
     @PostMapping("/stadiums/{stadiumId}/zones")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGEMENT')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ZoneResponse> createZone(
             @PathVariable Integer stadiumId,
             @Valid @RequestBody ZoneRequest request

@@ -43,7 +43,6 @@ public class MatchAdminService {
     // If two admins publish the same match at once, the second insert hits
     // uq_seats_position -> DataIntegrityViolationException -> 409, and its transaction rolls back.
     @Transactional
-    @CacheEvict(cacheNames = "matches", allEntries = true)
     public PublishMatchResponse publish(Integer matchId, PublishMatchRequest request) {
         Match match = matchRepository.findById(matchId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Match not found"));

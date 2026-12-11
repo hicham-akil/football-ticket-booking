@@ -4,48 +4,47 @@ import com.backend.common.response.PagedResponse;
 import com.backend.match.dto.MatchResponse;
 import com.backend.match.entity.Match;
 import com.backend.match.repository.MatchRepository;
+import com.backend.match.repository.MatchSpecifications;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.cache.annotation.Cacheable;
-import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-@Slf4j
+import java.time.Clock;
+import java.time.LocalDateTime;
+
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class MatchService {
 
     private final MatchRepository matchRepository;
+    private final Clock clock;
 
-    @Cacheable(
-            cacheNames = "matches",
-            key = "(#competitionCode != null && !#competitionCode.isBlank() ? #competitionCode.trim().toUpperCase() : 'ALL') + ':' + (#published != null ? #published : 'ALL') + ':page:' + #pageable.pageNumber + ':size:' + #pageable.pageSize + ':sort:' + #pageable.sort.toString()"
-    )
-    public PagedResponse<MatchResponse> getMatches(String competitionCode, Boolean published, Pageable pageable) {
-        String code = (competitionCode != null && !competitionCode.isBlank())
-                ? competitionCode.trim().toUpperCase()
-                : null;
+    public PagedResponse<MatchResponse> getMatches(String competitionCode, Boolean published,
+                                                   boolean admin, Pageable pageable) {
+        Specification<Match> spec = admin
+                ? MatchSpecifications.all()
+                : MatchSpecifications.publicCatalog(LocalDateTime.now(clock));
 
-        Page<Match> matches;
-        if (code != null && published != null) {
-            matches = matchRepository.findByCompetitionCodeAndPublishedOrderByKickoffAtAsc(code, published, pageable);
-        } else if (code != null) {
-            matches = matchRepository.findByCompetitionCodeOrderByKickoffAtAsc(code, pageable);
-        } else if (published != null) {
-            matches = matchRepository.findByPublishedOrderByKickoffAtAsc(published, pageable);
-        } else {
-            matches = matchRepository.findAllByOrderByKickoffAtAsc(pageable);
+        if (admin && published != null) {
+            spec = spec.and(MatchSpecifications.published(published));
+        }
+        if (competitionCode != null && !competitionCode.isBlank()) {
+            spec = spec.and(MatchSpecifications.competitionCode(competitionCode.trim().toUpperCase()));
         }
 
-        return PagedResponse.from(matches.map(this::toResponse));
+        Pageable sorted = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
+                Sort.by("kickoffAt").ascending());
+
+        return PagedResponse.from(matchRepository.findAll(spec, sorted).map(this::toResponse));
     }
 
-    @Cacheable(cacheNames = "matches", key = "'id:' + #id")
     public MatchResponse getById(Integer id) {
         Match match = matchRepository.findWithDetailsById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Match not found"));
