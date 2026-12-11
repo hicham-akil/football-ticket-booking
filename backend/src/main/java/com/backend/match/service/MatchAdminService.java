@@ -4,7 +4,7 @@ import com.backend.match.dto.PublishMatchRequest;
 import com.backend.match.dto.PublishMatchResponse;
 import com.backend.match.entity.Match;
 import com.backend.match.repository.MatchRepository;
-import com.backend.place.repository.SeatRepository;
+import com.backend.seat.repository.SeatRepository;
 import com.backend.zone.entity.Zone;
 import com.backend.zone.repository.ZoneRepository;
 import lombok.RequiredArgsConstructor;
@@ -43,7 +43,6 @@ public class MatchAdminService {
     // If two admins publish the same match at once, the second insert hits
     // uq_seats_position -> DataIntegrityViolationException -> 409, and its transaction rolls back.
     @Transactional
-    @CacheEvict(cacheNames = "matches", allEntries = true)
     public PublishMatchResponse publish(Integer matchId, PublishMatchRequest request) {
         Match match = matchRepository.findById(matchId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Match not found"));

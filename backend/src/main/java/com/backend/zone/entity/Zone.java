@@ -1,7 +1,7 @@
 package com.backend.zone.entity;
 
 
-import com.backend.stade.entity.Stadium;
+import com.backend.stadium.entity.Stadium;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
