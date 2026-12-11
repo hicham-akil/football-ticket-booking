@@ -1,0 +1,24 @@
+{
+  "name": "football-ticketing-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.28.0",
+    "axios": "^1.7.9",
+    "qrcode.react": "^4.2.0",
+    "powerbi-client": "^2.23.1",
+    "powerbi-client-react": "^1.4.0"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
+  }
+}
