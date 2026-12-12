@@ -1,0 +1,3 @@
+import React,{createContext,useContext,useState,useEffect} from 'react';import {post,setToken} from '../api/client';
+const C=createContext();export const useAuth=()=>useContext(C);
+export function AuthProvider({children}){const [user,setUser]=useState(null);const logout=()=>{setToken(null);setUser(null)};useEffect(()=>{window.addEventListener('session-expired',logout);return()=>window.removeEventListener('session-expired',logout)},[]);async function login(data){const r=await post('/auth/connexion',data);setToken(r.token);setUser(r.utilisateur);return r.utilisateur}return <C.Provider value={{user,login,logout}}>{children}</C.Provider>}
