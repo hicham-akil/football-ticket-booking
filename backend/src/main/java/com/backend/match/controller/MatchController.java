@@ -28,8 +28,7 @@ public class MatchController {
             @RequestParam(required = false) Boolean published,
             @PageableDefault(size = 5) Pageable pageable,
             Authentication authentication) {
-        Boolean effective = isAdmin(authentication) ? published : Boolean.TRUE;
-        return matchService.getMatches(competition, effective, pageable);
+        return matchService.getMatches(competition, published, isAdmin(authentication), pageable);
     }
 
     @GetMapping("/{id}")
