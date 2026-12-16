@@ -1,9 +1,13 @@
 package com.backend.match.service;
 
+import com.backend.match.dto.MatchResponse;
 import com.backend.match.dto.PublishMatchRequest;
 import com.backend.match.dto.PublishMatchResponse;
+import com.backend.match.dto.UpdateMatchStatusRequest;
 import com.backend.match.entity.Match;
+import com.backend.match.mapper.MatchMapper;
 import com.backend.match.repository.MatchRepository;
+import com.backend.seat.enums.SeatStatus;
 import com.backend.seat.repository.SeatRepository;
 import com.backend.zone.entity.Zone;
 import com.backend.zone.repository.ZoneRepository;
@@ -31,10 +35,12 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class MatchAdminService {
 
+    private static final int SEAT_BATCH_SIZE = 1000;
     private static final String INSERT_SEAT =
             "INSERT INTO seats (match_id, zone_id, seat_row, seat_number, price) VALUES (?, ?, ?, ?, ?)";
 
     private final MatchRepository matchRepository;
+    private final MatchMapper matchMapper;
     private final ZoneRepository zoneRepository;
     private final SeatRepository seatRepository;
     private final JdbcTemplate jdbcTemplate;
@@ -43,6 +49,7 @@ public class MatchAdminService {
     // If two admins publish the same match at once, the second insert hits
     // uq_seats_position -> DataIntegrityViolationException -> 409, and its transaction rolls back.
     @Transactional
+    @CacheEvict(cacheNames = "matches", allEntries = true)
     public PublishMatchResponse publish(Integer matchId, PublishMatchRequest request) {
         Match match = matchRepository.findById(matchId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Match not found"));
@@ -68,24 +75,62 @@ public class MatchAdminService {
         Map<Integer, BigDecimal> prices = toPriceMap(request.zonePrices());
         checkPricesMatchZones(zones, prices);
 
-        List<Object[]> seats = new ArrayList<>();
+        int totalSeats = 0;
+        List<Object[]> batch = new ArrayList<>(SEAT_BATCH_SIZE);
         for (Zone zone : zones) {
             BigDecimal price = prices.get(zone.getId());
             for (int row = 1; row <= zone.getRowCount(); row++) {
                 for (int number = 1; number <= zone.getSeatsPerRow(); number++) {
-                    seats.add(new Object[]{matchId, zone.getId(), row, number, price});
+                    batch.add(new Object[]{matchId, zone.getId(), row, number, price});
+                    totalSeats++;
+                    if (batch.size() == SEAT_BATCH_SIZE) {
+                        jdbcTemplate.batchUpdate(INSERT_SEAT, batch);
+                        batch.clear();
+                    }
                 }
             }
         }
-        jdbcTemplate.batchUpdate(INSERT_SEAT, seats);
+        if (!batch.isEmpty()) {
+            jdbcTemplate.batchUpdate(INSERT_SEAT, batch);
+        }
 
         if (request.maxTicketsPerUser() != null) {
             match.setMaxTicketsPerUser(request.maxTicketsPerUser());
         }
         match.setPublished(true);
 
-        log.info("Match published: id: {}, seats: {}", matchId, seats.size());
-        return new PublishMatchResponse(matchId, seats.size(), match.getMaxTicketsPerUser());
+        log.info("Match published: id: {}, seats: {}", matchId, totalSeats);
+        return new PublishMatchResponse(matchId, totalSeats, match.getMaxTicketsPerUser());
+    }
+
+    @Transactional
+    @CacheEvict(cacheNames = "matches", allEntries = true)
+    public void unpublish(Integer matchId) {
+        Match match = matchRepository.findById(matchId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Match not found"));
+
+        if (!match.isPublished()) {
+            throw conflict("Match is not published");
+        }
+        if (seatRepository.existsByMatchIdAndStatusNot(matchId, SeatStatus.AVAILABLE)) {
+            throw conflict("Match cannot be unpublished because some seats are locked or sold");
+        }
+
+        seatRepository.deleteByMatchId(matchId);
+        match.setPublished(false);
+        log.info("Match unpublished: id: {}", matchId);
+    }
+
+    @Transactional
+    @CacheEvict(cacheNames = "matches", allEntries = true)
+    public MatchResponse updateStatus(Integer matchId, UpdateMatchStatusRequest request) {
+        Match match = matchRepository.findWithDetailsById(matchId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Match not found"));
+
+        match.setStatus(request.status());
+        Match updated = matchRepository.saveAndFlush(match);
+        log.info("Match status updated: id={}, status={}", matchId, request.status());
+        return matchMapper.toResponse(updated);
     }
 
     private Map<Integer, BigDecimal> toPriceMap(List<PublishMatchRequest.ZonePrice> zonePrices) {

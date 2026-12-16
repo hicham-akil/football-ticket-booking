@@ -2,6 +2,7 @@ package com.backend.match.sync;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+import java.time.Duration;
 import java.util.List;
 
 @ConfigurationProperties(prefix = "app.football-data")
@@ -12,7 +13,9 @@ public record FootballDataProperties(
         List<String> competitions,
         long requestDelayMs,
         int syncIntervalDays,
-        boolean syncOnStartupIfEmpty
+        boolean syncOnStartupIfEmpty,
+        Duration connectTimeout,
+        Duration readTimeout
 ) {
     public FootballDataProperties {
         if (baseUrl == null || baseUrl.isBlank()) {
@@ -26,6 +29,12 @@ public record FootballDataProperties(
         }
         if (syncIntervalDays <= 0) {
             syncIntervalDays = 7;
+        }
+        if (connectTimeout == null || connectTimeout.isNegative() || connectTimeout.isZero()) {
+            connectTimeout = Duration.ofSeconds(5);
+        }
+        if (readTimeout == null || readTimeout.isNegative() || readTimeout.isZero()) {
+            readTimeout = Duration.ofSeconds(15);
         }
     }
 }

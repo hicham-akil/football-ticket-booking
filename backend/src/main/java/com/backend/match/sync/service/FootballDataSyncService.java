@@ -5,13 +5,15 @@ import com.backend.competition.repository.CompetitionRepository;
 import com.backend.match.entity.Match;
 import com.backend.match.enums.MatchStatus;
 import com.backend.match.entity.Team;
-import com.backend.match.repository.MatchRepository;
-import com.backend.match.repository.TeamRepository;
+import com.backend.match.repository.match.MatchRepository;
+import com.backend.match.repository.team.TeamRepository;
+import com.backend.match.sync.client.FootballDataClient;
 import com.backend.match.sync.dto.FootballDataMatchesResponse;
 import com.backend.match.sync.dto.FootballDataMatchesResponse.ApiMatch;
 import com.backend.match.sync.dto.FootballDataTeamsResponse;
 import com.backend.match.sync.dto.FootballDataTeamsResponse.ApiTeam;
 import com.backend.match.sync.dto.SyncReport;
+import com.backend.match.sync.properties.FootballDataProperties;
 import com.backend.stadium.entity.Stadium;
 import com.backend.stadium.repository.StadiumRepository;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +23,7 @@ import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.context.event.EventListener;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -54,6 +57,7 @@ public class FootballDataSyncService {
 
     private final AtomicBoolean syncRunning = new AtomicBoolean(false);
 
+    @Async
     @EventListener(ApplicationReadyEvent.class)
     public void syncOnStartupIfEmpty() {
         if (!properties.syncOnStartupIfEmpty()) {
@@ -63,8 +67,17 @@ public class FootballDataSyncService {
             log.info("Football-data tables already populated; skipping startup sync");
             return;
         }
-        log.info("Football-data tables empty on startup; triggering initial sync");
+        log.info("Football-data tables empty on startup; triggering initial async sync");
         syncAll();
+    }
+
+    @Async
+    public void triggerSyncAsync() {
+        syncAll();
+    }
+
+    public boolean isSyncRunning() {
+        return syncRunning.get();
     }
 
     @Scheduled(
@@ -258,7 +271,6 @@ public class FootballDataSyncService {
     private void evictCaches() {
         clearCache("competitions");
         clearCache("matches");
-        clearCache("teams");
     }
 
     private void clearCache(String cacheName) {

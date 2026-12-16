@@ -28,4 +28,30 @@ public final class MatchSpecifications {
     public static Specification<Match> competitionCode(String code) {
         return (root, query, cb) -> cb.equal(root.get("competition").get("code"), code);
     }
+
+    public static Specification<Match> competitionId(Integer competitionId) {
+        return (root, query, cb) -> cb.equal(root.get("competition").get("id"), competitionId);
+    }
+
+    public static Specification<Match> teamId(Integer teamId) {
+        return (root, query, cb) -> cb.or(
+                cb.equal(root.get("homeTeam").get("id"), teamId),
+                cb.equal(root.get("awayTeam").get("id"), teamId));
+    }
+
+    public static Specification<Match> status(MatchStatus status) {
+        return (root, query, cb) -> cb.equal(root.get("status"), status);
+    }
+
+    public static Specification<Match> season(Integer season) {
+        return (root, query, cb) -> cb.equal(root.get("season"), season);
+    }
+
+    public static Specification<Match> kickoffFrom(LocalDateTime from) {
+        return (root, query, cb) -> cb.greaterThanOrEqualTo(root.get("kickoffAt"), from);
+    }
+
+    public static Specification<Match> kickoffTo(LocalDateTime to) {
+        return (root, query, cb) -> cb.lessThanOrEqualTo(root.get("kickoffAt"), to);
+    }
 }
