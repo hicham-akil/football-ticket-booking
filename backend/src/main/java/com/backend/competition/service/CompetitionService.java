@@ -16,10 +16,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.stream.Collectors;
-
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -51,10 +47,14 @@ public class CompetitionService {
 
     @Cacheable(
             cacheNames = "competitions",
-            key = "'page:' + #pageable.pageNumber + ':size:' + #pageable.pageSize + ':sort:' + #pageable.sort.toString()"
+            key = "'page:' + #pageable.pageNumber + ':size:' + #pageable.pageSize + ':sort:' + #pageable.sort.toString() + ':country:' + (#country ?: '') + ':code:' + (#code ?: '')"
     )
-    public PagedResponse<CompetitionResponse> getAll(Pageable pageable) {
-        return PagedResponse.from(competitionRepository.findAll(pageable).map(competitionMapper::toResponse));
+    public PagedResponse<CompetitionResponse> getAll(String country, String code, Pageable pageable) {
+        String normalizedCountry = (country != null && !country.isBlank()) ? country.trim() : null;
+        String normalizedCode = (code != null && !code.isBlank()) ? code.trim().toUpperCase() : null;
+        return PagedResponse.from(competitionRepository
+                .findByFilters(normalizedCountry, normalizedCode, pageable)
+                .map(competitionMapper::toResponse));
     }
 
     @Cacheable(cacheNames = "competitions", key = "'id:' + #id")

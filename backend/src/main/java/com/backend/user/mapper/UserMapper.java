@@ -9,11 +9,12 @@ import org.springframework.stereotype.Component;
 public class UserMapper {
 
     public User toEntity(CreateUserRequest request, String passwordHash) {
+        String phone = request.phone() != null ? request.phone().trim() : null;
         return User.create(
                 request.firstName().trim(),
                 request.lastName().trim(),
                 request.email().trim().toLowerCase(),
-                request.phone() != null ? request.phone().trim() : null,
+                phone != null && !phone.isEmpty() ? phone : null,
                 passwordHash,
                 request.role()
         );

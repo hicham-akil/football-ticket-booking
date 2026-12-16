@@ -1,7 +1,7 @@
 package com.backend.zone.entity;
 
 
-import com.backend.stade.entity.Stadium;
+import com.backend.stadium.entity.Stadium;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -14,7 +14,7 @@ import lombok.NoArgsConstructor;
         name = "zones",
         uniqueConstraints = {
                 @UniqueConstraint(
-                        name = "uk_zone_stadium_name",
+                        name = "uq_zones_stadium_name",
                         columnNames = {"stadium_id", "name"}
                 )
         }

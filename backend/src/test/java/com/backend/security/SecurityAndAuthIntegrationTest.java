@@ -1,0 +1,161 @@
+package com.backend.security;
+
+import com.backend.TestcontainersConfiguration;
+import com.backend.auth.dto.AuthResponse;
+import com.backend.user.repository.UserRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import tools.jackson.databind.ObjectMapper;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@Import(TestcontainersConfiguration.class)
+@SpringBootTest(properties = {
+        "app.football-data.sync-on-startup-if-empty=false",
+        "app.football-data.token=",
+        "app.security.rate-limit.enabled=true",
+        "app.security.rate-limit.max-requests=5",
+        "app.security.rate-limit.window=1m"
+})
+@AutoConfigureMockMvc
+class SecurityAndAuthIntegrationTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @BeforeEach
+    void cleanUsers() {
+        userRepository.deleteAll();
+    }
+
+    @Test
+    void registerLoginRefreshLogoutAndProfileUpdateFlow() throws Exception {
+        String registerBody = """
+                {
+                  "firstName": "Alice",
+                  "lastName": "Smith",
+                  "email": "alice@example.com",
+                  "phone": "",
+                  "password": "Password123!"
+                }
+                """;
+
+        MvcResult regResult = mockMvc.perform(post("/api/auth/register")
+                        .header("X-Forwarded-For", "10.0.0.1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(registerBody))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.message").value("User registered successfully"))
+                .andExpect(jsonPath("$.data.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.data.refreshToken").isNotEmpty())
+                .andReturn();
+
+        AuthResponse registered = objectMapper.treeToValue(
+                objectMapper.readTree(regResult.getResponse().getContentAsString()).get("data"),
+                AuthResponse.class);
+        assertThat(registered.accessToken()).isNotBlank();
+        assertThat(registered.refreshToken()).isNotBlank();
+
+        // Unauthenticated -> 401 with ErrorResponse JSON
+        mockMvc.perform(get("/api/users/me"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.message").value("Authentication required"))
+                .andExpect(jsonPath("$.path").value("/api/users/me"));
+
+        // Supporter calling admin endpoint -> 403 with ErrorResponse JSON
+        mockMvc.perform(get("/api/users")
+                        .header("Authorization", "Bearer " + registered.accessToken()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.message").value("Access denied"));
+
+        // Self-service profile update
+        mockMvc.perform(patch("/api/users/me")
+                        .header("Authorization", "Bearer " + registered.accessToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"firstName\":\"Alicia\",\"phone\":\"+212612345678\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Profile updated successfully"))
+                .andExpect(jsonPath("$.data.firstName").value("Alicia"))
+                .andExpect(jsonPath("$.data.phone").value("+212612345678"));
+
+        // Refresh token rotates tokens
+        MvcResult refreshResult = mockMvc.perform(post("/api/auth/refresh")
+                        .header("X-Forwarded-For", "10.0.0.1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"refreshToken\":\"" + registered.refreshToken() + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Token refreshed successfully"))
+                .andExpect(jsonPath("$.data.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.data.refreshToken").isNotEmpty())
+                .andReturn();
+
+        AuthResponse refreshed = objectMapper.treeToValue(
+                objectMapper.readTree(refreshResult.getResponse().getContentAsString()).get("data"),
+                AuthResponse.class);
+        assertThat(refreshed.refreshToken()).isNotEqualTo(registered.refreshToken());
+
+        // Old refresh token cannot be reused
+        mockMvc.perform(post("/api/auth/refresh")
+                        .header("X-Forwarded-For", "10.0.0.1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"refreshToken\":\"" + registered.refreshToken() + "\"}"))
+                .andExpect(status().isUnauthorized());
+
+        // Logout revokes access & refresh tokens
+        mockMvc.perform(post("/api/auth/logout")
+                        .header("Authorization", "Bearer " + refreshed.accessToken())
+                        .header("X-Refresh-Token", refreshed.refreshToken()))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/users/me")
+                        .header("Authorization", "Bearer " + refreshed.accessToken()))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void loginRateLimitingReturns429AfterThreshold() throws Exception {
+        String loginBody = """
+                {
+                  "email": "nobody@example.com",
+                  "password": "WrongPassword123"
+                }
+                """;
+
+        for (int i = 0; i < 5; i++) {
+            mockMvc.perform(post("/api/auth/login")
+                            .header("X-Forwarded-For", "10.0.0.99")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(loginBody))
+                    .andExpect(status().isUnauthorized());
+        }
+
+        mockMvc.perform(post("/api/auth/login")
+                        .header("X-Forwarded-For", "10.0.0.99")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loginBody))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists("Retry-After"))
+                .andExpect(jsonPath("$.status").value(429));
+    }
+}

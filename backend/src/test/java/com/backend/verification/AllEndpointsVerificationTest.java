@@ -1,0 +1,380 @@
+package com.backend.verification;
+
+import com.backend.TestcontainersConfiguration;
+import com.backend.competition.entity.Competition;
+import com.backend.competition.repository.CompetitionRepository;
+import com.backend.match.entity.Match;
+import com.backend.match.entity.Team;
+import com.backend.match.enums.MatchStatus;
+import com.backend.match.repository.match.MatchRepository;
+import com.backend.match.repository.team.TeamRepository;
+import com.backend.security.JwtService;
+import com.backend.stadium.entity.Stadium;
+import com.backend.stadium.repository.StadiumRepository;
+import com.backend.user.entity.User;
+import com.backend.user.enums.Role;
+import com.backend.user.repository.UserRepository;
+import com.backend.zone.entity.Zone;
+import com.backend.zone.repository.ZoneRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+import java.time.LocalDateTime;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@Import(TestcontainersConfiguration.class)
+@SpringBootTest(properties = {
+        "app.football-data.sync-on-startup-if-empty=false",
+        "app.football-data.token=",
+        "app.security.rate-limit.enabled=false"
+})
+@AutoConfigureMockMvc
+class AllEndpointsVerificationTest {
+
+    @Autowired private MockMvc mockMvc;
+    @Autowired private ObjectMapper objectMapper;
+    @Autowired private PasswordEncoder passwordEncoder;
+    @Autowired private JwtService jwtService;
+    @Autowired private UserRepository userRepository;
+    @Autowired private CompetitionRepository competitionRepository;
+    @Autowired private StadiumRepository stadiumRepository;
+    @Autowired private ZoneRepository zoneRepository;
+    @Autowired private TeamRepository teamRepository;
+    @Autowired private MatchRepository matchRepository;
+
+    private User admin;
+    private User seller;
+    private User buyer;
+    private String adminToken;
+    private String sellerToken;
+    private String buyerToken;
+
+    @BeforeEach
+    void setUp() {
+        admin = userRepository.findByEmail("admin.e2e@example.com")
+                .orElseGet(() -> userRepository.save(User.create(
+                        "Admin", "Verify", "admin.e2e@example.com", null,
+                        passwordEncoder.encode("VerifyPass123!"), Role.ADMIN)));
+        seller = userRepository.findByEmail("seller.verify@example.com")
+                .orElseGet(() -> userRepository.save(User.create(
+                        "Seller", "Verify", "seller.verify@example.com", null,
+                        passwordEncoder.encode("VerifyPass123!"), Role.SUPPORTER)));
+        buyer = userRepository.findByEmail("buyer.verify@example.com")
+                .orElseGet(() -> userRepository.save(User.create(
+                        "Buyer", "Verify", "buyer.verify@example.com", null,
+                        passwordEncoder.encode("VerifyPass123!"), Role.SUPPORTER)));
+
+        adminToken = jwtService.generateToken(admin);
+        sellerToken = jwtService.generateToken(seller);
+        buyerToken = jwtService.generateToken(buyer);
+    }
+
+    @Test
+    void verifyAllRemainingHttpEndpointsEndToEnd() throws Exception {
+        // 1. Actuator health
+        mockMvc.perform(get("/actuator/health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"));
+
+        // 2. Valid login -> 200 OK
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"seller.verify@example.com\",\"password\":\"VerifyPass123!\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Login successful"))
+                .andExpect(jsonPath("$.data.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.data.refreshToken").isNotEmpty());
+
+        // 3. Admin GET /api/users and GET /api/users/{id}
+        mockMvc.perform(get("/api/users")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Users retrieved successfully"))
+                .andExpect(jsonPath("$.data.content").isArray())
+                .andExpect(jsonPath("$.data.size").value(5))
+                .andExpect(jsonPath("$.data.page").value(0));
+
+        mockMvc.perform(get("/api/users/" + seller.getId())
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("User retrieved successfully"))
+                .andExpect(jsonPath("$.data.email").value("seller.verify@example.com"));
+
+        // 4. CompetitionController full CRUD + 403
+        mockMvc.perform(post("/api/competitions")
+                        .header("Authorization", "Bearer " + sellerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"E2E\",\"name\":\"E2E Cup\",\"country\":\"Morocco\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.message").isNotEmpty());
+
+        MvcResult compRes = mockMvc.perform(post("/api/competitions")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"E2E\",\"name\":\"E2E Cup\",\"country\":\"Morocco\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.message").value("Competition created successfully"))
+                .andExpect(jsonPath("$.data.code").value("E2E"))
+                .andReturn();
+        int compId = objectMapper.readTree(compRes.getResponse().getContentAsString()).get("data").get("id").asInt();
+
+        mockMvc.perform(get("/api/competitions"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Competitions retrieved successfully"))
+                .andExpect(jsonPath("$.data.content").isArray())
+                .andExpect(jsonPath("$.data.size").value(5));
+
+        mockMvc.perform(get("/api/competitions/" + compId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Competition retrieved successfully"))
+                .andExpect(jsonPath("$.data.name").value("E2E Cup"));
+
+        mockMvc.perform(put("/api/competitions/" + compId)
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"E2E\",\"name\":\"E2E Super Cup\",\"country\":\"Morocco\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Competition updated successfully"))
+                .andExpect(jsonPath("$.data.name").value("E2E Super Cup"));
+
+        mockMvc.perform(delete("/api/competitions/" + compId)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isNoContent());
+
+        // 5. Stadium & Zone remaining endpoints (GET list, PUT, DELETE 204)
+        MvcResult stadiumRes = mockMvc.perform(post("/api/stadiums")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Verify Stadium\",\"city\":\"Fez\",\"country\":\"Morocco\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.message").value("Stadium created successfully"))
+                .andReturn();
+        int stadiumId = objectMapper.readTree(stadiumRes.getResponse().getContentAsString()).get("data").get("id").asInt();
+
+        mockMvc.perform(get("/api/stadiums"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Stadiums retrieved successfully"))
+                .andExpect(jsonPath("$.data.content").isArray())
+                .andExpect(jsonPath("$.data.size").value(5));
+
+        mockMvc.perform(put("/api/stadiums/" + stadiumId)
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Verify Stadium Updated\",\"city\":\"Fez\",\"country\":\"Morocco\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Stadium updated successfully"))
+                .andExpect(jsonPath("$.data.name").value("Verify Stadium Updated"));
+
+        MvcResult zoneRes = mockMvc.perform(post("/api/stadiums/" + stadiumId + "/zones")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Temp Zone\",\"rowCount\":1,\"seatsPerRow\":2}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.message").value("Zone created successfully"))
+                .andReturn();
+        int zoneId = objectMapper.readTree(zoneRes.getResponse().getContentAsString()).get("data").get("id").asInt();
+
+        mockMvc.perform(get("/api/stadiums/" + stadiumId + "/zones"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Zones retrieved successfully"))
+                .andExpect(jsonPath("$.data.size").value(5))
+                .andExpect(jsonPath("$.data.content[0].id").value(zoneId));
+
+        mockMvc.perform(get("/api/zones/" + zoneId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Zone retrieved successfully"))
+                .andExpect(jsonPath("$.data.name").value("Temp Zone"));
+
+        mockMvc.perform(delete("/api/zones/" + zoneId)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(delete("/api/stadiums/" + stadiumId)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isNoContent());
+
+        // 6. Teams list & Sync endpoint
+        mockMvc.perform(get("/api/teams"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Teams retrieved successfully"))
+                .andExpect(jsonPath("$.data.content").isArray())
+                .andExpect(jsonPath("$.data.size").value(5));
+
+        mockMvc.perform(post("/api/admin/sync/football-data")
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/admin/sync/football-data")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.message").value("Football-data sync started"))
+                .andExpect(jsonPath("$.data.status").value("ACCEPTED"));
+
+        // 7. Match unpublish, Order list/detail/cancel, Ticket detail, Resale list/my/detail/pay
+        Stadium s2 = stadiumRepository.save(Stadium.create("Verify Match Arena", "Kenitra", "Morocco"));
+        Zone z2 = zoneRepository.save(Zone.create(s2, "Zone A", 1, 2));
+        Competition pl = competitionRepository.findByCode("PL").orElseThrow();
+        Team home = teamRepository.save(Team.create(44001, "Kenitra FC", "Kenitra", "KAC", null, "Verify Match Arena", s2));
+        Team away = teamRepository.save(Team.create(44002, "Tetouan FC", "Tetouan", "MAT", null, "Saniat Rmel", null));
+        Match match = matchRepository.save(Match.create(
+                44101, pl, 2026, 12, home, away, s2,
+                LocalDateTime.now().plusDays(20), MatchStatus.SCHEDULED, null));
+
+        // Publish then unpublish via HTTP
+        mockMvc.perform(post("/api/admin/matches/" + match.getId() + "/publish")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"zonePrices\":[{\"zoneId\":" + z2.getId() + ",\"price\":75.00}]}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/admin/matches/" + match.getId() + "/unpublish")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isNoContent());
+
+        // Re-publish for order/ticket/resale verification
+        mockMvc.perform(post("/api/admin/matches/" + match.getId() + "/publish")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"zonePrices\":[{\"zoneId\":" + z2.getId() + ",\"price\":75.00}]}"))
+                .andExpect(status().isOk());
+
+        MvcResult seatsRes = mockMvc.perform(get("/api/matches/" + match.getId() + "/seats"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Seats retrieved successfully"))
+                .andExpect(jsonPath("$.data.size").value(5))
+                .andReturn();
+        JsonNode seatsNode = objectMapper.readTree(seatsRes.getResponse().getContentAsString()).get("data").get("content");
+        int seat1 = seatsNode.get(0).get("id").asInt();
+        int seat2 = seatsNode.get(1).get("id").asInt();
+
+        // Lock & Order 1 (then cancel+refund)
+        mockMvc.perform(post("/api/matches/" + match.getId() + "/seats/lock")
+                        .header("Authorization", "Bearer " + sellerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"seatIds\":[" + seat1 + "," + seat2 + "]}"))
+                .andExpect(status().isOk());
+
+        MvcResult order1Res = mockMvc.perform(post("/api/orders")
+                        .header("Authorization", "Bearer " + sellerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"matchId\":" + match.getId() + ",\"seatIds\":[" + seat1 + "]}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.message").value("Order created successfully"))
+                .andReturn();
+        int order1Id = objectMapper.readTree(order1Res.getResponse().getContentAsString()).get("data").get("id").asInt();
+
+        mockMvc.perform(get("/api/orders")
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Orders retrieved successfully"))
+                .andExpect(jsonPath("$.data.content").isArray())
+                .andExpect(jsonPath("$.data.size").value(5));
+
+        mockMvc.perform(get("/api/orders/" + order1Id)
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Order retrieved successfully"))
+                .andExpect(jsonPath("$.data.id").value(order1Id));
+
+        mockMvc.perform(post("/api/orders/" + order1Id + "/pay")
+                        .header("Authorization", "Bearer " + sellerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"paymentReference\":\"verify-o1-pay\",\"accepted\":true}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/orders/" + order1Id + "/cancel")
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Order cancelled successfully"))
+                .andExpect(jsonPath("$.data.status").value("CANCELLED"))
+                .andExpect(jsonPath("$.data.paymentStatus").value("REFUNDED"));
+
+        // Order 2 for Ticket detail + Resale full HTTP flow
+        MvcResult order2Res = mockMvc.perform(post("/api/orders")
+                        .header("Authorization", "Bearer " + sellerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"matchId\":" + match.getId() + ",\"seatIds\":[" + seat2 + "]}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        int order2Id = objectMapper.readTree(order2Res.getResponse().getContentAsString()).get("data").get("id").asInt();
+
+        mockMvc.perform(post("/api/orders/" + order2Id + "/pay")
+                        .header("Authorization", "Bearer " + sellerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"paymentReference\":\"verify-o2-pay\",\"accepted\":true}"))
+                .andExpect(status().isOk());
+
+        MvcResult myTicketsRes = mockMvc.perform(get("/api/tickets/me")
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Tickets retrieved successfully"))
+                .andExpect(jsonPath("$.data.size").value(5))
+                .andReturn();
+        int ticketId = objectMapper.readTree(myTicketsRes.getResponse().getContentAsString())
+                .get("data").get("content").get(0).get("id").asInt();
+
+        mockMvc.perform(get("/api/tickets/" + ticketId)
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Ticket retrieved successfully"))
+                .andExpect(jsonPath("$.data.id").value(ticketId));
+
+        // Resale: create -> public GET /api/resale & GET /api/resale/{id} -> reserve -> pay (accepted) -> GET /api/resale/me
+        MvcResult listingRes = mockMvc.perform(post("/api/resale")
+                        .header("Authorization", "Bearer " + sellerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"ticketId\":" + ticketId + ",\"price\":85.00}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.message").value("Resale listing created successfully"))
+                .andReturn();
+        int listingId = objectMapper.readTree(listingRes.getResponse().getContentAsString()).get("data").get("id").asInt();
+
+        mockMvc.perform(get("/api/resale"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Resale listings retrieved successfully"))
+                .andExpect(jsonPath("$.data.content").isArray())
+                .andExpect(jsonPath("$.data.size").value(5));
+
+        mockMvc.perform(get("/api/resale/" + listingId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Resale listing retrieved successfully"))
+                .andExpect(jsonPath("$.data.id").value(listingId));
+
+        mockMvc.perform(post("/api/resale/" + listingId + "/reserve")
+                        .header("Authorization", "Bearer " + buyerToken))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/resale/" + listingId + "/pay")
+                        .header("Authorization", "Bearer " + buyerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"paymentReference\":\"verify-resale-pay\",\"accepted\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Resale payment processed"))
+                .andExpect(jsonPath("$.data.status").value("SOLD"))
+                .andExpect(jsonPath("$.data.paymentStatus").value("ACCEPTED"));
+
+        mockMvc.perform(get("/api/resale/me")
+                        .header("Authorization", "Bearer " + buyerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("My resale listings retrieved successfully"))
+                .andExpect(jsonPath("$.data.size").value(5))
+                .andExpect(jsonPath("$.data.content[0].id").value(listingId));
+    }
+}

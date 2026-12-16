@@ -2,7 +2,7 @@ package com.backend.match.entity;
 
 import com.backend.competition.entity.Competition;
 import com.backend.match.enums.MatchStatus;
-import com.backend.stade.entity.Stadium;
+import com.backend.stadium.entity.Stadium;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -61,9 +61,10 @@ public class Match {
 
     @Column(name = "created_at", insertable = false, updatable = false)
     private LocalDateTime createdAt;
-    @Column(name = "max_tickets_per_user", nullable = false)
 
+    @Column(name = "max_tickets_per_user", nullable = false)
     private int maxTicketsPerUser = 4;
+
     @Column(name = "updated_at", insertable = false, updatable = false)
     private LocalDateTime updatedAt;
 

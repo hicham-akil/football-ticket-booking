@@ -2,6 +2,7 @@ package com.backend.user.service;
 
 import com.backend.common.response.PagedResponse;
 import com.backend.user.dto.CreateUserRequest;
+import com.backend.user.dto.UpdateProfileRequest;
 import com.backend.user.dto.UpdateUserRequest;
 import com.backend.user.dto.UserResponse;
 import com.backend.user.enums.Role;
@@ -17,8 +18,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-
-import java.util.List;
 
 @Slf4j
 @RequiredArgsConstructor
@@ -52,8 +51,10 @@ public class UserService {
         return userMapper.toResponse(saved);
     }
 
-    public PagedResponse<UserResponse> getAll(Pageable pageable) {
-        return PagedResponse.from(userRepository.findAll(pageable).map(userMapper::toResponse));
+    public PagedResponse<UserResponse> getAll(String name, Role role, Pageable pageable) {
+        String normalizedName = (name != null && !name.isBlank()) ? name.trim() : null;
+        return PagedResponse.from(userRepository.findByFilters(normalizedName, role, pageable)
+                .map(userMapper::toResponse));
     }
 
     public UserResponse getById(Integer id) {
@@ -64,6 +65,31 @@ public class UserService {
         User user = userRepository.findByEmail(email.trim().toLowerCase())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
         return userMapper.toResponse(user);
+    }
+
+    @Transactional
+    public UserResponse updateCurrentUser(String email, UpdateProfileRequest request) {
+        User existing = userRepository.findByEmail(email.trim().toLowerCase())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+        if (request.firstName() != null) {
+            existing.setFirstName(requireNonBlank(request.firstName(), "First name cannot be blank").trim());
+        }
+        if (request.lastName() != null) {
+            existing.setLastName(requireNonBlank(request.lastName(), "Last name cannot be blank").trim());
+        }
+        if (request.phone() != null) {
+            String trimmedPhone = request.phone().trim();
+            existing.setPhone(trimmedPhone.isEmpty() ? null : trimmedPhone);
+        }
+        if (request.password() != null) {
+            String password = requireNonBlank(request.password(), "Password cannot be blank");
+            existing.setPasswordHash(passwordEncoder.encode(password));
+        }
+
+        User updated = userRepository.saveAndFlush(existing);
+        log.info("User profile updated: id: {}", updated.getId());
+        return userMapper.toResponse(updated);
     }
 
     @Transactional
@@ -89,7 +115,8 @@ public class UserService {
         }
 
         if (request.phone() != null) {
-            existing.setPhone(request.phone().trim());
+            String trimmedPhone = request.phone().trim();
+            existing.setPhone(trimmedPhone.isEmpty() ? null : trimmedPhone);
         }
 
         if (request.role() != null) {
