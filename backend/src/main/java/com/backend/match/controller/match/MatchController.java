@@ -1,10 +1,10 @@
-package com.backend.match.controller;
+package com.backend.match.controller.match;
 
 import com.backend.common.response.ApiResponse;
 import com.backend.common.response.PagedResponse;
-import com.backend.match.dto.MatchResponse;
+import com.backend.match.dto.match.MatchResponse;
 import com.backend.match.enums.MatchStatus;
-import com.backend.match.service.MatchService;
+import com.backend.match.service.match.MatchService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;

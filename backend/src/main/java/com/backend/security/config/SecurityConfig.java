@@ -1,7 +1,11 @@
-package com.backend.security;
+package com.backend.security.config;
 
 import java.util.List;
 
+import com.backend.security.ratelimit.AuthRateLimitFilter;
+import com.backend.security.jwt.JwtAuthenticationFilter;
+import com.backend.security.handler.RestAccessDeniedHandler;
+import com.backend.security.handler.RestAuthenticationEntryPoint;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

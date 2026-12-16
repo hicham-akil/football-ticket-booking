@@ -1,0 +1,50 @@
+package com.backend.order.repository;
+
+import com.backend.order.entity.Order;
+import com.backend.order.enums.OrderStatus;
+import com.backend.order.enums.PaymentStatus;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+
+public interface OrderRepository extends JpaRepository<Order, Integer> {
+
+    @EntityGraph(attributePaths = {"match", "match.homeTeam", "match.awayTeam"})
+    Page<Order> findByUserIdOrderByOrderedAtDesc(Integer userId, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"match", "match.homeTeam", "match.awayTeam"})
+    @Query("""
+            SELECT o FROM Order o
+            WHERE o.user.id = :userId
+              AND (:status IS NULL OR o.status = :status)
+              AND (:paymentStatus IS NULL OR o.paymentStatus = :paymentStatus)
+            ORDER BY o.orderedAt DESC
+            """)
+    Page<Order> findByUserIdAndFilters(@Param("userId") Integer userId,
+                                       @Param("status") OrderStatus status,
+                                       @Param("paymentStatus") PaymentStatus paymentStatus,
+                                       Pageable pageable);
+
+    @EntityGraph(attributePaths = {"user", "match", "match.homeTeam", "match.awayTeam"})
+    Optional<Order> findWithDetailsById(Integer id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @EntityGraph(attributePaths = {"user", "match"})
+    @Query("SELECT o FROM Order o WHERE o.id = :id")
+    Optional<Order> findByIdForUpdate(@Param("id") Integer id);
+
+    Optional<Order> findByPaymentReference(String paymentReference);
+
+    @Query("SELECT o FROM Order o WHERE o.status = :status AND o.orderedAt <= :cutoff")
+    List<Order> findExpiredPendingOrders(@Param("status") OrderStatus status,
+                                         @Param("cutoff") LocalDateTime cutoff);
+}

@@ -1,11 +1,11 @@
-package com.backend.match.controller;
+package com.backend.match.controller.match;
 
 import com.backend.common.response.ApiResponse;
-import com.backend.match.dto.MatchResponse;
-import com.backend.match.dto.PublishMatchRequest;
-import com.backend.match.dto.PublishMatchResponse;
-import com.backend.match.dto.UpdateMatchStatusRequest;
-import com.backend.match.service.MatchAdminService;
+import com.backend.match.dto.match.MatchResponse;
+import com.backend.match.dto.match.PublishMatchRequest;
+import com.backend.match.dto.match.PublishMatchResponse;
+import com.backend.match.dto.match.UpdateMatchStatusRequest;
+import com.backend.match.service.match.MatchAdminService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;

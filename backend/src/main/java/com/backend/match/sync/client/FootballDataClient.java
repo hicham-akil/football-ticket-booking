@@ -1,5 +1,6 @@
-package com.backend.match.sync;
+package com.backend.match.sync.client;
 
+import com.backend.match.sync.properties.FootballDataProperties;
 import com.backend.match.sync.dto.FootballDataMatchesResponse;
 import com.backend.match.sync.dto.FootballDataTeamsResponse;
 import org.springframework.http.client.JdkClientHttpRequestFactory;

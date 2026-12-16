@@ -1,4 +1,4 @@
-package com.backend.match.dto;
+package com.backend.match.dto.match;
 
 public record PublishMatchResponse(
         Integer matchId,

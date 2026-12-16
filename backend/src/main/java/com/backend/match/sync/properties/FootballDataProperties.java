@@ -1,4 +1,4 @@
-package com.backend.match.sync;
+package com.backend.match.sync.properties;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 

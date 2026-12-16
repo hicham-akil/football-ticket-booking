@@ -1,0 +1,430 @@
+package com.backend.ticketing;
+
+import com.backend.TestcontainersConfiguration;
+import com.backend.competition.entity.Competition;
+import com.backend.competition.repository.CompetitionRepository;
+import com.backend.match.entity.Match;
+import com.backend.match.entity.Team;
+import com.backend.match.enums.MatchStatus;
+import com.backend.match.repository.match.MatchRepository;
+import com.backend.match.repository.team.TeamRepository;
+import com.backend.order.dto.order.CreateOrderRequest;
+import com.backend.order.dto.order.OrderResponse;
+import com.backend.order.dto.payment.PaymentRequest;
+import com.backend.order.entity.Order;
+import com.backend.order.enums.OrderStatus;
+import com.backend.order.repository.OrderRepository;
+import com.backend.order.service.OrderService;
+import com.backend.resale.dto.CreateResaleListingRequest;
+import com.backend.resale.dto.ResaleListingResponse;
+import com.backend.resale.entity.ResaleListing;
+import com.backend.resale.enums.ResaleListingStatus;
+import com.backend.resale.repository.ResaleListingRepository;
+import com.backend.resale.service.ResaleService;
+import com.backend.seat.dto.seat.SeatLockRequest;
+import com.backend.seat.entity.Seat;
+import com.backend.seat.enums.SeatStatus;
+import com.backend.seat.repository.SeatRepository;
+import com.backend.seat.service.SeatService;
+import com.backend.security.JwtService;
+import com.backend.security.principal.AuthenticatedUser;
+import com.backend.stadium.entity.Stadium;
+import com.backend.stadium.repository.StadiumRepository;
+import com.backend.ticket.entity.Ticket;
+import com.backend.ticket.enums.TicketStatus;
+import com.backend.ticket.repository.TicketStore;
+import com.backend.user.entity.User;
+import com.backend.user.enums.Role;
+import com.backend.user.repository.UserRepository;
+import com.backend.zone.entity.Zone;
+import com.backend.zone.repository.ZoneRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@Import(TestcontainersConfiguration.class)
+@SpringBootTest(properties = {
+        "app.football-data.sync-on-startup-if-empty=false",
+        "app.football-data.token=",
+        "app.security.rate-limit.enabled=false"
+})
+@AutoConfigureMockMvc
+class TicketingHttpAndConcurrencyIntegrationTest {
+
+    @Autowired private MockMvc mockMvc;
+    @Autowired private ObjectMapper objectMapper;
+    @Autowired private JdbcTemplate jdbcTemplate;
+    @Autowired private JwtService jwtService;
+    @Autowired private UserRepository userRepository;
+    @Autowired private StadiumRepository stadiumRepository;
+    @Autowired private ZoneRepository zoneRepository;
+    @Autowired private CompetitionRepository competitionRepository;
+    @Autowired private TeamRepository teamRepository;
+    @Autowired private MatchRepository matchRepository;
+    @Autowired private SeatRepository seatRepository;
+    @Autowired private SeatService seatService;
+    @Autowired private OrderRepository orderRepository;
+    @Autowired private OrderService orderService;
+    @Autowired private TicketStore ticketStore;
+    @Autowired private ResaleListingRepository resaleListingRepository;
+    @Autowired private ResaleService resaleService;
+
+    private User admin;
+    private User mgmt;
+    private User user1;
+    private User user2;
+    private String adminToken;
+    private String mgmtToken;
+    private String user1Token;
+    private String user2Token;
+
+    @BeforeEach
+    void setUpUsers() {
+        admin = userRepository.findByEmail("admin.http@example.com")
+                .orElseGet(() -> userRepository.save(User.create(
+                        "Admin", "Http", "admin.http@example.com", null, "hash", Role.ADMIN)));
+        mgmt = userRepository.findByEmail("mgmt.http@example.com")
+                .orElseGet(() -> userRepository.save(User.create(
+                        "Mgmt", "Http", "mgmt.http@example.com", null, "hash", Role.MANAGEMENT)));
+        user1 = userRepository.findByEmail("user1.http@example.com")
+                .orElseGet(() -> userRepository.save(User.create(
+                        "User", "One", "user1.http@example.com", null, "hash", Role.SUPPORTER)));
+        user2 = userRepository.findByEmail("user2.http@example.com")
+                .orElseGet(() -> userRepository.save(User.create(
+                        "User", "Two", "user2.http@example.com", null, "hash", Role.SUPPORTER)));
+
+        adminToken = jwtService.generateToken(admin);
+        mgmtToken = jwtService.generateToken(mgmt);
+        user1Token = jwtService.generateToken(user1);
+        user2Token = jwtService.generateToken(user2);
+    }
+
+    @Test
+    void httpApisEnforceAuthorizationValidationCrossUserAccessAndResaleEdgeCases() throws Exception {
+        Stadium stadium = stadiumRepository.save(Stadium.create("HTTP Arena", "Agadir", "Morocco"));
+        Zone zone = zoneRepository.save(Zone.create(stadium, "Main Stand", 2, 2));
+        Competition pl = competitionRepository.findByCode("PL").orElseThrow();
+        Team home = teamRepository.save(Team.create(55001, "Agadir FC", "Agadir", "AGD", null, "HTTP Arena", stadium));
+        Team away = teamRepository.save(Team.create(55002, "Fes FC", "Fes", "FES", null, "Fes Arena", null));
+        Match match = matchRepository.save(Match.create(
+                55101, pl, 2026, 9, home, away, stadium,
+                LocalDateTime.now().plusDays(12), MatchStatus.SCHEDULED, null));
+
+        // Unpublished match: 404 for public, 200 for admin
+        mockMvc.perform(get("/api/matches/" + match.getId()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.message").value("Match not found"));
+        mockMvc.perform(get("/api/matches/" + match.getId())
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Match retrieved successfully"))
+                .andExpect(jsonPath("$.data.published").value(false));
+
+        // Publish via HTTP
+        mockMvc.perform(post("/api/admin/matches/" + match.getId() + "/publish")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"zonePrices\":[{\"zoneId\":" + zone.getId() + ",\"price\":80.00}],\"maxTicketsPerUser\":2}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Match published successfully"))
+                .andExpect(jsonPath("$.data.seatsCreated").value(4));
+
+        // Update match status via HTTP
+        mockMvc.perform(patch("/api/admin/matches/" + match.getId() + "/status")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"TIMED\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Match status updated successfully"))
+                .andExpect(jsonPath("$.data.status").value("TIMED"));
+
+        // Public seat & zone availability
+        MvcResult seatsRes = mockMvc.perform(get("/api/matches/" + match.getId() + "/seats"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Seats retrieved successfully"))
+                .andExpect(jsonPath("$.data.size").value(5))
+                .andExpect(jsonPath("$.data.totalElements").value(4))
+                .andReturn();
+        JsonNode seatsContent = objectMapper.readTree(seatsRes.getResponse().getContentAsString()).get("data").get("content");
+        int seat1 = seatsContent.get(0).get("id").asInt();
+        int seat2 = seatsContent.get(1).get("id").asInt();
+
+        mockMvc.perform(get("/api/matches/" + match.getId() + "/zones"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Zone availability retrieved successfully"))
+                .andExpect(jsonPath("$.data.size").value(5))
+                .andExpect(jsonPath("$.data.content[0].availableSeats").value(4));
+
+        // Lock & Unlock seat via HTTP
+        mockMvc.perform(post("/api/matches/" + match.getId() + "/seats/lock")
+                        .header("Authorization", "Bearer " + user1Token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"seatIds\":[" + seat1 + "]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Seats locked successfully"))
+                .andExpect(jsonPath("$.data.seats[0].status").value("LOCKED"));
+
+        mockMvc.perform(post("/api/matches/" + match.getId() + "/seats/unlock")
+                        .header("Authorization", "Bearer " + user1Token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"seatIds\":[" + seat1 + "]}"))
+                .andExpect(status().isNoContent());
+
+        // Re-lock and create order via HTTP
+        mockMvc.perform(post("/api/matches/" + match.getId() + "/seats/lock")
+                        .header("Authorization", "Bearer " + user1Token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"seatIds\":[" + seat1 + "," + seat2 + "]}"))
+                .andExpect(status().isOk());
+
+        MvcResult orderRes = mockMvc.perform(post("/api/orders")
+                        .header("Authorization", "Bearer " + user1Token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"matchId\":" + match.getId() + ",\"seatIds\":[" + seat1 + "," + seat2 + "]}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.message").value("Order created successfully"))
+                .andExpect(jsonPath("$.data.totalAmount").value(160.00))
+                .andReturn();
+        int orderId = objectMapper.readTree(orderRes.getResponse().getContentAsString()).get("data").get("id").asInt();
+
+        // Cross-user access to order -> 403
+        mockMvc.perform(get("/api/orders/" + orderId)
+                        .header("Authorization", "Bearer " + user2Token))
+                .andExpect(status().isForbidden());
+
+        // Pay order via HTTP
+        mockMvc.perform(post("/api/orders/" + orderId + "/pay")
+                        .header("Authorization", "Bearer " + user1Token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"paymentReference\":\"http-pay-1\",\"accepted\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Order payment processed"))
+                .andExpect(jsonPath("$.data.status").value("PAID"));
+
+        // Fetch my tickets via HTTP
+        MvcResult ticketsRes = mockMvc.perform(get("/api/tickets/me")
+                        .header("Authorization", "Bearer " + user1Token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Tickets retrieved successfully"))
+                .andReturn();
+        JsonNode ticketNode = objectMapper.readTree(ticketsRes.getResponse().getContentAsString())
+                .get("data").get("content").get(0);
+        int ticketId = ticketNode.get("id").asInt();
+        String qrToken = ticketNode.get("qrToken").asString();
+
+        // Cross-user access to ticket -> 403
+        mockMvc.perform(get("/api/tickets/" + ticketId)
+                        .header("Authorization", "Bearer " + user2Token))
+                .andExpect(status().isForbidden());
+
+        // Supporter cannot validate QR -> 403
+        mockMvc.perform(post("/api/tickets/validate-qr")
+                        .header("Authorization", "Bearer " + user1Token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"qrToken\":\"" + qrToken + "\"}"))
+                .andExpect(status().isForbidden());
+
+        // Resale: create -> withdraw -> recreate -> self-reserve 409 -> user2 reserve -> declined pay
+        MvcResult listingRes = mockMvc.perform(post("/api/resale")
+                        .header("Authorization", "Bearer " + user1Token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"ticketId\":" + ticketId + ",\"price\":99.00}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.message").value("Resale listing created successfully"))
+                .andExpect(jsonPath("$.data.status").value("ACTIVE"))
+                .andReturn();
+        int listing1Id = objectMapper.readTree(listingRes.getResponse().getContentAsString()).get("data").get("id").asInt();
+
+        mockMvc.perform(post("/api/resale/" + listing1Id + "/withdraw")
+                        .header("Authorization", "Bearer " + user1Token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Resale listing withdrawn successfully"))
+                .andExpect(jsonPath("$.data.status").value("WITHDRAWN"));
+
+        MvcResult listing2Res = mockMvc.perform(post("/api/resale")
+                        .header("Authorization", "Bearer " + user1Token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"ticketId\":" + ticketId + ",\"price\":99.00}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        int listing2Id = objectMapper.readTree(listing2Res.getResponse().getContentAsString()).get("data").get("id").asInt();
+
+        // Seller cannot reserve own listing -> 409
+        mockMvc.perform(post("/api/resale/" + listing2Id + "/reserve")
+                        .header("Authorization", "Bearer " + user1Token))
+                .andExpect(status().isConflict());
+
+        // User2 reserves and sends declined payment
+        mockMvc.perform(post("/api/resale/" + listing2Id + "/reserve")
+                        .header("Authorization", "Bearer " + user2Token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Resale listing reserved successfully"))
+                .andExpect(jsonPath("$.data.status").value("RESERVED"));
+
+        mockMvc.perform(post("/api/resale/" + listing2Id + "/pay")
+                        .header("Authorization", "Bearer " + user2Token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"paymentReference\":\"resale-dec-1\",\"accepted\":false}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Resale payment processed"))
+                .andExpect(jsonPath("$.data.status").value("RESERVED"))
+                .andExpect(jsonPath("$.data.paymentStatus").value("DECLINED"));
+
+        // Management scans second ticket via HTTP
+        int ticket2Id = objectMapper.readTree(ticketsRes.getResponse().getContentAsString())
+                .get("data").get("content").get(1).get("id").asInt();
+        String qr2 = objectMapper.readTree(ticketsRes.getResponse().getContentAsString())
+                .get("data").get("content").get(1).get("qrToken").asString();
+
+        mockMvc.perform(post("/api/tickets/validate-qr")
+                        .header("Authorization", "Bearer " + mgmtToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"qrToken\":\"" + qr2 + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("QR validation processed"))
+                .andExpect(jsonPath("$.data.valid").value(true))
+                .andExpect(jsonPath("$.data.status").value("USED"))
+                .andExpect(jsonPath("$.data.ticketId").value(ticket2Id));
+    }
+
+    @Test
+    void concurrentSeatLockAllowsOnlyOneWinner() throws Exception {
+        Stadium stadium = stadiumRepository.save(Stadium.create("Race Arena", "Oujda", "Morocco"));
+        Zone zone = zoneRepository.save(Zone.create(stadium, "Race Zone", 1, 1));
+        Competition pl = competitionRepository.findByCode("PL").orElseThrow();
+        Team home = teamRepository.save(Team.create(55011, "Oujda FC", "Oujda", "OJD", null, "Race Arena", stadium));
+        Team away = teamRepository.save(Team.create(55012, "Meknes FC", "Meknes", "MKN", null, "Meknes Arena", null));
+        Match match = matchRepository.save(Match.create(
+                55102, pl, 2026, 10, home, away, stadium,
+                LocalDateTime.now().plusDays(15), MatchStatus.SCHEDULED, null));
+
+        mockMvc.perform(post("/api/admin/matches/" + match.getId() + "/publish")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"zonePrices\":[{\"zoneId\":" + zone.getId() + ",\"price\":50.00}]}"))
+                .andExpect(status().isOk());
+
+        Integer seatId = seatRepository.findByMatchId(match.getId(), PageRequest.of(0, 5))
+                .getContent().getFirst().getId();
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+
+        List<Future<Boolean>> futures = new ArrayList<>();
+        for (Integer uid : List.of(user1.getId(), user2.getId())) {
+            futures.add(pool.submit(() -> {
+                ready.countDown();
+                start.await();
+                try {
+                    seatService.lockSeats(match.getId(), uid, new SeatLockRequest(List.of(seatId)));
+                    return true;
+                } catch (Exception ex) {
+                    return false;
+                }
+            }));
+        }
+
+        ready.await();
+        start.countDown();
+
+        int successes = 0;
+        for (Future<Boolean> f : futures) {
+            if (f.get()) {
+                successes++;
+            }
+        }
+        pool.shutdown();
+
+        assertThat(successes).isEqualTo(1);
+    }
+
+    @Test
+    void scheduledCleanupJobsReleaseExpiredSeatLocksPendingOrdersAndResaleReservations() {
+        Stadium stadium = stadiumRepository.save(Stadium.create("Cleanup Arena", "Marrakech", "Morocco"));
+        Zone zone = zoneRepository.save(Zone.create(stadium, "Cleanup Zone", 1, 3));
+        Competition pl = competitionRepository.findByCode("PL").orElseThrow();
+        Team home = teamRepository.save(Team.create(55021, "Kech FC", "Kech", "KCH", null, "Cleanup Arena", stadium));
+        Team away = teamRepository.save(Team.create(55022, "Safi FC", "Safi", "SAF", null, "Safi Arena", null));
+        Match match = matchRepository.save(Match.create(
+                55103, pl, 2026, 11, home, away, stadium,
+                LocalDateTime.now().plusDays(16), MatchStatus.SCHEDULED, null));
+
+        jdbcTemplate.update(
+                "INSERT INTO seats (match_id, zone_id, seat_row, seat_number, price) VALUES (?, ?, 1, 1, 40.00), (?, ?, 1, 2, 40.00), (?, ?, 1, 3, 40.00)",
+                match.getId(), zone.getId(), match.getId(), zone.getId(), match.getId(), zone.getId());
+        match.setPublished(true);
+        matchRepository.saveAndFlush(match);
+
+        List<Seat> seats = seatRepository.findByMatchId(match.getId(), PageRequest.of(0, 10)).getContent();
+        Integer seat1 = seats.get(0).getId();
+        Integer seat2 = seats.get(1).getId();
+
+        // 1. Expired seat lock cleanup
+        seatService.lockSeats(match.getId(), user1.getId(), new SeatLockRequest(List.of(seat1)));
+        jdbcTemplate.update("UPDATE seats SET lock_expires_at = ? WHERE id = ?",
+                LocalDateTime.now().minusMinutes(5), seat1);
+        seatService.releaseExpiredSeatLocks();
+        assertThat(seatRepository.findById(seat1).orElseThrow().getStatus()).isEqualTo(SeatStatus.AVAILABLE);
+
+        // 2. Expired pending order cleanup
+        seatService.lockSeats(match.getId(), user1.getId(), new SeatLockRequest(List.of(seat1)));
+        OrderResponse pending = orderService.createOrder(
+                user1.getId(), new CreateOrderRequest(match.getId(), List.of(seat1)));
+        jdbcTemplate.update("UPDATE orders SET ordered_at = ? WHERE id = ?",
+                LocalDateTime.now().minusMinutes(30), pending.id());
+        orderService.cancelExpiredPendingOrders();
+        Order cancelledOrder = orderRepository.findById(pending.id()).orElseThrow();
+        assertThat(cancelledOrder.getStatus()).isEqualTo(OrderStatus.CANCELLED);
+        assertThat(seatRepository.findById(seat1).orElseThrow().getStatus()).isEqualTo(SeatStatus.AVAILABLE);
+
+        // 3. Expired resale reservation cleanup
+        seatService.lockSeats(match.getId(), user1.getId(), new SeatLockRequest(List.of(seat2)));
+        OrderResponse paid = orderService.createOrder(
+                user1.getId(), new CreateOrderRequest(match.getId(), List.of(seat2)));
+        orderService.pay(paid.id(),
+                new AuthenticatedUser(user1.getId(), user1.getEmail(), "hash", Role.SUPPORTER),
+                new PaymentRequest("cleanup-pay-1", true));
+        Ticket ticket = ticketStore.findByOrderId(paid.id()).getFirst();
+        ResaleListingResponse listing = resaleService.createListing(
+                user1.getId(), new CreateResaleListingRequest(ticket.getId(), new BigDecimal("60.00")));
+        resaleService.reserveListing(listing.id(), user2.getId());
+
+        jdbcTemplate.update("UPDATE resale_listings SET reserved_until = ? WHERE id = ?",
+                LocalDateTime.now().minusMinutes(5), listing.id());
+        resaleService.releaseExpiredReservations();
+
+        ResaleListing released = resaleListingRepository.findById(listing.id()).orElseThrow();
+        assertThat(released.getStatus()).isEqualTo(ResaleListingStatus.ACTIVE);
+        assertThat(released.getBuyer()).isNull();
+        assertThat(ticketStore.findWithDetailsById(ticket.getId()).orElseThrow().getStatus())
+                .isEqualTo(TicketStatus.FOR_SALE);
+    }
+}

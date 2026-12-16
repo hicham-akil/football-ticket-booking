@@ -1,6 +1,7 @@
-package com.backend.match.sync;
+package com.backend.match.sync.controller;
 
 import com.backend.common.response.ApiResponse;
+import com.backend.match.sync.service.FootballDataSyncService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;

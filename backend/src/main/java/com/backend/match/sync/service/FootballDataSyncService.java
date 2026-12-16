@@ -1,4 +1,4 @@
-package com.backend.match.sync;
+package com.backend.match.sync.service;
 
 import com.backend.competition.entity.Competition;
 import com.backend.competition.repository.CompetitionRepository;

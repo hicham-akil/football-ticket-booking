@@ -1,6 +1,6 @@
-package com.backend.security.config;
+package com.backend.security;
 
-import com.backend.security.AuthenticatedUser;
+import com.backend.security.principal.AuthenticatedUser;
 import com.backend.user.entity.User;
 import com.backend.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;

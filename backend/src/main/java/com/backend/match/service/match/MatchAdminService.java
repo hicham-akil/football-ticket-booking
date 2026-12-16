@@ -1,12 +1,12 @@
-package com.backend.match.service;
+package com.backend.match.service.match;
 
-import com.backend.match.dto.MatchResponse;
-import com.backend.match.dto.PublishMatchRequest;
-import com.backend.match.dto.PublishMatchResponse;
-import com.backend.match.dto.UpdateMatchStatusRequest;
+import com.backend.match.dto.match.MatchResponse;
+import com.backend.match.dto.match.PublishMatchRequest;
+import com.backend.match.dto.match.PublishMatchResponse;
+import com.backend.match.dto.match.UpdateMatchStatusRequest;
 import com.backend.match.entity.Match;
 import com.backend.match.mapper.MatchMapper;
-import com.backend.match.repository.MatchRepository;
+import com.backend.match.repository.match.MatchRepository;
 import com.backend.seat.enums.SeatStatus;
 import com.backend.seat.repository.SeatRepository;
 import com.backend.zone.entity.Zone;

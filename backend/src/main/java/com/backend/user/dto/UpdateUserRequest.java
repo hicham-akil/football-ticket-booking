@@ -14,7 +14,7 @@ public record UpdateUserRequest(
         @Size(max = 120)
         String email,
 
-        @Pattern(regexp = "^\\+[1-9][0-9]{1,14}$",
+        @Pattern(regexp = "^(\\+[1-9][0-9]{1,14})?$",
                 message = "Phone must use international format, e.g. +212612345678")
         String phone,
 

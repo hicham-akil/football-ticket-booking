@@ -14,7 +14,7 @@ import lombok.NoArgsConstructor;
         name = "zones",
         uniqueConstraints = {
                 @UniqueConstraint(
-                        name = "uk_zone_stadium_name",
+                        name = "uq_zones_stadium_name",
                         columnNames = {"stadium_id", "name"}
                 )
         }

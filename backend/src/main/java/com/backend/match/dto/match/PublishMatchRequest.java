@@ -1,4 +1,4 @@
-package com.backend.match.dto;
+package com.backend.match.dto.match;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;

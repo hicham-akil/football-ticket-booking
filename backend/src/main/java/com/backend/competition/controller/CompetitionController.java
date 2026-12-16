@@ -1,7 +1,6 @@
 package com.backend.competition.controller;
 
-import java.util.List;
-
+import com.backend.common.response.ApiResponse;
 import com.backend.common.response.PagedResponse;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -14,6 +13,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -34,25 +34,28 @@ public class CompetitionController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasRole('ADMIN')")
-    public CompetitionResponse create(@Valid @RequestBody CompetitionRequest request) {
-        return competitionService.create(request);
+    public ApiResponse<CompetitionResponse> create(@Valid @RequestBody CompetitionRequest request) {
+        return ApiResponse.of("Competition created successfully", competitionService.create(request));
     }
 
     @GetMapping
-    public PagedResponse<CompetitionResponse> getAll(@PageableDefault(size = 5) Pageable pageable) {
-        return competitionService.getAll(pageable);
+    public ApiResponse<PagedResponse<CompetitionResponse>> getAll(
+            @RequestParam(required = false) String country,
+            @RequestParam(required = false) String code,
+            @PageableDefault(size = 5, sort = "id") Pageable pageable) {
+        return ApiResponse.of("Competitions retrieved successfully", competitionService.getAll(country, code, pageable));
     }
 
     @GetMapping("/{id}")
-    public CompetitionResponse getById(@PathVariable Integer id) {
-        return competitionService.getById(id);
+    public ApiResponse<CompetitionResponse> getById(@PathVariable Integer id) {
+        return ApiResponse.of("Competition retrieved successfully", competitionService.getById(id));
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
-    public CompetitionResponse update(@PathVariable Integer id,
+    public ApiResponse<CompetitionResponse> update(@PathVariable Integer id,
                                       @Valid @RequestBody CompetitionRequest request) {
-        return competitionService.update(id, request);
+        return ApiResponse.of("Competition updated successfully", competitionService.update(id, request));
     }
 
     @DeleteMapping("/{id}")

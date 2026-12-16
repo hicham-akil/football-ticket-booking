@@ -1,4 +1,4 @@
-package com.backend.match.repository;
+package com.backend.match.repository.match;
 
 import com.backend.match.entity.Match;
 import com.backend.match.enums.MatchStatus;

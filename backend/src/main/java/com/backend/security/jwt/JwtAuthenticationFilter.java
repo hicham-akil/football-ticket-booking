@@ -1,6 +1,7 @@
-package com.backend.security;
+package com.backend.security.jwt;
 
-import com.backend.security.config.CustomUserDetailsService;
+import com.backend.security.JwtService;
+import com.backend.security.CustomUserDetailsService;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;

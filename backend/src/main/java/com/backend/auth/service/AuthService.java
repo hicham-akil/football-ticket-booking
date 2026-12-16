@@ -9,6 +9,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.backend.auth.dto.AuthResponse;
 import com.backend.auth.dto.LoginRequest;
+import com.backend.auth.dto.RefreshTokenRequest;
 import com.backend.auth.dto.RegisterRequest;
 import com.backend.security.JwtService;
 import com.backend.user.enums.Role;
@@ -38,13 +39,13 @@ public class AuthService {
                 request.firstName().trim(),
                 request.lastName().trim(),
                 email,
-                request.phone(),
+                normalizePhone(request.phone()),
                 passwordEncoder.encode(request.password()),
                 Role.SUPPORTER);
         userRepository.save(user);
 
         log.info("New supporter registered: id: {}", user.getId());
-        return toResponse(user, null);
+        return issueTokens(user);
     }
 
     @Transactional(readOnly = true)
@@ -56,19 +57,40 @@ public class AuthService {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.UNAUTHORIZED, "Invalid email or password"));
 
-        return toResponse(user, jwtService.generateToken(user));
+        return issueTokens(user);
     }
 
-    public void logout(String token, String email) {
+    @Transactional(readOnly = true)
+    public AuthResponse refresh(RefreshTokenRequest request) {
+        Integer userId = jwtService.consumeRefreshToken(request.refreshToken());
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not found"));
+        return issueTokens(user);
+    }
+
+    public void logout(String token, String refreshToken, String email) {
         if (token != null && !token.isBlank()) {
             jwtService.revokeToken(token);
+        }
+        if (refreshToken != null && !refreshToken.isBlank()) {
+            jwtService.revokeRefreshToken(refreshToken);
         }
         SecurityContextHolder.clearContext();
         log.info("User logged out: email: {}", email);
     }
 
-    private AuthResponse toResponse(User user, String token) {
+    private AuthResponse issueTokens(User user) {
+        String accessToken = jwtService.generateToken(user);
+        String refreshToken = jwtService.generateRefreshToken(user);
         return new AuthResponse(user.getId(), user.getFirstName(), user.getLastName(),
-                user.getEmail(), user.getRole(), token);
+                user.getEmail(), user.getRole(), accessToken, refreshToken);
+    }
+
+    private String normalizePhone(String phone) {
+        if (phone == null) {
+            return null;
+        }
+        String trimmed = phone.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 }

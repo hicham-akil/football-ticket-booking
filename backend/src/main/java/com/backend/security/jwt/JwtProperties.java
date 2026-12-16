@@ -1,4 +1,4 @@
-package com.backend.security;
+package com.backend.security.jwt;
 
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.boot.context.properties.ConfigurationProperties;

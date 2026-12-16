@@ -1,4 +1,4 @@
-package com.backend.match.repository;
+package com.backend.match.repository.team;
 
 import com.backend.match.entity.Team;
 import org.springframework.data.domain.Page;

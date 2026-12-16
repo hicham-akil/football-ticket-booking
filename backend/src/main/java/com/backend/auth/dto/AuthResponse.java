@@ -9,6 +9,7 @@ public record AuthResponse(
         String lastName,
         String email,
         Role role,
-        String accessToken
+        String accessToken,
+        String refreshToken
 ) {
 }

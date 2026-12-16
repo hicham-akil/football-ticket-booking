@@ -1,4 +1,4 @@
-package com.backend.security;
+package com.backend.security.principal;
 
 import com.backend.user.enums.Role;
 import org.springframework.security.core.GrantedAuthority;
