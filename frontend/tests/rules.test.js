@@ -1,0 +1,12 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {remaining,before,priceOK,qrOK,timestamp,bookingOpen,seatAvailable,orderExpiry,sumPrices} from '../src/hooks/rules.js';
+const now=Date.parse('2026-12-20T15:00:00Z');
+test('UTC implicite',()=>assert.equal(timestamp('2026-12-20T15:00:00'),now));
+test('verrou de dix minutes',()=>{assert.equal(remaining('2026-12-20T15:10:00',now),600);assert.equal(remaining('2026-12-20T15:00:00',now),0)});
+test('commande de quinze minutes',()=>assert.equal(orderExpiry({orderedAt:'2026-12-20T15:00:00'}),'2026-12-20T15:15:00.000Z'));
+test('publication et statut',()=>{assert.ok(bookingOpen({published:true,status:'TIMED',kickoffAt:'2026-12-20T15:01:00'},now));assert.ok(!bookingOpen({published:false,status:'TIMED',kickoffAt:'2026-12-20T15:01:00'},now));assert.ok(!bookingOpen({published:true,status:'FINISHED',kickoffAt:'2026-12-20T15:01:00'},now))});
+test('siège expiré',()=>{assert.ok(seatAvailable({status:'LOCKED',lockExpiresAt:'2026-12-20T14:59:00'},now));assert.ok(!seatAvailable({status:'LOCKED',lockExpiresAt:'2026-12-20T15:10:00'},now));assert.ok(!seatAvailable({status:'SOLD'},now))});
+test('prix plafonné et décimales',()=>{assert.ok(priceOK('140.00',140));assert.ok(!priceOK('140.01',140));assert.ok(!priceOK('1.001',140));assert.ok(!priceOK('',140))});
+test('QR suspendu',()=>{assert.ok(!qrOK({status:'FOR_SALE',qrToken:'x'}));assert.ok(qrOK({status:'VALID',qrToken:'x'}))});
+test('limite kickoff',()=>assert.ok(!before('2026-12-20T15:00:00',0,now)));
+test('addition en centimes',()=>assert.equal(sumPrices([{price:'0.10'},{price:'0.20'}]),.3));
