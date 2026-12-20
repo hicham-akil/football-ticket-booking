@@ -1,0 +1,11 @@
+export const timestamp=v=>typeof v==='string'?Date.parse(/(?:Z|[+-]\d\d:\d\d)$/i.test(v)?v:v+'Z'):Number(v);
+export const remaining=(expiry,now=Date.now())=>Math.max(0,Math.ceil((timestamp(expiry)-now)/1000)||0);
+export const before=(date,h=0,now=Date.now())=>timestamp(date)-now>h*3600000;
+export const priceOK=(p,max)=>/^\d+(?:\.\d{1,2})?$/.test(String(p).trim())&&Number(p)>0&&Number(p)<=Number(max);
+export const qrOK=t=>t.status==='VALID'&&!!t.qrToken;
+export const bookingOpen=(m,now=Date.now())=>m?.published===true&&['SCHEDULED','TIMED'].includes(m.status)&&before(m.kickoffAt,0,now);
+export const seatAvailable=(s,now=Date.now())=>s.status==='AVAILABLE'||(s.status==='LOCKED'&&Number.isFinite(timestamp(s.lockExpiresAt))&&!remaining(s.lockExpiresAt,now));
+export const orderExpiry=o=>new Date(timestamp(o.orderedAt)+15*60000).toISOString();
+export const cents=v=>Math.round(Number(v)*100);
+export const sumPrices=seats=>seats.reduce((sum,s)=>sum+cents(s.price),0)/100;
+export const paymentReference=()=>crypto.randomUUID();
