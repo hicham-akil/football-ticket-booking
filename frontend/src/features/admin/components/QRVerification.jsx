@@ -6,10 +6,10 @@ import { validateQR } from "../../tickets/api/ticketService.js";
 import { Button } from "../../../shared/ui/button.jsx";
 
 export function QRVerification() {
-  const a = useAction(),
+  const action = useAction(),
     [token, setToken] = useState(""),
     [result, setResult] = useState(null);
-  const outcome = a.error ? checkInOutcome(null) : result?.outcome;
+  const outcome = action.error ? checkInOutcome(null) : result?.outcome;
   const identity = [
     result?.ticketId != null && `Ticket #${result.ticketId}`,
     result?.matchId != null && `Match #${result.matchId}`,
@@ -30,9 +30,9 @@ export function QRVerification() {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          if (!token.trim() || a.busy) return;
+          if (!token.trim() || action.busy) return;
           setResult(null);
-          a.run(async () => {
+          action.run(async () => {
             const response = await validateQR(token.trim());
             const feedback = checkInOutcome(response);
             setResult({ ...response, outcome: feedback });
@@ -47,18 +47,18 @@ export function QRVerification() {
           <input
             required
             aria-describedby="check-in-warning"
-            disabled={a.busy}
+            disabled={action.busy}
             value={token}
             onChange={(e) => {
               setResult(null);
-              a.setError("");
+              action.setError("");
               setToken(e.target.value);
             }}
             autoComplete="off"
           />
         </label>
-        <Button busy={a.busy} disabled={!token.trim()}>
-          {a.busy ? "Checking in…" : "Check in and mark as used"}
+        <Button busy={action.busy} disabled={!token.trim()}>
+          {action.busy ? "Checking in…" : "Check in and mark as used"}
         </Button>
       </form>
       {outcome && (
@@ -71,7 +71,7 @@ export function QRVerification() {
           role={outcome.accepted ? "status" : "alert"}
         >
           <h2>{outcome.title}</h2>
-          {a.error && (
+          {action.error && (
             <p>The check-in request failed. The ticket may already be marked as used.</p>
           )}
           <p>{outcome.message}</p>

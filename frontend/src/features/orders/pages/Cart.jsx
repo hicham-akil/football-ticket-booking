@@ -22,7 +22,7 @@ export function Cart() {
     active,
     uncertain,
     notice,
-    a,
+    action,
     removeSeat,
     expire,
     clearUnverified,
@@ -48,42 +48,44 @@ export function Cart() {
             order={order}
             seats={seats}
             active={active}
-            disabled={a.busy || uncertain}
+            disabled={action.busy || uncertain}
             onRemove={removeSeat}
           />
           <h2>Total: {money(order?.totalAmount ?? sumPrices(seats))}</h2>
           {!order ? (
             <Button
-              disabled={!active || a.busy || uncertain}
-              onClick={() => a.run(create)}
+              disabled={!active || action.busy || uncertain}
+              onClick={() => action.run(create)}
             >
               Create order
             </Button>
           ) : (
             <PaymentSection
-              disabled={!active || a.busy || uncertain}
-              onPay={(accepted) => a.run(() => pay(accepted))}
+              disabled={!active || action.busy || uncertain}
+              onPay={(accepted) => action.run(() => pay(accepted))}
             />
           )}
-          {!order && !a.busy && uncertain && (
-            <Button onClick={() => a.run(() => recover(booking))}>Find my order</Button>
+          {!order && !action.busy && uncertain && (
+            <Button onClick={() => action.run(() => recover(booking))}>
+              Find my order
+            </Button>
           )}
-          {!order && !a.busy && secondsLeft === null && (
+          {!order && !action.busy && secondsLeft === null && (
             <Button secondary onClick={clearUnverified}>
               Clear unverified cart
             </Button>
           )}
-          {order && a.busy && <Feedback>Checking order status…</Feedback>}
-          {order && !a.busy && (uncertain || secondsLeft === null) && (
-            <Button onClick={() => a.run(() => pay())}>Check order status</Button>
+          {order && action.busy && <Feedback>Checking order status…</Feedback>}
+          {order && !action.busy && (uncertain || secondsLeft === null) && (
+            <Button onClick={() => action.run(() => pay())}>Check order status</Button>
           )}
-          {uncertain && !a.busy && !notice && (
+          {uncertain && !action.busy && !notice && (
             <p className="text-[#fca5a5]">
               Outcome unknown. Check your order status before trying again.{" "}
               <Link to={MY_ORDERS_ROUTE}>My orders</Link>
             </p>
           )}
-          {secondsLeft === 0 && !a.busy && !(order && uncertain) && (
+          {secondsLeft === 0 && !action.busy && !(order && uncertain) && (
             <>
               {!order && (
                 <Link
@@ -103,7 +105,7 @@ export function Cart() {
       ) : (
         <Feedback>No active reservation.</Feedback>
       )}
-      <ActionError action={a} />
+      <ActionError action={action} />
       <CartLinks />
     </section>
   );

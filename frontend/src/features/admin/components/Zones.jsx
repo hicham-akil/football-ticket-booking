@@ -24,9 +24,9 @@ export function Zones() {
           onChange={(e) => setId(e.target.value)}
         >
           <option value="">Select</option>
-          {list(stadiums.data).map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name} · {s.city}
+          {list(stadiums.data).map((stadium) => (
+            <option key={stadium.id} value={stadium.id}>
+              {stadium.name} · {stadium.city}
             </option>
           ))}
         </select>

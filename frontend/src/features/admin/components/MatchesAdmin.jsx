@@ -30,29 +30,35 @@ export function MatchesAdmin() {
     [page, setPage] = useState(0),
     [selectedId, setSelectedId] = useState(null),
     [notice, setNotice] = useState("");
-  const s = useData(matchesPath(`published=${published}&page=${page}&size=10`));
-  const selected = list(s.data).find(
-    (m) => selectedId != null && m.id === selectedId && !m.published,
+  const matchesState = useData(
+    matchesPath(`published=${published}&page=${page}&size=10`),
   );
-  const a = useAction();
+  const selected = list(matchesState.data).find(
+    (match) => selectedId != null && match.id === selectedId && !match.published,
+  );
+  const action = useAction();
   return (
     <section className={cardStyle}>
       <h2>Imported matches</h2>
       <Button
-        disabled={a.busy}
+        disabled={action.busy}
         onClick={() =>
-          a.run(async () => {
+          action.run(async () => {
             setNotice("");
             await syncMatches();
             setNotice("Sync requested. Refresh in a few moments.");
-            s.refresh();
+            matchesState.refresh();
           })
         }
       >
         Sync football data
       </Button>
-      {!s.error && (
-        <Button secondary disabled={s.loading || a.busy} onClick={s.refresh}>
+      {!matchesState.error && (
+        <Button
+          secondary
+          disabled={matchesState.loading || action.busy}
+          onClick={matchesState.refresh}
+        >
           Refresh
         </Button>
       )}
@@ -73,35 +79,39 @@ export function MatchesAdmin() {
         </select>
       </label>
       <Status
-        state={s}
+        state={matchesState}
         subject="matches"
         showStale
         empty="No matches with this publication status."
       />
-      <ActionError action={a} />
-      {list(s.data ?? s.stale).map((m) => (
-        <article className={cardStyle} key={m.id}>
-          <h3>{matchName(m)}</h3>
+      <ActionError action={action} />
+      {list(matchesState.data ?? matchesState.stale).map((match) => (
+        <article className={cardStyle} key={match.id}>
+          <h3>{matchName(match)}</h3>
           <p>
-            {date(m.kickoffAt)} · {m.stadiumName || "Stadium not set"}
+            {date(match.kickoffAt)} · {match.stadiumName || "Stadium not set"}
           </p>
           <form
-            key={m.status}
+            key={match.status}
             onSubmit={(e) => {
               e.preventDefault();
-              if (!s.data || a.busy) return;
+              if (!matchesState.data || action.busy) return;
               const status = new FormData(e.currentTarget).get("status");
-              a.run(async () => {
+              action.run(async () => {
                 setNotice("");
-                await updateMatchStatus(m.id, status);
+                await updateMatchStatus(match.id, status);
                 setNotice("Match status updated.");
-                s.refresh();
+                matchesState.refresh();
               });
             }}
           >
             <label>
               Status
-              <select name="status" defaultValue={m.status} disabled={a.busy || !s.data}>
+              <select
+                name="status"
+                defaultValue={match.status}
+                disabled={action.busy || !matchesState.data}
+              >
                 {statuses.map((x) => (
                   <option key={x} value={x}>
                     {enumLabel(x)}
@@ -109,19 +119,19 @@ export function MatchesAdmin() {
                 ))}
               </select>
             </label>
-            <Button disabled={a.busy || !s.data}>Update</Button>
+            <Button disabled={action.busy || !matchesState.data}>Update</Button>
           </form>
-          {m.published ? (
+          {match.published ? (
             <Button
               secondary
-              disabled={a.busy || !s.data}
+              disabled={action.busy || !matchesState.data}
               onClick={() => {
                 if (confirm("Unpublish this match?"))
-                  a.run(async () => {
+                  action.run(async () => {
                     setNotice("");
-                    await unpublishMatch(m.id);
+                    await unpublishMatch(match.id);
                     setNotice("Match unpublished.");
-                    s.refresh();
+                    matchesState.refresh();
                   });
               }}
             >
@@ -129,10 +139,10 @@ export function MatchesAdmin() {
             </Button>
           ) : (
             <Button
-              disabled={a.busy || !s.data}
+              disabled={action.busy || !matchesState.data}
               onClick={() => {
                 setNotice("");
-                setSelectedId(m.id);
+                setSelectedId(match.id);
               }}
             >
               Set prices
@@ -140,7 +150,7 @@ export function MatchesAdmin() {
           )}
         </article>
       ))}
-      <Pagination data={s.data} page={page} setPage={setPage} />
+      <Pagination data={matchesState.data} page={page} setPage={setPage} />
       {selected && (
         <PublishForm
           key={selected.id}
@@ -148,7 +158,7 @@ export function MatchesAdmin() {
           onDone={() => {
             setNotice("Match published.");
             setSelectedId(null);
-            s.refresh();
+            matchesState.refresh();
           }}
         />
       )}

@@ -12,7 +12,7 @@ import { useState } from "react";
 export function Teams() {
   const teams = useData(teamsPath, { all: true }),
     stadiums = useData(stadiumsPath, { all: true }),
-    a = useAction();
+    action = useAction();
   const [notice, setNotice] = useState("");
   const ready = list(teams.data).length > 0 && list(stadiums.data).length > 0;
   return (
@@ -37,10 +37,10 @@ export function Teams() {
         onChange={() => setNotice("")}
         onSubmit={(e) => {
           e.preventDefault();
-          if (!ready || a.busy) return;
+          if (!ready || action.busy) return;
           setNotice("");
           const d = Object.fromEntries(new FormData(e.currentTarget));
-          a.run(async () => {
+          action.run(async () => {
             await assignStadium(d.teamId, {
               stadiumId: Number(d.stadiumId),
             });
@@ -51,7 +51,11 @@ export function Teams() {
       >
         <label>
           Team
-          <select name="teamId" required disabled={a.busy || !list(teams.data).length}>
+          <select
+            name="teamId"
+            required
+            disabled={action.busy || !list(teams.data).length}
+          >
             <option value="">Select</option>
             {list(teams.data).map((t) => (
               <option key={t.id} value={t.id}>
@@ -65,21 +69,23 @@ export function Teams() {
           <select
             name="stadiumId"
             required
-            disabled={a.busy || !list(stadiums.data).length}
+            disabled={action.busy || !list(stadiums.data).length}
           >
             <option value="">Select</option>
-            {list(stadiums.data).map((s) => (
-              <option key={s.id} value={s.id}>
-                {[s.name, s.city, s.country].filter(Boolean).join(" · ")}
+            {list(stadiums.data).map((stadium) => (
+              <option key={stadium.id} value={stadium.id}>
+                {[stadium.name, stadium.city, stadium.country]
+                  .filter(Boolean)
+                  .join(" · ")}
               </option>
             ))}
           </select>
         </label>
-        <Button busy={a.busy} disabled={!ready}>
+        <Button busy={action.busy} disabled={!ready}>
           Assign
         </Button>
       </form>
-      <ActionError action={a} />
+      <ActionError action={action} />
     </section>
   );
 }

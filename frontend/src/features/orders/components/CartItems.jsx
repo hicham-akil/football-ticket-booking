@@ -5,14 +5,14 @@ import { Button } from "../../../shared/ui/button.jsx";
 export function CartItems({ order, seats, active, disabled, onRemove }) {
   return (
     <>
-      {(order?.items || seats).map((s) => (
-        <div className={listingStyle} key={s.id}>
+      {(order?.items || seats).map((seat) => (
+        <div className={listingStyle} key={seat.id}>
           <span>
-            {s.zoneName} · {s.seatRow}/{s.seatNumber}
+            {seat.zoneName} · {seat.seatRow}/{seat.seatNumber}
           </span>
-          <strong>{money(s.price)}</strong>
+          <strong>{money(seat.price)}</strong>
           {!order && active && (
-            <Button secondary disabled={disabled} onClick={() => onRemove(s)}>
+            <Button secondary disabled={disabled} onClick={() => onRemove(seat)}>
               Remove
             </Button>
           )}

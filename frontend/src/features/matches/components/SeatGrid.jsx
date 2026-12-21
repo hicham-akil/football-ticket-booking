@@ -11,26 +11,26 @@ function seatColor(selected, free, status) {
 export function SeatGrid({ available, now, picked, disabled, onToggle }) {
   return (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(62px,1fr))] gap-2">
-      {available.map((s) => {
-        const free = seatAvailable(s, now),
-          checked = picked.includes(s.id) && free;
+      {available.map((seat) => {
+        const free = seatAvailable(seat, now),
+          checked = picked.includes(seat.id) && free;
         return (
           <button
-            key={s.id}
+            key={seat.id}
             aria-label={
               "Row " +
-              s.seatRow +
+              seat.seatRow +
               ", seat " +
-              s.seatNumber +
+              seat.seatNumber +
               ", " +
-              (free ? "Available" : enumLabel(s.status))
+              (free ? "Available" : enumLabel(seat.status))
             }
             aria-pressed={checked}
-            className={`rounded-md border-0 border-b-[3px] border-solid border-[#00000014] px-[3px] py-2.5 font-extrabold cursor-pointer disabled:cursor-not-allowed enabled:hover:brightness-[.93] ${seatColor(checked, free, s.status)}`}
+            className={`rounded-md border-0 border-b-[3px] border-solid border-[#00000014] px-[3px] py-2.5 font-extrabold cursor-pointer disabled:cursor-not-allowed enabled:hover:brightness-[.93] ${seatColor(checked, free, seat.status)}`}
             disabled={!free || disabled}
-            onClick={() => onToggle(s)}
+            onClick={() => onToggle(seat)}
           >
-            {s.seatRow}-{s.seatNumber}
+            {seat.seatRow}-{seat.seatNumber}
           </button>
         );
       })}

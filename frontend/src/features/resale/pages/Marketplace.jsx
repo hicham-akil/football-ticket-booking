@@ -15,7 +15,10 @@ import { buttonStyle } from "../../../shared/ui/button.jsx";
 export function Marketplace() {
   const [search, setSearch] = useSearchParams();
   const { page, query, error } = filterQuery(search, true);
-  const s = useData(error ? null : resalePath(query), { poll: 5000, publicOnly: true });
+  const listingsState = useData(error ? null : resalePath(query), {
+    poll: 5000,
+    publicOnly: true,
+  });
   const matches = useData(matchesPath("published=true"), {
     all: true,
     publicOnly: true,
@@ -26,7 +29,7 @@ export function Marketplace() {
       <ResaleFilters search={search} setSearch={setSearch} matches={matches} />
       {error && <p role="alert">{error}</p>}
       <Status
-        state={s}
+        state={listingsState}
         subject="listings"
         showStale
         empty={
@@ -36,7 +39,7 @@ export function Marketplace() {
         }
       />
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-4">
-        {list(s.data ?? s.stale).map((v) => (
+        {list(listingsState.data ?? listingsState.stale).map((v) => (
           <Listing v={v} key={v.id}>
             <Link
               className={buttonStyle(false, "card")}
@@ -48,7 +51,7 @@ export function Marketplace() {
         ))}
       </div>
       <Pagination
-        data={s.data}
+        data={listingsState.data}
         page={page}
         setPage={(p) => {
           const n = new URLSearchParams(search);

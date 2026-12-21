@@ -5,7 +5,7 @@ import { ActionError } from "../../../shared/ui/ActionError.jsx";
 import { Button } from "../../../shared/ui/button.jsx";
 
 export function LoginRegisterForm({ register, setRegister }) {
-  const a = useAction(),
+  const action = useAction(),
     auth = useAuth();
   return (
     <>
@@ -15,7 +15,7 @@ export function LoginRegisterForm({ register, setRegister }) {
           e.preventDefault();
           const data = Object.fromEntries(new FormData(e.currentTarget));
           if (!data.phone) delete data.phone;
-          a.run(() => (register ? auth.register(data) : auth.login(data)));
+          action.run(() => (register ? auth.register(data) : auth.login(data)));
         }}
       >
         {register && (
@@ -66,14 +66,14 @@ export function LoginRegisterForm({ register, setRegister }) {
             required
           />
         </label>
-        <Button busy={a.busy}>{a.busy ? "Please wait…" : "Continue"}</Button>
+        <Button busy={action.busy}>{action.busy ? "Please wait…" : "Continue"}</Button>
       </form>
-      <ActionError action={a} />
+      <ActionError action={action} />
       <Button
         secondary
-        disabled={a.busy}
+        disabled={action.busy}
         onClick={() => {
-          a.setError("");
+          action.setError("");
           setRegister(!register);
         }}
       >

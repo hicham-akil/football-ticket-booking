@@ -18,11 +18,11 @@ import {
 import { reservationMessages } from "../model/reservationMessages.js";
 export function useSeatSelection(id) {
   const auth = useAuth(),
-    nav = useNavigate(),
+    navigate = useNavigate(),
     { booking, setBooking } = useBooking(),
     now = useNow();
 
-  const m = useData(matchPath(id), { publicOnly: true }),
+  const matchState = useData(matchPath(id), { publicOnly: true }),
     zones = useData(matchZonesPath(id), {
       all: true,
       poll: 10000,
@@ -43,16 +43,16 @@ export function useSeatSelection(id) {
 
   const stands = list(zones.data);
 
-  const z = zone ?? stands[0]?.zoneId;
+  const selectedZoneId = zone ?? stands[0]?.zoneId;
 
-  const validZone = stands.some((stand) => stand.zoneId === z);
+  const validZone = stands.some((stand) => stand.zoneId === selectedZoneId);
 
   const inventory = {
-    zoneId: z,
+    zoneId: selectedZoneId,
     page,
-    pages: [...new Set(picks.map((s) => s.page))]
+    pages: [...new Set(picks.map((pick) => pick.page))]
       .filter((index) => index !== page)
-      .sort((a, b) => a - b),
+      .sort((firstPage, secondPage) => firstPage - secondPage),
   };
 
   const seats = useData(validZone ? seatsPath(id) : null, {
@@ -61,14 +61,20 @@ export function useSeatSelection(id) {
     publicOnly: true,
   });
 
-  const a = useAction();
+  const action = useAction();
   const available = list(seats.data);
 
-  const selected = availableSelection(picked, seats.data?.rows ?? [], Number(id), z, now);
+  const selected = availableSelection(
+    picked,
+    seats.data?.rows ?? [],
+    Number(id),
+    selectedZoneId,
+    now,
+  );
 
-  const match = m.data ?? m.stale;
+  const match = matchState.data ?? matchState.stale;
 
-  const open = validZone && bookingOpen(m.data, now);
+  const open = validZone && bookingOpen(matchState.data, now);
 
   const request = useRef(null);
 
@@ -88,10 +94,10 @@ export function useSeatSelection(id) {
   useEffect(() => () => request.current?.abort(), []);
 
   useEffect(() => {
-    if (!seats.data || a.busy || selected.length === picked.length) return;
+    if (!seats.data || action.busy || selected.length === picked.length) return;
     setPicks(picks.filter((pick) => selected.some((seat) => seat.id === pick.id)));
     setSelectionNotice("Some seats are no longer available. Review your selection.");
-  }, [seats.data, a.busy, selected.length, picked.length]);
+  }, [seats.data, action.busy, selected.length, picked.length]);
 
   const held = booking && remaining(booking.expiresAt, now) !== 0;
 
@@ -102,8 +108,8 @@ export function useSeatSelection(id) {
     setSelectionNotice("");
 
     const result = await reserveMatchSeats({
-      match: m.data,
-      zoneId: z,
+      match: matchState.data,
+      zoneId: selectedZoneId,
       selected,
       inventory,
       signal: controller.signal,
@@ -112,7 +118,7 @@ export function useSeatSelection(id) {
     if (controller.signal.aborted) return;
     if (result.outcome === "locked") {
       if (!setBooking(result.booking)) return;
-      nav(CART_ROUTE);
+      navigate(CART_ROUTE);
       return;
     }
 
@@ -121,17 +127,17 @@ export function useSeatSelection(id) {
     zones.refresh();
     if (result.outcome === "rejected") throw result.error;
 
-    a.setError(reservationMessages[result.outcome]);
+    action.setError(reservationMessages[result.outcome]);
   }
   function changeZone(zoneId) {
     setZone(zoneId);
     setPicks([]);
     setPage(0);
     setSelectionNotice("");
-    a.setError("");
+    action.setError("");
   }
   function toggleSeat(seat) {
-    setZone(z);
+    setZone(selectedZoneId);
     setSelectionNotice("");
     setPicks((old) =>
       old.some((pick) => pick.id === seat.id)
@@ -144,15 +150,15 @@ export function useSeatSelection(id) {
   return {
     auth,
     now,
-    m,
+    matchState,
     zones,
-    z,
+    selectedZoneId,
     page,
     setPage,
     picks,
     picked,
     seats,
-    a,
+    action,
     available,
     selected,
     match,

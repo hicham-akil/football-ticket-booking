@@ -16,11 +16,11 @@ import { SignInLink } from "../../auth/components/SignInLink.jsx";
 import { Button } from "../../../shared/ui/button.jsx";
 
 export function ResalePurchase({ id }) {
-  const s = useData(listingPath(id), { poll: 5000, publicOnly: true }),
+  const listingState = useData(listingPath(id), { poll: 5000, publicOnly: true }),
     { user } = useAuth(),
     now = useNow(),
-    a = useAction();
-  const v = s.data?.id === Number(id) ? s.data : null;
+    action = useAction();
+  const v = listingState.data?.id === Number(id) ? listingState.data : null;
   const { canReserve, canPay, purchased } = resaleState(v, id, user, now);
   // Scope feedback to the attempted reservation, never cache a listing snapshot.
   const [attempt, setAttempt] = useState(null);
@@ -28,13 +28,17 @@ export function ResalePurchase({ id }) {
     ? attempt === "reserve"
     : canPay && attempt === v.reservedUntil;
   const declined =
-    sameAttempt && canPay && !a.busy && !a.error && v.paymentStatus === "DECLINED";
+    sameAttempt &&
+    canPay &&
+    !action.busy &&
+    !action.error &&
+    v.paymentStatus === "DECLINED";
 
   function submit(accepted) {
     const paying = typeof accepted === "boolean";
     const current = resaleState(v, id, user);
     if (paying ? !current.canPay : !current.canReserve) return;
-    a.run(async () => {
+    action.run(async () => {
       setAttempt(paying ? v.reservedUntil : "reserve");
       try {
         if (paying) {
@@ -47,7 +51,7 @@ export function ResalePurchase({ id }) {
         }
       } finally {
         // Invalidate any in-flight poll, including after a lost write response.
-        s.refresh();
+        listingState.refresh();
       }
     });
   }
@@ -55,14 +59,14 @@ export function ResalePurchase({ id }) {
   return (
     <>
       <Link to={MARKETPLACE_ROUTE}>← Back to resale</Link>
-      <Status state={s} subject="listing details" />
-      {s.error && attempt && a.error && (
+      <Status state={listingState} subject="listing details" />
+      {listingState.error && attempt && action.error && (
         <p role="status">Outcome unknown. Refresh the listing before trying again.</p>
       )}
-      {!s.loading && !s.error && !v && (
+      {!listingState.loading && !listingState.error && !v && (
         <p role="alert">Listing unavailable. Check the resale marketplace.</p>
       )}
-      {sameAttempt && <ActionError action={a} />}
+      {sameAttempt && <ActionError action={action} />}
       {purchased && (
         <Feedback tone="success">Purchase confirmed. Check your tickets.</Feedback>
       )}
@@ -71,7 +75,7 @@ export function ResalePurchase({ id }) {
         <Listing v={v}>
           <>
             {canReserve && (
-              <Button disabled={a.busy} onClick={() => submit()}>
+              <Button disabled={action.busy} onClick={() => submit()}>
                 Reserve for 10 minutes
               </Button>
             )}
@@ -79,12 +83,12 @@ export function ResalePurchase({ id }) {
               <>
                 <Countdown
                   expiry={v.reservedUntil}
-                  onExpire={a.busy ? undefined : s.refresh}
+                  onExpire={action.busy ? undefined : listingState.refresh}
                 />
-                <Button disabled={a.busy} onClick={() => submit(true)}>
+                <Button disabled={action.busy} onClick={() => submit(true)}>
                   Simulate approved payment
                 </Button>
-                <Button secondary disabled={a.busy} onClick={() => submit(false)}>
+                <Button secondary disabled={action.busy} onClick={() => submit(false)}>
                   Simulate declined payment
                 </Button>
               </>

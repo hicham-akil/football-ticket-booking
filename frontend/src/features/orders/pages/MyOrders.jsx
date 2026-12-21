@@ -22,8 +22,8 @@ export function MyOrders() {
   const [page, setPage] = useState(0),
     [filter, setFilter] = useState(""),
     [payment, setPayment] = useState("");
-  const s = useData(ordersPath(page, filter, payment), { poll: 10000 });
-  const a = useAction();
+  const ordersState = useData(ordersPath(page, filter, payment), { poll: 10000 });
+  const action = useAction();
   const { booking, setBooking } = useBooking();
   const now = useNow();
   const [notice, setNotice] = useState("");
@@ -38,21 +38,21 @@ export function MyOrders() {
         setPage={setPage}
       />
       <Status
-        state={s}
+        state={ordersState}
         subject="orders"
         showStale
         empty={
           filter || payment ? "No orders match these filters." : "You have no orders yet."
         }
       />
-      <ActionError action={a} />
+      <ActionError action={action} />
       <Feedback tone="success">{notice}</Feedback>
-      {list(s.data ?? s.stale).map((o) => (
+      {list(ordersState.data ?? ordersState.stale).map((o) => (
         <OrderCard
           key={o.id}
           order={o}
           now={now}
-          busy={a.busy || !s.data}
+          busy={action.busy || !ordersState.data}
           onResume={() => {
             const next = resumeOrder(booking, o, user.id, () =>
               confirm(
@@ -63,7 +63,7 @@ export function MyOrders() {
             if (!setBooking(next)) return;
             navigate(CART_ROUTE);
           }}
-          onCheck={s.refresh}
+          onCheck={ordersState.refresh}
           onCancel={() => {
             const paid = o.status === "PAID";
             if (
@@ -76,7 +76,7 @@ export function MyOrders() {
               )
             )
               return;
-            a.run(async () => {
+            action.run(async () => {
               setNotice("");
               try {
                 const tickets = paid ? await ownedTickets(o.matchId) : [];
@@ -92,13 +92,13 @@ export function MyOrders() {
                 if (booking?.order?.id === o.id) setBooking(null);
                 setNotice(paid ? "Order cancelled and refunded." : "Order cancelled.");
               } finally {
-                s.refresh();
+                ordersState.refresh();
               }
             });
           }}
         />
       ))}
-      <Pagination data={s.data} page={page} setPage={setPage} />
+      <Pagination data={ordersState.data} page={page} setPage={setPage} />
     </>
   );
 }

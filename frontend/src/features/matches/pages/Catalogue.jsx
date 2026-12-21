@@ -16,7 +16,7 @@ export function Catalogue() {
   const [defaultFrom] = useState(() => new Date().toISOString().slice(0, 19));
   const { page, query, error } = filterQuery(params);
   if (!query.has("from")) query.set("from", defaultFrom);
-  const s = useData(error ? null : matchesPath(query), { publicOnly: true });
+  const matchesState = useData(error ? null : matchesPath(query), { publicOnly: true });
   const teams = useData(teamsPath, { all: true, publicOnly: true });
   const competitions = useData(competitionsPath, {
     all: true,
@@ -70,7 +70,7 @@ export function Catalogue() {
         />
         {error && <p role="alert">{error}</p>}
         <Status
-          state={s}
+          state={matchesState}
           subject="matches"
           showStale
           empty={
@@ -80,12 +80,12 @@ export function Catalogue() {
           }
         />
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-4">
-          {list(s.data ?? s.stale).map((m) => (
-            <MatchCard key={m.id} match={m} />
+          {list(matchesState.data ?? matchesState.stale).map((match) => (
+            <MatchCard key={match.id} match={match} />
           ))}
         </div>
         <Pagination
-          data={s.data}
+          data={matchesState.data}
           page={page}
           setPage={(p) => {
             const n = new URLSearchParams(params);

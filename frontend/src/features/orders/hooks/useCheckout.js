@@ -16,7 +16,7 @@ import { createdOrder, matchingOrder } from "../model/orderSafety.js";
 export function useCheckout() {
   const { booking, setBooking } = useBooking(),
     now = useNow(),
-    a = useAction();
+    action = useAction();
   const { user } = useAuth();
   const mounted = useRef(false);
 
@@ -67,7 +67,7 @@ export function useCheckout() {
     try {
       result = await createOrder({
         matchId: booking.matchId,
-        seatIds: seats.map((s) => s.id),
+        seatIds: seats.map((seat) => seat.id),
       });
     } catch (error) {
       const code = error.response?.status;
@@ -126,7 +126,7 @@ export function useCheckout() {
   }
 
   const removeSeat = (seat) =>
-    a.run(async () => {
+    action.run(async () => {
       await unlockSeats(booking.matchId, [seat.id]);
       const next = seats.filter((x) => x.id !== seat.id);
       setBooking(next.length ? { ...booking, seats: next } : null);
@@ -151,7 +151,7 @@ export function useCheckout() {
     active,
     uncertain,
     notice,
-    a,
+    action,
     removeSeat,
     expire,
     clearUnverified,

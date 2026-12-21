@@ -28,15 +28,15 @@ function MatchScreen({ id }) {
   const {
     auth,
     now,
-    m,
+    matchState,
     zones,
-    z,
+    selectedZoneId,
     page,
     setPage,
     picks,
     picked,
     seats,
-    a,
+    action,
     available,
     selected,
     match,
@@ -53,7 +53,7 @@ function MatchScreen({ id }) {
         ← All matches
       </Link>
 
-      <Status state={m} subject="match details" showStale />
+      <Status state={matchState} subject="match details" showStale />
       {match && (
         <>
           <StadiumHeader>
@@ -71,7 +71,7 @@ function MatchScreen({ id }) {
               Official resale
             </Link>
           </div>
-          {m.data && !bookingOpen(m.data, now) && (
+          {matchState.data && !bookingOpen(matchState.data, now) && (
             <p className="text-[#fca5a5]">Booking is not open for this match.</p>
           )}
           {held && (
@@ -83,8 +83,8 @@ function MatchScreen({ id }) {
           <div className="grid grid-cols-[300px_minmax(0,1fr)] items-start gap-[22px] max-[761px]:grid-cols-1 max-[761px]:gap-2 [&_h2]:text-[20px] [&_h2]:mt-0">
             <ZoneSelector
               zones={zones}
-              selectedZone={z}
-              busy={a.busy}
+              selectedZone={selectedZoneId}
+              busy={action.busy}
               onChange={changeZone}
             />
             <section className={cardStyle}>
@@ -100,7 +100,7 @@ function MatchScreen({ id }) {
                 available={available}
                 now={now}
                 picked={picked}
-                disabled={!open || a.busy || held}
+                disabled={!open || action.busy || held}
                 onToggle={toggleSeat}
               />
               {(page > 0 || seats.data?.totalPages > 1) && (
@@ -108,7 +108,7 @@ function MatchScreen({ id }) {
                   data={seats.data}
                   page={page}
                   setPage={setPage}
-                  disabled={a.busy}
+                  disabled={action.busy}
                 />
               )}
               <div
@@ -125,19 +125,21 @@ function MatchScreen({ id }) {
                 </small>
               </div>
               {selectionNotice && <p role="status">{selectionNotice}</p>}
-              <ActionError action={a} />
+              <ActionError action={action} />
               {auth.user?.role === "SUPPORTER" ? (
                 <Button
-                  busy={a.busy}
+                  busy={action.busy}
                   disabled={
                     !open || held || !picked.length || selected.length !== picked.length
                   }
-                  onClick={() => a.run(reserve)}
+                  onClick={() => action.run(reserve)}
                 >
-                  {a.busy ? "Checking…" : "Reserve seats"}
+                  {action.busy ? "Checking…" : "Reserve seats"}
                 </Button>
               ) : (
-                <SignInLink selection={{ matchId: Number(id), zone: z, picks }}>
+                <SignInLink
+                  selection={{ matchId: Number(id), zone: selectedZoneId, picks }}
+                >
                   Sign in as a supporter
                 </SignInLink>
               )}

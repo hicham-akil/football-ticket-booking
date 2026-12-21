@@ -83,9 +83,9 @@ export default function DashboardKPI() {
       <h1>KPI dashboard</h1>
       <p>Power BI report · Ticket sales and official resale analytics</p>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-3 my-6 [&>div]:my-0 [&>div]:text-gold">
-        {metrics.map((m) => (
-          <div className={cardStyle} key={m}>
-            {m}
+        {metrics.map((metric) => (
+          <div className={cardStyle} key={metric}>
+            {metric}
           </div>
         ))}
       </div>

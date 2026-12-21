@@ -19,18 +19,18 @@ export function MyListings() {
   const { user } = useAuth();
   const [page, setPage] = useState(0),
     [filter, setFilter] = useState("");
-  const s = useData(myListingsPath(page, filter), { poll: 5000 });
-  const a = useAction();
+  const listingsState = useData(myListingsPath(page, filter), { poll: 5000 });
+  const action = useAction();
   const now = useNow();
   const [withdrawalId, setWithdrawalId] = useState(null);
 
   function withdraw(id) {
-    a.run(async () => {
+    action.run(async () => {
       setWithdrawalId(id);
       try {
         await withdrawListing(id);
       } finally {
-        s.refresh();
+        listingsState.refresh();
       }
     });
   }
@@ -46,25 +46,25 @@ export function MyListings() {
         setPage={setPage}
       />
       <Status
-        state={s}
+        state={listingsState}
         subject="your listings"
         showStale
         empty={filter ? "No listings match this status." : "You have no listings yet."}
       />
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-4">
-        {list(s.data ?? s.stale).map((v) => (
+        {list(listingsState.data ?? listingsState.stale).map((v) => (
           <Listing key={v.id} v={v}>
-            {s.data &&
+            {listingsState.data &&
               Number(v.sellerId) === Number(user.id) &&
               v.status === "ACTIVE" && (
                 <>
-                  {withdrawalId === v.id && <ActionError action={a} />}
-                  <Button disabled={a.busy} onClick={() => withdraw(v.id)}>
+                  {withdrawalId === v.id && <ActionError action={action} />}
+                  <Button disabled={action.busy} onClick={() => withdraw(v.id)}>
                     Withdraw listing
                   </Button>
                 </>
               )}
-            {s.data && resaleState(v, v.id, user, now).canPay && (
+            {listingsState.data && resaleState(v, v.id, user, now).canPay && (
               <Link to={generatePath(RESALE_DETAILS_ROUTE, { id: v.id })}>
                 Resume purchase
               </Link>
@@ -72,7 +72,7 @@ export function MyListings() {
           </Listing>
         ))}
       </div>
-      <Pagination data={s.data} page={page} setPage={setPage} />
+      <Pagination data={listingsState.data} page={page} setPage={setPage} />
     </>
   );
 }

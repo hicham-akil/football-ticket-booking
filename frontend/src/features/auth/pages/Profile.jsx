@@ -13,21 +13,21 @@ import { profilePath, updateProfile } from "../api/userService.js";
 import { ProfileForm } from "../components/ProfileForm.jsx";
 
 export function Profile() {
-  const s = useData(profilePath),
-    a = useAction(),
+  const profileState = useData(profilePath),
+    action = useAction(),
     [notice, setNotice] = useState("");
   return (
     <section className={narrowCardStyle}>
       <h1>My profile</h1>
-      <Status state={s} subject="your profile" showStale />
-      {(s.data || s.stale) && (
+      <Status state={profileState} subject="your profile" showStale />
+      {(profileState.data || profileState.stale) && (
         <ProfileForm
-          profile={s.data ?? s.stale}
-          busy={a.busy}
-          disabled={!s.data}
+          profile={profileState.data ?? profileState.stale}
+          busy={action.busy}
+          disabled={!profileState.data}
           onChange={() => setNotice("")}
           onSave={(data) =>
-            a.run(async () => {
+            action.run(async () => {
               setNotice("");
               const start = sessionGeneration();
               const updated = await updateProfile(data);
@@ -36,13 +36,13 @@ export function Profile() {
                 throw new Error("Profile update could not be verified.");
               saveSession({ ...currentSession(), ...updated }, true);
               setNotice("Profile updated.");
-              s.refresh();
+              profileState.refresh();
             })
           }
         />
       )}
-      <ActionError action={a} />
-      {a.busy && <Feedback>Saving profile…</Feedback>}
+      <ActionError action={action} />
+      {action.busy && <Feedback>Saving profile…</Feedback>}
       <Feedback tone="success">{notice}</Feedback>
     </section>
   );

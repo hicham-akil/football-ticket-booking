@@ -17,8 +17,8 @@ export function MyTickets() {
     [filter, setFilter] = useState("");
   const [params, setParams] = useSearchParams();
   const selectedId = resaleTicketId(params.getAll("resell"));
-  const s = useData(myTicketsPath(page, filter), { poll: 5000 });
-  const tickets = list(s.data ?? s.stale);
+  const ticketsState = useData(myTicketsPath(page, filter), { poll: 5000 });
+  const tickets = list(ticketsState.data ?? ticketsState.stale);
 
   function closeResale() {
     const next = new URLSearchParams(params);
@@ -36,27 +36,29 @@ export function MyTickets() {
         setPage={setPage}
       />
       <Status
-        state={s}
+        state={ticketsState}
         subject="tickets"
         showStale
         empty={filter ? "No tickets match this status." : "You have no tickets yet."}
       />
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-4">
         {tickets.map((t) => (
-          <TicketCard key={t.id} t={t} stale={!s.data} />
+          <TicketCard key={t.id} t={t} stale={!ticketsState.data} />
         ))}
       </div>
-      {!s.error && params.has("resell") && (
+      {!ticketsState.error && params.has("resell") && (
         <ResaleForm
           key={selectedId}
           ticketId={selectedId}
-          listedTicket={s.data && tickets.find((ticket) => ticket.id === selectedId)}
-          loading={s.loading}
+          listedTicket={
+            ticketsState.data && tickets.find((ticket) => ticket.id === selectedId)
+          }
+          loading={ticketsState.loading}
           onClose={closeResale}
-          onPublished={s.refresh}
+          onPublished={ticketsState.refresh}
         />
       )}
-      <Pagination data={s.data} page={page} setPage={setPage} />
+      <Pagination data={ticketsState.data} page={page} setPage={setPage} />
       <Link className={buttonStyle(true)} to={MY_LISTINGS_ROUTE}>
         My listings
       </Link>

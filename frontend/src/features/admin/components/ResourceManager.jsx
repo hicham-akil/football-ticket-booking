@@ -43,60 +43,66 @@ const fields = {
 export function ResourceManager({ resource, parentId }) {
   const [page, setPage] = useState(0),
     [editing, setEditing] = useState(null);
-  const s = useData(resourcesPath(resource, parentId, page));
-  const a = useAction();
+  const resourcesState = useData(resourcesPath(resource, parentId, page));
+  const action = useAction();
   const [notice, setNotice] = useState("");
-  const current = editing && list(s.data).find((record) => record.id === editing.id);
+  const current =
+    editing && list(resourcesState.data).find((record) => record.id === editing.id);
   const changed =
     editing &&
-    s.data &&
+    resourcesState.data &&
     (!current || fields[resource].some(([key]) => current[key] !== editing[key]));
   const [version, setVersion] = useState(0);
   function edit(value) {
     setEditing(value);
     setVersion((n) => n + 1);
     setNotice("");
-    a.setError("");
+    action.setError("");
   }
   async function submit(e) {
     e.preventDefault();
     setNotice("");
-    if (changed || !s.data) return;
+    if (changed || !resourcesState.data) return;
     const id = editing?.id;
     const d = resourceValues(new FormData(e.currentTarget), resource, !!id);
-    a.run(async () => {
+    action.run(async () => {
       await saveResource(resource, parentId, id, d);
       setEditing(null);
       setVersion((n) => n + 1);
       setNotice("Changes saved.");
-      s.refresh();
+      resourcesState.refresh();
     });
   }
   return (
     <section className={cardStyle}>
-      <Status state={s} subject={resource} showStale empty="No records on this page." />
-      <ActionError action={a} />
+      <Status
+        state={resourcesState}
+        subject={resource}
+        showStale
+        empty="No records on this page."
+      />
+      <ActionError action={action} />
       <Feedback tone="success">{notice}</Feedback>
-      {list(s.data ?? s.stale).map((v) => (
+      {list(resourcesState.data ?? resourcesState.stale).map((v) => (
         <article className={listingStyle} key={v.id}>
           <span>
             #{v.id} · {v.name || [v.firstName, v.lastName].join(" ")}{" "}
             {v.email ? " · " + v.email : ""} {v.role ? " · " + enumLabel(v.role) : ""}
           </span>
-          <Button disabled={a.busy || !s.data} onClick={() => edit(v)}>
+          <Button disabled={action.busy || !resourcesState.data} onClick={() => edit(v)}>
             Edit
           </Button>
           <Button
             secondary
-            disabled={a.busy || !s.data}
+            disabled={action.busy || !resourcesState.data}
             onClick={() => {
               if (confirm("Delete this item?"))
-                a.run(async () => {
+                action.run(async () => {
                   setNotice("");
                   await deleteResource(resource, v.id);
                   setNotice("Record deleted.");
                   if (editing?.id === v.id) setEditing(null);
-                  s.refresh();
+                  resourcesState.refresh();
                 });
             }}
           >
@@ -105,9 +111,9 @@ export function ResourceManager({ resource, parentId }) {
         </article>
       ))}
       <Pagination
-        data={s.data}
+        data={resourcesState.data}
         page={page}
-        disabled={a.busy}
+        disabled={action.busy}
         setPage={(next) => {
           edit(null);
           setPage(next);
@@ -155,9 +161,14 @@ export function ResourceManager({ resource, parentId }) {
             )}
           </label>
         ))}
-        <Button disabled={a.busy || !s.data || !!changed}>Save</Button>
+        <Button disabled={action.busy || !resourcesState.data || !!changed}>Save</Button>
         {editing && (
-          <Button type="button" secondary disabled={a.busy} onClick={() => edit(null)}>
+          <Button
+            type="button"
+            secondary
+            disabled={action.busy}
+            onClick={() => edit(null)}
+          >
             New item
           </Button>
         )}
