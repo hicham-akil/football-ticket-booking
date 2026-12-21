@@ -1,7 +1,5 @@
+import { Feedback } from "./Status.jsx";
+
 export function ActionError({ action }) {
-  return action.error ? (
-    <p role="alert" className="text-[#fca5a5]">
-      {action.error}
-    </p>
-  ) : null;
+  return <Feedback tone="error">{action.error}</Feedback>;
 }

@@ -77,8 +77,13 @@ const account = (email, role = "SUPPORTER") => ({
   const p = await browser.newPage({ viewport: { width, height: 900 } });
   const errors = [];
   const registrations = [];
+  let rejectedLogins = 0;
+  const loginGate = Promise.withResolvers();
   const resaleRequests = [];
   let pagedSeats = false;
+  let failTickets = false;
+  let ticketGate, profileGate;
+  let failProfile = false, failTeamOptions = false;
   const publications = [];
   const venues = [
     { id: 7, name: "City Stadium", city: "Rabat", country: "MA" },
@@ -116,6 +121,9 @@ const account = (email, role = "SUPPORTER") => ({
     if (/ERR_FAILED/.test(text) && /\/api\/orders\/7(\/pay)?$/.test(url))
       return;
     if (/401/.test(text) && url.includes("/api/orders?")) return;
+    if (/ERR_FAILED|403/.test(text) && url.includes("/api/tickets/me?")) return;
+    if (/ERR_FAILED/.test(text) && url.includes("/api/teams?")) return;
+    if (/ERR_FAILED/.test(text) && url.endsWith("/api/users/me")) return;
     if (/401/.test(text) && url.endsWith("/api/auth/login")) return;
     if (/ERR_FAILED/.test(text) && /\/api\/resale\/8(\/pay)?$/.test(url)) return;
     if (/ERR_FAILED/.test(text) && url.endsWith("/api/resale/9/withdraw")) return;
@@ -123,6 +131,8 @@ const account = (email, role = "SUPPORTER") => ({
     errors.push(text + " " + url);
   });
   const profile = {
+    id: 11,
+    role: "SUPPORTER",
     firstName: "Test",
     lastName: "FootPass",
     email: "test@example.com",
@@ -148,6 +158,8 @@ const account = (email, role = "SUPPORTER") => ({
       ) {
         assert.equal(typeof body.password, "string");
         if (path === "/auth/login" && body.email === "rejected@example.com") {
+          rejectedLogins++;
+          await loginGate.promise;
           return r.fulfill({ status: 401, json: { message: "Invalid credentials" } });
         }
         if (path === "/auth/register") registrations.push(body);
@@ -184,6 +196,8 @@ const account = (email, role = "SUPPORTER") => ({
             lastName: "FootPass",
             phone: "",
           });
+          if (profileGate) await profileGate.promise;
+          if (failProfile) return r.abort("failed");
           Object.assign(profile, body);
         }
         return ok(profile);
@@ -240,6 +254,7 @@ const account = (email, role = "SUPPORTER") => ({
         draftMatch.published = true;
         return ok({ matchId: 2, seatsCreated: 100, maxTicketsPerUser: 4 });
       }
+      if (path === "/teams" && failTeamOptions) return r.abort("failed");
       if (path === "/teams" || path === "/competitions")
         return ok(pageOf([]));
       if (path === "/matches/1") return ok(match);
@@ -327,6 +342,7 @@ const account = (email, role = "SUPPORTER") => ({
             ...s,
             id: s.id + 20,
             orderId: 7,
+            seatId: s.id,
             homeTeamName: match.homeTeamName,
             awayTeamName: match.awayTeamName,
             kickoffAt: match.kickoffAt,
@@ -349,6 +365,9 @@ const account = (email, role = "SUPPORTER") => ({
         return ok(pageOf(order ? [order] : []));
       }
       if (path === "/tickets/me") {
+        if (ticketGate) await ticketGate.promise;
+        if (failTickets === "forbidden") return r.fulfill({ status: 403, json: { message: "Access denied." } });
+        if (failTickets) return r.abort("failed");
         const status = u.searchParams.get("status");
         return ok(pageOf(tickets.filter((ticket) => !status || ticket.status === status)));
       }
@@ -413,7 +432,43 @@ const account = (email, role = "SUPPORTER") => ({
   try {
     await server.listen();
     const root = server.resolvedUrls.local[0];
-    const signOut = p.getByRole("button", { name: "Sign out" });
+    const primary = p.getByRole("navigation", { name: "Main" });
+    const signOut = primary.getByRole("button", { name: "Sign out" });
+    const menu = primary.getByRole("button", { name: "Menu" });
+    const compact = width <= 900;
+
+    async function openNavigation() {
+      if (compact && await menu.getAttribute("aria-expanded") === "false") {
+        await menu.click();
+      }
+    }
+
+    async function followNavigation(name) {
+      await openNavigation();
+      await primary.getByRole("link", { name, exact: true }).click();
+      if (compact) await primary.locator('button[aria-expanded="false"]').waitFor();
+    }
+
+    async function checkNavigation(role, current) {
+      await primary.waitFor();
+      assert.equal(await menu.isVisible(), compact);
+      await openNavigation();
+      const links = await primary.getByRole("link").evaluateAll((items) =>
+        items.map((item) => [item.textContent, item.getAttribute("href")]));
+      const destinations = [["FootPass", "/"], ["Matches", "/matches"], ["Resale", "/resale"]];
+      if (role === "SUPPORTER") {
+        destinations.push(["Cart", "/cart"], ["Orders", "/orders"], ["Tickets", "/tickets"],
+          ["Listings", "/my-listings"]);
+      } else if (role === "ADMIN" || role === "MANAGEMENT") {
+        destinations.push(["Management", "/admin"], ["KPI", "/kpi"]);
+      }
+      destinations.push(role ? ["Profile", "/profile"] : ["Sign in", "/login"]);
+      assert.deepEqual(links, destinations);
+      assert.deepEqual(await primary.locator("a[aria-current]").allTextContents(), [current]);
+      assert.equal(await signOut.isVisible(), Boolean(role));
+      assert.equal(await primary.evaluate((nav) => nav.scrollWidth <= nav.clientWidth), true);
+      if (compact) await menu.click();
+    }
     async function login(email = "test@example.com") {
       await p.waitForURL(root + "login");
       await p.getByLabel("Email", { exact: true }).fill(email);
@@ -424,16 +479,56 @@ const account = (email, role = "SUPPORTER") => ({
     // A failed attempt and a reload must keep the same history entry.
     await p.goto(root);
     await p.getByRole("link", { name: "View match" }).waitFor();
+    await checkNavigation(null, "Matches");
+    if (compact) {
+      const matchesLink = primary.getByRole("link", { name: "Matches" });
+      assert.equal(await matchesLink.isVisible(), false);
+      await menu.focus();
+      await p.keyboard.press("Enter");
+      await p.keyboard.press("Tab");
+      assert.equal(await matchesLink.evaluate((el) => el === document.activeElement), true);
+      await p.keyboard.press("Escape");
+      assert.equal(await menu.getAttribute("aria-expanded"), "false");
+      assert.equal(await menu.evaluate((el) => el === document.activeElement), true);
+    }
+    await followNavigation("Resale");
+    await p.waitForURL(root + "resale");
+    await checkNavigation(null, "Resale");
+    await primary.getByRole("link", { name: "FootPass" }).click();
+    await p.waitForURL(root);
     const orders = root + "orders?page=2#past";
     await p.goto(orders);
+    const pendingLogin = p.waitForRequest((req) => req.url().endsWith("/api/auth/login"));
+    await p.waitForURL(root + "login");
+    await checkNavigation(null, "Sign in");
     await login("rejected@example.com");
+    await pendingLogin;
+    const busyLogin = p.getByRole("button", { name: "Please wait…" });
+    await busyLogin.waitFor();
+    assert.equal(await busyLogin.isDisabled(), true);
+    assert.equal(await busyLogin.getAttribute("aria-busy"), "true");
+    await busyLogin.evaluate((button) => button.click());
+    await p.getByLabel("Password", { exact: true }).press("Enter");
+    loginGate.resolve();
     await p.getByRole("alert").getByText("Invalid credentials").waitFor();
+    assert.equal(rejectedLogins, 1);
+    assert.equal(await p.getByRole("button", { name: "Continue" }).isEnabled(), true);
     assert.equal(p.url(), root + "login");
     await p.reload();
     await login();
     await signOut.waitFor();
     assert.equal(p.url(), orders);
     await p.getByRole("heading", { name: "My orders" }).waitFor();
+    await checkNavigation("SUPPORTER", "Orders");
+    await p.getByRole("status").filter({ hasText: "You have no orders yet." }).waitFor();
+    await p.getByRole("combobox", { name: "Status", exact: true }).selectOption("PAID");
+    const filteredOrders = p.waitForRequest((req) => req.url().includes("/api/orders?") &&
+      req.url().includes("paymentStatus=ACCEPTED"));
+    await p.getByRole("combobox", { name: "Payment", exact: true }).selectOption("ACCEPTED");
+    const orderQuery = new URL((await filteredOrders).url()).searchParams;
+    assert.equal(orderQuery.get("page"), "0");
+    assert.equal(orderQuery.get("status"), "PAID");
+    await p.getByText("No orders match these filters.").waitFor();
     await p.goBack();
     await p.waitForURL(root);
     await p.goForward();
@@ -454,6 +549,8 @@ const account = (email, role = "SUPPORTER") => ({
       await login(email);
       await signOut.waitFor();
       assert.equal(p.url(), root + expected);
+      if (expected === "admin") await checkNavigation("ADMIN", "Management");
+      if (expected.startsWith("kpi")) await checkNavigation("MANAGEMENT", "KPI");
       await signOut.click();
       await p.getByRole("link", { name: "Sign in" }).waitFor();
     }
@@ -468,12 +565,68 @@ const account = (email, role = "SUPPORTER") => ({
     await signOut.click();
     await p.getByRole("link", { name: "Sign in" }).waitFor();
 
+    failTeamOptions = true;
+    await p.goto(root + "matches?teamId=2");
+    const teamProblem = p.getByRole("alert").filter({ hasText: "Could not load team options." });
+    await teamProblem.waitFor();
+    const teamField = p.getByRole("combobox", { name: "Team" });
+    assert.equal(await teamField.isDisabled(), true);
+    await p.getByLabel("From", { exact: true }).fill("2026-01-01");
+    await p.getByRole("button", { name: "Filter", exact: true }).click();
+    await p.waitForURL(root + "matches?teamId=2&from=2026-01-01");
+    failTeamOptions = false;
+    await teamProblem.getByRole("button", { name: "Try again" }).click();
+    await p.locator('select[name="teamId"]:enabled').waitFor();
+    assert.equal(await p.getByLabel("From", { exact: true }).inputValue(), "2026-01-01");
+    await p.goto(root + "matches?from=2026-12-31&to=2026-01-01");
+    await p.getByText("The end date must be on or after the start date.").waitFor();
+    const filterButton = p.getByRole("button", { name: "Filter", exact: true });
+    const endDate = p.getByLabel("To", { exact: true });
+    const controlHeight = width <= 800 ? 44 : 38;
+    for (const control of [endDate, filterButton, p.getByRole("combobox", { name: "Team" })]) {
+      assert.equal((await control.boundingBox()).height, controlHeight);
+    }
+    assert.equal(await endDate.evaluate((el) => getComputedStyle(el).fontSize),
+      width <= 800 ? "16px" : "14px");
+    await endDate.fill("");
+    await filterButton.click();
+    await p.waitForURL(root + "matches?from=2026-12-31");
+    await p.goBack();
+    await p.getByText("The end date must be on or after the start date.").waitFor();
+    assert.equal(await endDate.inputValue(), "2026-01-01");
+    await p.goto(root + "resale?minPrice=30&maxPrice=20");
+    await p.getByText("Minimum price must not exceed maximum price.").waitFor();
+    const minimum = p.getByLabel("Minimum price");
+    await p.locator('select[name="matchId"] option[value="1"]').waitFor({ state: "attached" });
+    await p.getByRole("combobox", { name: "Match", exact: true }).selectOption("1");
+    await minimum.fill("0");
+    const resaleQuery = p.waitForRequest((req) => req.url().includes("/api/resale?") &&
+      req.url().includes("matchId=1"));
+    await minimum.press("Enter");
+    await p.waitForURL(root + "resale?matchId=1&minPrice=0&maxPrice=20");
+    assert.equal(new URL((await resaleQuery).url()).searchParams.get("minPrice"), "0");
+    assert.equal(await minimum.inputValue(), "0");
     const matchUrl = root + "matches/1?zone=2#seats";
     pagedSeats = true;
     await p.goto(matchUrl);
     await p.getByRole("button", { name: /Row A, seat 1/ }).click();
-    await p.getByRole("button", { name: "Next" }).click();
+    await checkNavigation(null, "Matches");
+    const zone = p.getByRole("button", { name: /North.*MAD/, pressed: true });
+    assert.equal(await zone.isVisible(), true);
+    const pager = p.getByRole("navigation", { name: "Pagination" });
+    const nextPage = pager.getByRole("button", { name: "Next" });
+    const previousPage = pager.getByRole("button", { name: "Previous" });
+    assert.equal(await previousPage.isDisabled(), true);
+    await nextPage.focus();
+    await p.keyboard.press("Shift+Tab");
+    await p.keyboard.press("Tab");
+    assert.equal(await nextPage.evaluate((el) => el.matches(":focus-visible")), true);
+    await p.keyboard.press("Enter");
     await p.getByRole("button", { name: /Row A, seat 2/ }).click();
+    assert.equal(await nextPage.isDisabled(), true);
+    assert.equal(await previousPage.isEnabled(), true);
+    await pager.getByText("Page 2 / 2").waitFor();
+    console.log("PASS: busy and retry, filter submission and history, zone state and keyboard pagination.");
     await p.getByTestId("selection-summary").getByText("2 seats").waitFor();
     await p.getByRole("link", { name: "Sign in as a supporter" }).click();
     const freshSeats = p.waitForResponse((r) =>
@@ -523,6 +676,9 @@ const account = (email, role = "SUPPORTER") => ({
       assert.equal(await phone.evaluate((el) => el === document.activeElement), true);
     }
     assert.equal(registrations.length, 0);
+    assert.equal(await phone.evaluate((el) => getComputedStyle(el).borderColor), "rgb(252, 165, 165)");
+    assert.equal((await phone.boundingBox()).height, 44);
+    assert.equal((await submit.boundingBox()).height, 44);
     // Correct the invalid entry, then repeat registration without a phone.
     for (const value of ["+212612345678", ""]) {
       if (!value) {
@@ -531,6 +687,7 @@ const account = (email, role = "SUPPORTER") => ({
       }
       await phone.fill(value);
       assert.equal(await phone.evaluate((el) => el.validationMessage), "");
+      assert.notEqual(await phone.evaluate((el) => getComputedStyle(el).borderColor), "rgb(252, 165, 165)");
       await submit.click();
       await p.waitForURL(root + (value ? "cart" : "matches"));
       const body = registrations.at(-1);
@@ -568,10 +725,27 @@ const account = (email, role = "SUPPORTER") => ({
     await p.getByLabel("Password", { exact: true }).fill("Example123!");
     await p.getByRole("button", { name: "Continue" }).click();
     await p.waitForURL(root + "matches");
-    await p.getByRole("link", { name: "Profile" }).click();
+    await followNavigation("Profile");
     await p.getByLabel("First name").fill("Alex");
-    await p.getByRole("button", { name: "Save" }).click();
-    await p.getByText("Profile updated.").waitFor();
+    const profilePhone = p.getByLabel("Phone", { exact: true });
+    await profilePhone.fill("0612345678");
+    assert.equal(await profilePhone.evaluate((el) => el.validity.patternMismatch), true);
+    await profilePhone.fill("");
+    const saveProfile = p.getByRole("button", { name: "Save" });
+    const profileSuccess = p.getByText("Profile updated.");
+    profileGate = Promise.withResolvers();
+    await saveProfile.click();
+    await p.getByText("Saving profile…").waitFor();
+    assert.equal(await saveProfile.isDisabled(), true);
+    assert.equal(await profileSuccess.count(), 0);
+    profileGate.resolve();
+    await profileSuccess.waitFor();
+    failProfile = true;
+    await saveProfile.click();
+    await p.getByRole("alert").filter({ hasText: "Check your connection" }).waitFor();
+    assert.equal(await profileSuccess.count(), 0);
+    assert.equal(await saveProfile.isEnabled(), true);
+    failProfile = false;
     await p.goto(root + "resale/8");
     const hold = p.getByRole("button", { name: "Reserve for 10 minutes" });
     const approve = p.getByRole("button", { name: "Simulate approved payment" });
@@ -676,6 +850,9 @@ const account = (email, role = "SUPPORTER") => ({
     await p.getByRole("button", { name: "Create order" }).click();
     const accept = p.getByRole("button", { name: "Simulate approved payment" });
     const verify = p.getByRole("button", { name: "Check order status" });
+    await accept.waitFor();
+    assert.equal(checks, 1, "Missing orderedAt requires a detail read before payment");
+    const checksBeforePayment = checks;
     await accept.click();
     await verify.waitFor();
     assert.equal(await accept.isDisabled(), true);
@@ -688,7 +865,7 @@ const account = (email, role = "SUPPORTER") => ({
       .getByText("Order pending. You can try again before it expires.")
       .waitFor();
     assert.equal(payments, 1);
-    assert.equal(checks, 3);
+    assert.equal(checks - checksBeforePayment, 3);
     await p.getByRole("button", { name: "Simulate declined payment" }).click();
     await p
       .getByText(
@@ -697,11 +874,63 @@ const account = (email, role = "SUPPORTER") => ({
       .waitFor();
     await p.getByRole("button", { name: "Simulate approved payment" }).click();
     await p.getByText("Payment confirmed. Your tickets are ready.").waitFor();
+    ticketGate = Promise.withResolvers();
     await p.getByRole("link", { name: "My tickets", exact: true }).click();
+    await p.getByText("Loading tickets…").waitFor();
+    assert.equal(await p.getByText("You have no tickets yet.").count(), 0);
+    ticketGate.resolve();
     assert.equal(payments, 3);
+    await p.locator("article svg").first().waitFor();
+    failTickets = true;
+    await p.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await p.getByText(/Showing older results/).waitFor();
+    assert.equal(await p.locator("article svg").count(), 0);
+    assert.equal(await p.getByRole("button", { name: "Resell" }).count(), 0);
+    assert.equal(await p.getByRole("link", { name: "Ticket details" }).count(), 2);
+    const retryTickets = p.getByRole("button", { name: "Try again" });
+    ticketGate = Promise.withResolvers();
+    await retryTickets.click();
+    await p.getByText(/Refreshing tickets/).waitFor();
+    assert.equal(await retryTickets.count(), 0);
+    assert.equal(await p.getByRole("link", { name: "Ticket details" }).count(), 2);
+    assert.equal(await p.locator("article svg").count(), 0);
+    assert.equal(await p.getByRole("button", { name: "Resell" }).count(), 0);
+    ticketGate.resolve();
+    await retryTickets.waitFor();
+    assert.equal(await p.getByRole("link", { name: "Ticket details" }).count(), 2);
+    failTickets = false;
+    await retryTickets.click();
+    await p.locator("article svg").first().waitFor();
+    failTickets = "forbidden";
+    await p.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await p.getByRole("alert").filter({ hasText: "Access denied." }).waitFor();
+    assert.equal(await p.getByRole("article").count(), 0);
+    assert.equal(await retryTickets.count(), 0);
+    failTickets = false;
+    const ticketFilter = p.getByRole("combobox", { name: "Status" });
+    ticketGate = Promise.withResolvers();
+    const pendingTickets = p.waitForRequest((req) => req.url().includes("/api/tickets/me?") &&
+      req.url().includes("status=VALID"));
+    await ticketFilter.selectOption("VALID");
+    const oldRequest = await pendingTickets;
+    const cancelled = p.waitForEvent("requestfailed", (request) => request === oldRequest);
+    await p.getByText("Loading tickets…").waitFor();
+    assert.equal(await p.getByRole("article").count(), 0);
+    const oldTickets = ticketGate;
+    ticketGate = null;
+    await ticketFilter.selectOption("USED");
+    await p.getByText("No tickets match this status.").waitFor();
+    oldTickets.resolve();
+    await cancelled;
+    assert.equal(await p.getByRole("article").count(), 0);
+    await ticketFilter.selectOption("");
+    await p.locator("article svg").first().waitFor();
+    assert.equal(await p.getByRole("alert").count(), 0);
+    console.log("PASS: loading, filtered empty results, read-only retries, recovery and confirmed profile changes.");
     await p.getByRole("link", { name: "Ticket details" }).first().click();
     await p.waitForURL(root + "tickets/21");
     await p.locator("article svg").waitFor();
+    await checkNavigation("SUPPORTER", "Tickets");
     tickets[0].status = "USED";
     await p.evaluate(() => window.dispatchEvent(new Event("focus")));
     await p.getByText(/QR code is unavailable/).waitFor();
@@ -741,7 +970,7 @@ const account = (email, role = "SUPPORTER") => ({
       if (query) await p.getByRole("alert").waitFor();
       assert.equal(await price.count(), 0);
     }
-    await p.getByRole("link", { name: "Tickets", exact: true }).click();
+    await followNavigation("Tickets");
     await resell.first().click();
     await price.fill("75");
     await resell.nth(1).click();
@@ -774,7 +1003,7 @@ const account = (email, role = "SUPPORTER") => ({
     assert.equal(await resell.count(), 1);
     await p.getByRole("link", { name: "My listings", exact: true }).click();
     await p.waitForURL(root + "my-listings");
-    await p.getByRole("link", { name: "Resale", exact: true }).click();
+    await followNavigation("Resale");
     await p.getByRole("link", { name: "View listing" }).click();
     await p.waitForURL(root + "resale/9");
     await p.getByRole("article").getByText("ACTIVE").waitFor();
@@ -787,7 +1016,7 @@ const account = (email, role = "SUPPORTER") => ({
     await p.waitForURL(root + "resale/9");
     await freshListing;
     await p.getByRole("article").getByText("ACTIVE").waitFor();
-    await p.getByRole("link", { name: "Listings", exact: true }).click();
+    await followNavigation("Listings");
     const withdraw = p.getByRole("button", { name: "Withdraw listing" });
     await clickTwice(withdraw);
     await p.getByRole("alert").waitFor();
@@ -800,9 +1029,15 @@ const account = (email, role = "SUPPORTER") => ({
     assert.equal(withdrawals, 2);
     assert.equal(await p.getByRole("alert").count(), 0);
     force401 = true;
-    await p.getByRole("link", { name: "Orders", exact: true }).click();
+    await followNavigation("Orders");
     await p.getByText(/PAID · ACCEPTED/).waitFor();
     assert.equal(refreshes, 1);
+    // The original order still exists after one ticket has changed owners.
+    const transferred = tickets.pop();
+    p.once("dialog", (dialog) => dialog.accept());
+    await p.getByRole("button", { name: "Cancel", exact: true }).click();
+    await p.getByText(/Cancellation requires every ticket/).waitFor();
+    tickets.push(transferred);
     await p.getByRole("button", { name: "Sign out" }).click();
     await p.getByRole("link", { name: "Sign in" }).click();
     await p.getByLabel("Email", { exact: true }).fill("admin@example.com");
@@ -812,6 +1047,17 @@ const account = (email, role = "SUPPORTER") => ({
     await p.goto(root + "cart");
     await p.getByRole("heading", { name: "Access denied" }).waitFor();
     await p.goto(root + "admin");
+    const editVenue = p.getByRole("button", { name: "Edit", exact: true }).first();
+    await editVenue.click();
+    const city = p.getByLabel("City", { exact: true });
+    await city.fill("Local edit");
+    venues[0].city = "Updated city";
+    await p.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await p.getByText(/This record changed/).waitFor();
+    assert.equal(await p.getByRole("button", { name: "Save" }).isDisabled(), true);
+    await editVenue.click();
+    assert.equal(await city.inputValue(), "Updated city");
+    venues[0].city = "Rabat";
     await p.getByRole("button", { name: "Matches and pricing" }).click();
     await p.getByRole("button", { name: "Set prices" }).click();
     await p.getByLabel("Ticket limit per user").waitFor();
@@ -846,6 +1092,8 @@ const account = (email, role = "SUPPORTER") => ({
     await publish.click();
     await p.getByText(/Enter a price/).waitFor();
     await eastPrice.fill("75.50");
+    assert.equal(await p.getByLabel("Ticket limit per user").inputValue(), "");
+    await p.getByLabel("Ticket limit per user").fill("4");
     draftMatch.stadiumCity = "Rabat";
     await publish.click();
     await p.getByText(/assigned stadium has changed/).waitFor();
@@ -858,6 +1106,7 @@ const account = (email, role = "SUPPORTER") => ({
     const publishedList = p.waitForResponse((r) => r.url().includes("/api/matches?published=false"));
     await publish.evaluate((button) => { button.click(); button.click(); });
     await publishedList;
+    await p.getByText("Match published.").waitFor();
     await p.getByRole("button", { name: "Set prices" }).waitFor({ state: "hidden" });
     assert.deepEqual(publications, [
       { zonePrices: [{ zoneId: 31, price: 75.5 }], maxTicketsPerUser: 4 },
@@ -899,7 +1148,7 @@ const account = (email, role = "SUPPORTER") => ({
     await p.getByRole("heading", { name: "Invalid QR code" }).waitFor();
     assert.equal(checkIns, 5);
     console.log("PASS: QR warning, check-in, repeat scan, invalid code and request recovery.");
-    await p.getByRole("link", { name: "KPI", exact: true }).click();
+    await followNavigation("KPI");
     await p.getByText(/The PBIX file is stored/).waitFor();
     await p.getByRole("button", { name: "Sign out" }).click();
     await p.waitForURL(root + "login");
@@ -914,6 +1163,8 @@ const account = (email, role = "SUPPORTER") => ({
     await p
       .getByRole("heading", { name: "Assign a stadium to a team" })
       .waitFor();
+    await p.getByText("No teams are available for assignment.").waitFor();
+    assert.equal(await p.getByRole("button", { name: "Assign", exact: true }).isDisabled(), true);
     assert.deepEqual(errors, []);
     console.log(
       "PASS: sign-in, catalogue, seat selection, cart reload, checkout, payment recovery, decline and approval, resale cap, withdrawal, session refresh, staff QR and KPI fallback.",

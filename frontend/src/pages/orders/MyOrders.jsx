@@ -6,7 +6,7 @@ import { useBooking } from "../../context/BookingContext.jsx";
 import { list } from "../../utils/services.js";
 import { useData } from "../../hooks/useData.js";
 import { useNow } from "../../hooks/useNow.js";
-import { Status } from "../../components/shared/Status.jsx";
+import { Feedback, Status } from "../../components/shared/Status.jsx";
 import { useAction } from "../../hooks/useAction.js";
 import { Pagination } from "../../components/ui/pagination.jsx";
 import { ActionError } from "../../components/shared/ActionError.jsx";
@@ -37,15 +37,16 @@ export function MyOrders() {
         setPayment={setPayment}
         setPage={setPage}
       />
-      <Status state={s} />
+      <Status state={s} subject="orders" showStale
+        empty={filter || payment ? "No orders match these filters." : "You have no orders yet."} />
       <ActionError action={a} />
-      {notice && <p role="status">{notice}</p>}
-      {list(s.data).map((o) => (
+      <Feedback tone="success">{notice}</Feedback>
+      {list(s.data ?? s.stale).map((o) => (
         <OrderCard
           key={o.id}
           order={o}
           now={now}
-          busy={a.busy}
+          busy={a.busy || !s.data}
           onResume={() => {
             const next = resumeOrder(booking, o, user.id, () =>
               confirm(

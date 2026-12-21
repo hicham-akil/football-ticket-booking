@@ -3,7 +3,7 @@ import { useState } from "react";
 import { list } from "../../../utils/services.js";
 import { useData } from "../../../hooks/useData.js";
 import { date, matchName } from "../../../utils/formatters.js";
-import { Status } from "../Status.jsx";
+import { Feedback, Status } from "../Status.jsx";
 import { useAction } from "../../../hooks/useAction.js";
 import { Pagination } from "../../ui/pagination.jsx";
 import { ActionError } from "../ActionError.jsx";
@@ -44,6 +44,7 @@ export function MatchesAdmin() {
         disabled={a.busy}
         onClick={() =>
           a.run(async () => {
+            setNotice("");
             await syncMatches();
             setNotice("Sync requested. Refresh in a few moments.");
             s.refresh();
@@ -52,15 +53,18 @@ export function MatchesAdmin() {
       >
         Sync football data
       </Button>
-      <Button secondary onClick={s.refresh}>
-        Refresh
-      </Button>
-      <p role="status">{notice}</p>
+      {!s.error && (
+        <Button secondary disabled={s.loading || a.busy} onClick={s.refresh}>
+          Refresh
+        </Button>
+      )}
+      <Feedback tone="success">{notice}</Feedback>
       <label>
         Publication status
         <select
           value={String(published)}
           onChange={(e) => {
+            setNotice("");
             setPublished(e.target.value === "true");
             setPage(0);
             setSelectedId(null);
@@ -70,9 +74,9 @@ export function MatchesAdmin() {
           <option value="true">Published</option>
         </select>
       </label>
-      <Status state={s} />
+      <Status state={s} subject="matches" showStale empty="No matches with this publication status." />
       <ActionError action={a} />
-      {list(s.data).map((m) => (
+      {list(s.data ?? s.stale).map((m) => (
         <article className={cardStyle} key={m.id}>
           <h3>{matchName(m)}</h3>
           <p>
@@ -82,31 +86,36 @@ export function MatchesAdmin() {
             key={m.status}
             onSubmit={(e) => {
               e.preventDefault();
+              if (!s.data || a.busy) return;
               const status = new FormData(e.currentTarget).get("status");
               a.run(async () => {
+                setNotice("");
                 await updateMatchStatus(m.id, status);
+                setNotice("Match status updated.");
                 s.refresh();
               });
             }}
           >
             <label>
               Status
-              <select name="status" defaultValue={m.status}>
+              <select name="status" defaultValue={m.status} disabled={a.busy || !s.data}>
                 {statuses.map((x) => (
                   <option key={x}>{x}</option>
                 ))}
               </select>
             </label>
-            <Button disabled={a.busy}>Update</Button>
+            <Button disabled={a.busy || !s.data}>Update</Button>
           </form>
           {m.published ? (
             <Button
               secondary
-              disabled={a.busy}
+              disabled={a.busy || !s.data}
               onClick={() => {
                 if (confirm("Unpublish this match?"))
                   a.run(async () => {
+                    setNotice("");
                     await unpublishMatch(m.id);
+                    setNotice("Match unpublished.");
                     s.refresh();
                   });
               }}
@@ -114,7 +123,10 @@ export function MatchesAdmin() {
               Unpublish
             </Button>
           ) : (
-            <Button onClick={() => setSelectedId(m.id)}>Set prices</Button>
+            <Button disabled={a.busy || !s.data} onClick={() => {
+              setNotice("");
+              setSelectedId(m.id);
+            }}>Set prices</Button>
           )}
         </article>
       ))}
@@ -124,6 +136,7 @@ export function MatchesAdmin() {
           key={selected.id}
           match={selected}
           onDone={() => {
+            setNotice("Match published.");
             setSelectedId(null);
             s.refresh();
           }}

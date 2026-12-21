@@ -22,7 +22,7 @@ export function PublishForm({ match, onDone }) {
   return (
     <section className={cardStyle}>
       <h3>Publish {matchName(match)}</h3>
-      <Status state={stadiums} />
+      <Status state={stadiums} subject="stadiums" />
       {!stadiums.loading && !stadiums.error && (
         error ? (
           <p role="alert">{error}</p>
@@ -81,7 +81,7 @@ function StadiumPrices({ stadium, match, onDone }) {
   return (
     <>
       <p>Assigned stadium: {[stadium.name, stadium.city, stadium.country].filter(Boolean).join(" · ")}</p>
-      <Status state={zones} />
+      <Status state={zones} subject="stadium zones" />
       {!zones.loading && !zones.error && error && <p role="alert">{error}</p>}
       {ready && (
         <form noValidate onSubmit={submit}>
@@ -91,7 +91,7 @@ function StadiumPrices({ stadium, match, onDone }) {
               <input
                 name={"zone-" + zone.id}
                 type="number"
-                min="0.01"
+                min="0"
                 max="99999999.99"
                 step="0.01"
                 disabled={action.busy}
@@ -106,12 +106,11 @@ function StadiumPrices({ stadium, match, onDone }) {
               type="number"
               min="1"
               max="10"
-              defaultValue="4"
+              placeholder="Leave blank to keep the current limit"
               disabled={action.busy}
-              required
             />
           </label>
-          <Button disabled={action.busy}>
+          <Button busy={action.busy}>
             {action.busy ? "Checking and publishing…" : "Publish and generate seats"}
           </Button>
         </form>

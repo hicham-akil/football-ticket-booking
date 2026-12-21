@@ -2,7 +2,7 @@ import { narrowCardStyle } from "../../components/ui/card.js";
 import { currentSession, saveSession, sessionGeneration } from "../../api/axios.js";
 import React, { useState } from "react";
 import { useData } from "../../hooks/useData.js";
-import { Status } from "../../components/shared/Status.jsx";
+import { Feedback, Status } from "../../components/shared/Status.jsx";
 import { useAction } from "../../hooks/useAction.js";
 import { ActionError } from "../../components/shared/ActionError.jsx";
 import {
@@ -18,13 +18,16 @@ export function Profile() {
   return (
     <section className={narrowCardStyle}>
       <h1>My profile</h1>
-      <Status state={s} />
-      {s.data && (
+      <Status state={s} subject="your profile" showStale />
+      {(s.data || s.stale) && (
         <ProfileForm
-          profile={s.data}
+          profile={s.data ?? s.stale}
           busy={a.busy}
+          disabled={!s.data}
+          onChange={() => setNotice("")}
           onSave={(data) =>
             a.run(async () => {
+              setNotice("");
               const start = sessionGeneration();
               const updated = await updateProfile(data);
               if (start !== sessionGeneration()) return;
@@ -38,7 +41,8 @@ export function Profile() {
         />
       )}
       <ActionError action={a} />
-      {notice && <p role="status">{notice}</p>}
+      {a.busy && <Feedback>Saving profile…</Feedback>}
+      <Feedback tone="success">{notice}</Feedback>
     </section>
   );
 }

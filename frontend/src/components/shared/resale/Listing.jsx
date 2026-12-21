@@ -1,10 +1,10 @@
-import { cardStyle } from "../../ui/card.js";
+import { cardLabelStyle, cardStyle } from "../../ui/card.js";
 import { money, date, matchName } from "../../../utils/formatters.js";
 
 export function Listing({ v, children }) {
   return (
     <article className={cardStyle}>
-      <span className="text-[12px] text-gold font-extrabold tracking-[0.7px]">
+      <span className={cardLabelStyle}>
         {v.status}
       </span>
       <h3>{matchName(v)}</h3>

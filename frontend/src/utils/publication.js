@@ -45,11 +45,13 @@ export function publicationPayload(stadiumId, zones, form) {
   }
   const zonePrices = zones.map((zone) => {
     const value = form.get("zone-" + zone.id);
-    if (!/^\d+(?:\.\d{1,2})?$/.test(value) || Number(value) < 0.01 || Number(value) > 99999999.99) {
-      throw new Error("Enter a price from 0.01 to 99,999,999.99 MAD for each zone.");
+    if (!/^\d+(?:\.\d{1,2})?$/.test(value) || Number(value) < 0 || Number(value) > 99999999.99) {
+      throw new Error("Enter a price from 0.00 to 99,999,999.99 MAD for each zone.");
     }
     return { zoneId: zone.id, price: Number(value) };
   });
+  // The API preserves the current per-match limit when this field is omitted.
+  if (form.get("cap") === "") return { zonePrices };
   const maxTicketsPerUser = Number(form.get("cap"));
   if (!Number.isInteger(maxTicketsPerUser) || maxTicketsPerUser < 1 || maxTicketsPerUser > 10) {
     throw new Error("Enter a whole number from 1 to 10 for the ticket limit.");

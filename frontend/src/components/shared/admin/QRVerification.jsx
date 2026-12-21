@@ -57,7 +57,7 @@ export function QRVerification() {
             autoComplete="off"
           />
         </label>
-        <Button disabled={a.busy || !token.trim()}>
+        <Button busy={a.busy} disabled={!token.trim()}>
           {a.busy ? "Checking in…" : "Check in and mark as used"}
         </Button>
       </form>

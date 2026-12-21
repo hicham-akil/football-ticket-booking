@@ -1,4 +1,5 @@
 import { filterStyle } from "../../ui/card.js";
+import { FilterSelect } from "../Filters.jsx";
 
 export function OrderFilters({
   filter,
@@ -9,40 +10,20 @@ export function OrderFilters({
 }) {
   return (
     <div className={filterStyle}>
-      <label>
-        Status
-        <select
-          value={filter}
-          onChange={(e) => {
-            setFilter(e.target.value);
-            setPage(0);
-          }}
-        >
-          {["", "PENDING", "PAID", "CANCELLED"].map((x) => (
-            <option key={x} value={x}>
-              {x || "All"}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Payment
-        <select
-          value={payment}
-          onChange={(e) => {
-            setPayment(e.target.value);
-            setPage(0);
-          }}
-        >
-          {["", "NOT_ATTEMPTED", "ACCEPTED", "DECLINED", "REFUNDED"].map(
-            (x) => (
-              <option key={x} value={x}>
-                {x || "All"}
-              </option>
-            ),
-          )}
-        </select>
-      </label>
+      <FilterSelect
+        label="Status"
+        value={filter}
+        options={["PENDING", "PAID", "CANCELLED"]}
+        setValue={setFilter}
+        setPage={setPage}
+      />
+      <FilterSelect
+        label="Payment"
+        value={payment}
+        options={["NOT_ATTEMPTED", "ACCEPTED", "DECLINED", "REFUNDED"]}
+        setValue={setPayment}
+        setPage={setPage}
+      />
     </div>
   );
 }

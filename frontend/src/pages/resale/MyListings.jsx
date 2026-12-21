@@ -9,6 +9,7 @@ import { resaleState } from "../../utils/resaleState.js";
 import { Status } from "../../components/shared/Status.jsx";
 import { useAction } from "../../hooks/useAction.js";
 import { Pagination } from "../../components/ui/pagination.jsx";
+import { FilterSelect } from "../../components/shared/Filters.jsx";
 import { ActionError } from "../../components/shared/ActionError.jsx";
 import {
   myListingsPath,
@@ -40,27 +41,19 @@ export function MyListings() {
   return (
     <>
       <h1>My listings</h1>
-      <label>
-        Status
-        <select
-          value={filter}
-          onChange={(e) => {
-            setFilter(e.target.value);
-            setPage(0);
-          }}
-        >
-          {["", "ACTIVE", "RESERVED", "SOLD", "WITHDRAWN"].map((x) => (
-            <option key={x} value={x}>
-              {x || "All"}
-            </option>
-          ))}
-        </select>
-      </label>
-      <Status state={s} />
+      <FilterSelect
+        label="Status"
+        value={filter}
+        options={["ACTIVE", "RESERVED", "SOLD", "WITHDRAWN"]}
+        setValue={setFilter}
+        setPage={setPage}
+      />
+      <Status state={s} subject="your listings" showStale
+        empty={filter ? "No listings match this status." : "You have no listings yet."} />
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-4">
-        {list(s.data).map((v) => (
+        {list(s.data ?? s.stale).map((v) => (
           <Listing key={v.id} v={v}>
-            {Number(v.sellerId) === Number(user.id) &&
+            {s.data && Number(v.sellerId) === Number(user.id) &&
               v.status === "ACTIVE" && (
                 <>
                   {withdrawalId === v.id && <ActionError action={a} />}
@@ -69,7 +62,7 @@ export function MyListings() {
                   </Button>
                 </>
               )}
-            {resaleState(v, v.id, user, now).canPay && (
+            {s.data && resaleState(v, v.id, user, now).canPay && (
               <Link to={generatePath(RESALE_DETAILS_ROUTE, { id: v.id })}>
                 Resume purchase
               </Link>

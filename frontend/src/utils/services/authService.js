@@ -10,15 +10,18 @@ import {
 
 async function authenticate(path, data) {
   const result = unwrap(await publicApi.post(path, data));
+  
   if (!validSession(result))
     throw new Error("Invalid sign-in response");
   saveSession(result);
+  
   return result;
 }
 export async function logout() {
   const s = currentSession();
   const start = sessionGeneration();
   let message = "";
+  
   try {
     if (s)
       await api.post("/auth/logout", null, {
@@ -31,4 +34,5 @@ export async function logout() {
   }
 }
 export const login = (data) => authenticate("/auth/login", data);
+
 export const register = (data) => authenticate("/auth/register", data);

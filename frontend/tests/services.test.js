@@ -115,6 +115,18 @@ test("English formatting retains MAD, unknown dates and server validation detail
   );
 });
 
+test("request failures explain connectivity and timeout without claiming an action failed", () => {
+  assert.equal(errorText({ code: "ERR_NETWORK", message: "Network Error" }),
+    "Could not reach FootPass. Check your connection.");
+  assert.equal(errorText({ code: "ECONNABORTED", message: "timeout of 20000ms exceeded" }),
+    "The request timed out. Check the latest status before trying again.");
+  assert.equal(errorText({ response: { status: 503, data: { message: "Request failed" } } }),
+    "Service temporarily unavailable.");
+  assert.equal(errorText({ response: { status: 500, data: { message: "Internal Server Error" } } }),
+    "FootPass could not complete the request.");
+  assert.equal(errorText(new Error("The stadium zones have changed.")), "The stadium zones have changed.");
+});
+
 test("seat inventory reads only visible and selected pages", async (t) => {
   const previous = publicApi.defaults.adapter;
   t.after(() => { publicApi.defaults.adapter = previous; });

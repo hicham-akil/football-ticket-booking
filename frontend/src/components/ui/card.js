@@ -1,6 +1,7 @@
-const surface = "rounded-2xl border border-solid border-line bg-panel";
-export const cardStyle = `${surface} my-3 p-5 max-[701px]:p-[15px]`;
+export const surface = "rounded-panel border border-solid border-line bg-panel";
+export const cardLabelStyle = "text-legend text-highlight font-semibold tracking-[0.7px]";
+export const cardStyle = `${surface} my-3 p-panel max-[701px]:p-[15px]`;
 export const ticketStyle = `${cardStyle} [overflow-wrap:anywhere]`;
-export const narrowCardStyle = `${surface} mx-auto my-[30px] max-w-[460px] p-[30px]`;
-export const listingStyle = `${surface} my-3 p-5 flex flex-wrap items-center gap-3 [&_span]:flex-1 [&_strong]:text-gold`;
-export const filterStyle = `${surface} mt-5 mb-3 p-[18px] flex gap-3 flex-wrap items-end [&_label]:flex-1 [&_label]:min-w-[130px] [&_label]:capitalize`;
+export const narrowCardStyle = `${surface} mx-auto my-[30px] max-w-[460px] p-[30px] [&_input]:min-h-touch [&_button]:min-h-touch`;
+export const listingStyle = `${surface} my-3 p-panel flex flex-wrap items-center gap-grid [&_span]:flex-1 [&_strong]:text-gold`;
+export const filterStyle = `${surface} mt-panel mb-grid p-panel flex gap-filters flex-wrap items-end [&_label]:m-0 [&_label]:flex-1 [&_label]:min-w-[min(100%,150px)] [&_button]:m-0`;

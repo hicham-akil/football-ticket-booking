@@ -41,7 +41,13 @@ export async function allPages(
 }
 
 export function errorText(e) {
-  const r = e.response;
+  const r = e?.response;
+  if (e?.code === "ERR_NETWORK" || e?.message === "Network Error")
+    return "Could not reach FootPass. Check your connection.";
+  if (e?.code === "ECONNABORTED" || e?.code === "ETIMEDOUT" || r?.status === 408)
+    return "The request timed out. Check the latest status before trying again.";
+  if (r?.status === 503) return "Service temporarily unavailable.";
+  if (r?.status >= 500) return "FootPass could not complete the request.";
   if (r?.status === 429)
     return (
       "Too many attempts. Try again in " +
@@ -51,16 +57,15 @@ export function errorText(e) {
     
   const fields = r?.data?.fieldErrors;
   return [
-    r?.data?.message ||
+    (typeof r?.data?.message === "string" && r.data.message) ||
       {
         401: "Invalid credentials or expired session.",
         403: "Access denied.",
         404: "Resource not found.",
         409: "The request conflicts with the current data. Refresh and try again.",
-        503: "Service temporarily unavailable.",
       }[r?.status] ||
-      e.message ||
-      "Network error.",
+      (!r && e?.message) ||
+      "The request could not be confirmed.",
     fields && Object.values(fields).join(" · "),
   ]
     .filter(Boolean)
