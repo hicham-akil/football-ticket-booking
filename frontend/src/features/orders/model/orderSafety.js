@@ -1,6 +1,6 @@
 import { before, orderExpiry, remaining, timestamp } from "../../../shared/lib/rules.js";
 
-export function matchesSeats(items, seats) {
+function matchesSeats(items, seats) {
   if (!Array.isArray(items) || !items.length || items.length !== seats.length)
     return false;
   const ids = new Set(seats.map((s) => s.id));

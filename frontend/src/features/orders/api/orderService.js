@@ -8,7 +8,7 @@ export const ordersPath = (page, filter, payment) =>
   (filter ? "&status=" + filter : "") +
   (payment ? "&paymentStatus=" + payment : "");
 
-export const orderPath = (id) => "/orders/" + id;
+const orderPath = (id) => "/orders/" + id;
 
 export const getOrder = (id) => get(orderPath(id));
 
