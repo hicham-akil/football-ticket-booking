@@ -1,0 +1,15 @@
+export const HOME_ROUTE = "/";
+export const MATCHES_ROUTE = "/matches";
+export const MATCH_DETAILS_ROUTE = "/matches/:id";
+export const MARKETPLACE_ROUTE = "/resale";
+export const RESALE_DETAILS_ROUTE = "/resale/:id";
+export const LOGIN_ROUTE = "/login";
+export const CART_ROUTE = "/cart";
+export const MY_ORDERS_ROUTE = "/orders";
+export const MY_TICKETS_ROUTE = "/tickets";
+export const TICKET_DETAILS_ROUTE = "/tickets/:id";
+export const MY_LISTINGS_ROUTE = "/my-listings";
+export const PROFILE_ROUTE = "/profile";
+export const ADMIN_ROUTE = "/admin";
+export const KPI_ROUTE = "/kpi";
+export const NOT_FOUND_ROUTE = "*";

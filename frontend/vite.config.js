@@ -1,7 +1,29 @@
-import { defineConfig } from 'vite';
+import { defineConfig } from "vite";
+import tailwindcss from "@tailwindcss/vite";
+
 export default defineConfig({
- server:{host:'0.0.0.0',port:5173,strictPort:true,
-  fs:{deny:['.env','.env.*','*.{crt,pem}','**/.git/**','**/bi/**','**/*.pbix','**/backend/**']},
-  proxy:{'/api':{target:process.env.API_PROXY_TARGET||'http://localhost:8080',changeOrigin:true}}
- }
+  esbuild: { jsx: "automatic" },
+  plugins: [tailwindcss()],
+  server: {
+    host: "0.0.0.0",
+    port: 5173,
+    strictPort: true,
+    fs: {
+      deny: [
+        ".env",
+        ".env.*",
+        "*.{crt,pem}",
+        "**/.git/**",
+        "**/bi/**",
+        "**/*.pbix",
+        "**/backend/**",
+      ],
+    },
+    proxy: {
+      "/api": {
+        target: process.env.API_PROXY_TARGET || "http://localhost:8080",
+        changeOrigin: true,
+      },
+    },
+  },
 });
