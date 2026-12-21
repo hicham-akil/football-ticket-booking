@@ -4,21 +4,20 @@ import { errorText } from "../utils/services.js";
 export function useAction() {
   const lock = useRef(false);
 
-  const [busy, setBusy] = useState(false), [error, setError] = useState("");
-  
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+
   async function run(fn) {
     if (lock.current) return;
     lock.current = true;
-    
+
     setBusy(true);
     setError("");
     try {
       return await fn();
-    } 
-    catch (e) {
+    } catch (e) {
       setError(errorText(e));
-    } 
-    finally {
+    } finally {
       lock.current = false;
       setBusy(false);
     }

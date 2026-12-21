@@ -1,13 +1,7 @@
 import { filterStyle } from "../../ui/card.js";
 import { FilterSelect } from "../Filters.jsx";
 
-export function OrderFilters({
-  filter,
-  setFilter,
-  payment,
-  setPayment,
-  setPage,
-}) {
+export function OrderFilters({ filter, setFilter, payment, setPayment, setPage }) {
   return (
     <div className={filterStyle}>
       <FilterSelect

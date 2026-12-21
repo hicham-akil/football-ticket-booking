@@ -4,7 +4,10 @@ import { readFileSync } from "node:fs";
 
 const css = readFileSync(new URL("../src/css/tokens.css", import.meta.url), "utf8");
 const palette = new Map(
-  [...css.matchAll(/--color-([\w-]+):\s*#([\da-f]{6});/gi)].map(([, key, hex]) => [key, hex]),
+  [...css.matchAll(/--color-([\w-]+):\s*#([\da-f]{6});/gi)].map(([, key, hex]) => [
+    key,
+    hex,
+  ]),
 );
 
 function luminance(hex) {
@@ -25,7 +28,8 @@ function checkContrast(text, surface) {
 }
 
 test("FootPass body text, secondary text and action pairs meet AA contrast", () => {
-  for (const text of ["ink", "secondary", "subdued", "accent"]) checkContrast(text, "canvas");
+  for (const text of ["ink", "secondary", "subdued", "accent"])
+    checkContrast(text, "canvas");
   checkContrast("secondary", "soft");
   checkContrast("canvas", "action");
   checkContrast("on-dark", "action");

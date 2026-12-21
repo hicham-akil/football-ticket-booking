@@ -59,12 +59,17 @@ export function Cart() {
     }
     const expiresAt = orderExpiry(o);
     if (setBooking({ ...expected, order: o, expiresAt, uncertain: !expiresAt }, expected))
-      setNotice(expiresAt ? "Order confirmed. Check the payment deadline." : "Check your order status.");
+      setNotice(
+        expiresAt
+          ? "Order confirmed. Check the payment deadline."
+          : "Check your order status.",
+      );
   }
 
   async function recover(expected) {
     const match = matchingOrder(await orderHistory(), expected, user.id);
-    if (!match) throw new Error("No unique order found. Review My orders before continuing.");
+    if (!match)
+      throw new Error("No unique order found. Review My orders before continuing.");
     await adopt(match, expected);
   }
 
@@ -111,21 +116,25 @@ export function Cart() {
           : "Order cancelled.",
       );
     } else if (result.order) {
-      setBooking({
-        ...booking,
-        order: result.order,
-        expiresAt: result.expiresAt,
-        uncertain: false,
-      }, attempt);
+      setBooking(
+        {
+          ...booking,
+          order: result.order,
+          expiresAt: result.expiresAt,
+          uncertain: false,
+        },
+        attempt,
+      );
       const notices = {
         pending: "Order pending. You can try again before it expires.",
-        declined:
-          "Payment declined. You can try again before the order expires.",
+        declined: "Payment declined. You can try again before the order expires.",
         expired: "The payment window has closed.",
       };
       setNotice(notices[result.outcome]);
     } else if (result.outcome === "conflict") {
-      setNotice("Payment blocked. The server reported a conflict. Check My orders before continuing.");
+      setNotice(
+        "Payment blocked. The server reported a conflict. Check My orders before continuing.",
+      );
     } else {
       setNotice("Payment unconfirmed. Check your order status.");
     }
@@ -185,16 +194,23 @@ export function Cart() {
             <Button onClick={() => a.run(() => recover(booking))}>Find my order</Button>
           )}
           {!order && !a.busy && secondsLeft === null && (
-            <Button secondary onClick={() => {
-              if (confirm("Clear this local cart? This does not release server holds or cancel orders."))
-                setBooking(null);
-            }}>Clear unverified cart</Button>
+            <Button
+              secondary
+              onClick={() => {
+                if (
+                  confirm(
+                    "Clear this local cart? This does not release server holds or cancel orders.",
+                  )
+                )
+                  setBooking(null);
+              }}
+            >
+              Clear unverified cart
+            </Button>
           )}
           {order && a.busy && <Feedback>Checking order status…</Feedback>}
           {order && !a.busy && (uncertain || secondsLeft === null) && (
-            <Button onClick={() => a.run(() => pay())}>
-              Check order status
-            </Button>
+            <Button onClick={() => a.run(() => pay())}>Check order status</Button>
           )}
           {uncertain && !a.busy && !notice && (
             <p className="text-[#fca5a5]">

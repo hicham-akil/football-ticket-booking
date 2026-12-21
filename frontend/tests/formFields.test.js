@@ -6,8 +6,10 @@ test("user PATCH retains an explicit cleared phone and omits blank password", ()
   const form = new URLSearchParams("phone=&password=&firstName=Test");
   assert.deepEqual(resourceValues(form, "users", true), { phone: "", firstName: "Test" });
   assert.deepEqual(resourceValues(form, "users", false), { firstName: "Test" });
-  assert.deepEqual(resourceValues(new URLSearchParams("rowCount=2&seatsPerRow=5"), "zones"),
-    { rowCount: 2, seatsPerRow: 5 });
+  assert.deepEqual(
+    resourceValues(new URLSearchParams("rowCount=2&seatsPerRow=5"), "zones"),
+    { rowCount: 2, seatsPerRow: 5 },
+  );
 });
 
 test("field limits match the API", () => {

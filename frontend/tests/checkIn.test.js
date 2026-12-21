@@ -13,7 +13,10 @@ test("USED means success only for a newly accepted check-in", () => {
 
 test("a cancelled match can refuse a ticket whose own status is VALID", () => {
   const outcome = checkInOutcome({
-    valid: false, status: "VALID", message: "Match was cancelled", ticketId: 21,
+    valid: false,
+    status: "VALID",
+    message: "Match was cancelled",
+    ticketId: 21,
   });
   assert.equal(outcome.title, "Check-in refused");
   assert.match(outcome.message, /match was cancelled/);
@@ -21,9 +24,13 @@ test("a cancelled match can refuse a ticket whose own status is VALID", () => {
 
 test("invalid, replaced and unavailable tickets explain the refusal", () => {
   assert.equal(checkInOutcome({ valid: false }).title, "Invalid QR code");
-  assert.match(checkInOutcome({
-    valid: false, message: "Ticket QR code was replaced by a resale transfer",
-  }).message, /replaced/);
+  assert.match(
+    checkInOutcome({
+      valid: false,
+      message: "Ticket QR code was replaced by a resale transfer",
+    }).message,
+    /replaced/,
+  );
   for (const status of ["CANCELLED", "FOR_SALE"]) {
     const outcome = checkInOutcome({ valid: false, status, ticketId: 21 });
     assert.equal(outcome.title, "Invalid ticket");

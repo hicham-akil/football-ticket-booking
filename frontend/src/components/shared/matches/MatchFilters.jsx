@@ -3,7 +3,12 @@ import { FilterForm, FilterOptions } from "../Filters.jsx";
 export function MatchFilters({ params, setParams, teams, competitions }) {
   return (
     <FilterForm params={params} setParams={setParams}>
-      <FilterOptions label="Team" name="teamId" value={params.get("teamId")} state={teams} />
+      <FilterOptions
+        label="Team"
+        name="teamId"
+        value={params.get("teamId")}
+        state={teams}
+      />
       <FilterOptions
         label="Competition"
         name="competitionId"

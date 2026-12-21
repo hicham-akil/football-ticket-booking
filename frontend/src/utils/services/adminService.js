@@ -22,11 +22,9 @@ export const deleteResource = (resource, id) => del("/" + resource + "/" + id);
 export const assignStadium = (teamId, data) =>
   patch("/teams/" + teamId + "/stadium", data);
 
-export const publishMatch = (id, data) =>
-  post("/admin/matches/" + id + "/publish", data);
+export const publishMatch = (id, data) => post("/admin/matches/" + id + "/publish", data);
 
-export const unpublishMatch = (id) =>
-  post("/admin/matches/" + id + "/unpublish");
+export const unpublishMatch = (id) => post("/admin/matches/" + id + "/unpublish");
 
 export const updateMatchStatus = (id, status) =>
   patch("/admin/matches/" + id + "/status", { status });

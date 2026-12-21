@@ -5,10 +5,7 @@ import { Feedback, Status } from "../Status.jsx";
 import { useAction } from "../../../hooks/useAction.js";
 import { ActionError } from "../ActionError.jsx";
 import { teamsPath } from "../../../utils/services/matchService.js";
-import {
-  stadiumsPath,
-  assignStadium,
-} from "../../../utils/services/adminService.js";
+import { stadiumsPath, assignStadium } from "../../../utils/services/adminService.js";
 import { Button } from "../../ui/button.jsx";
 import { useState } from "react";
 
@@ -21,9 +18,20 @@ export function Teams() {
   return (
     <section className={cardStyle}>
       <h2>Assign a stadium to a team</h2>
-      <p>Assigning a team stadium does not replace an existing match venue. Sync and refresh matches to check missing venues.</p>
-      <Status state={teams} subject="teams" empty="No teams are available for assignment." />
-      <Status state={stadiums} subject="stadiums" empty="Add a stadium before assigning a team." />
+      <p>
+        Assigning a team stadium does not replace an existing match venue. Sync and
+        refresh matches to check missing venues.
+      </p>
+      <Status
+        state={teams}
+        subject="teams"
+        empty="No teams are available for assignment."
+      />
+      <Status
+        state={stadiums}
+        subject="stadiums"
+        empty="Add a stadium before assigning a team."
+      />
       <Feedback tone="success">{notice}</Feedback>
       <form
         onChange={() => setNotice("")}
@@ -54,7 +62,11 @@ export function Teams() {
         </label>
         <label>
           Stadium
-          <select name="stadiumId" required disabled={a.busy || !list(stadiums.data).length}>
+          <select
+            name="stadiumId"
+            required
+            disabled={a.busy || !list(stadiums.data).length}
+          >
             <option value="">Select</option>
             {list(stadiums.data).map((s) => (
               <option key={s.id} value={s.id}>
@@ -63,7 +75,9 @@ export function Teams() {
             ))}
           </select>
         </label>
-        <Button busy={a.busy} disabled={!ready}>Assign</Button>
+        <Button busy={a.busy} disabled={!ready}>
+          Assign
+        </Button>
       </form>
       <ActionError action={a} />
     </section>

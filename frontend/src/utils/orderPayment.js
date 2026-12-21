@@ -16,14 +16,20 @@ const conflicts = new Set();
 
 function blocked(key) {
   if (conflicts.has(key)) return true;
-  try { return sessionStorage.getItem("footpass.conflict." + key) === "1"; }
-  catch { return false; }
+  try {
+    return sessionStorage.getItem("footpass.conflict." + key) === "1";
+  } catch {
+    return false;
+  }
 }
 
 function recordConflict(key) {
   conflicts.add(key);
-  try { sessionStorage.setItem("footpass.conflict." + key, "1"); }
-  catch { /* Keep the in-memory guard when storage is unavailable. */ }
+  try {
+    sessionStorage.setItem("footpass.conflict." + key, "1");
+  } catch {
+    /* Keep the in-memory guard when storage is unavailable. */
+  }
 }
 
 function classify(data, order, userId) {
@@ -57,14 +63,7 @@ function classify(data, order, userId) {
 }
 
 // Omitting accepted is a read-only reconciliation, never a payment retry.
-export async function checkPayment({
-  booking,
-  userId,
-  accepted,
-  get,
-  post,
-  isCurrent,
-}) {
+export async function checkPayment({ booking, userId, accepted, get, post, isCurrent }) {
   const { order } = booking;
   const key = userId + ":" + order.id;
   if (inFlight.has(key)) return { outcome: "busy" };

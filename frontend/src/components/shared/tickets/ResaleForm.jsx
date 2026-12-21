@@ -14,20 +14,16 @@ import { ActionError } from "../ActionError.jsx";
 import { Status } from "../Status.jsx";
 import { Button } from "../../ui/button.jsx";
 
-export function ResaleForm({
-  ticketId,
-  listedTicket,
-  loading,
-  onClose,
-  onPublished,
-}) {
+export function ResaleForm({ ticketId, listedTicket, loading, onClose, onPublished }) {
   // A detail link can refer to a ticket outside the current page or filter.
   const detail = useData(
     ticketId && !listedTicket && !loading ? ticketPath(ticketId) : null,
     { poll: 5000 },
   );
   const ticket = listedTicket ?? detail.data;
-  const match = useData(ticket?.matchId ? matchPath(ticket.matchId) : null, { publicOnly: true });
+  const match = useData(ticket?.matchId ? matchPath(ticket.matchId) : null, {
+    publicOnly: true,
+  });
   const [draft, setDraft] = useState(null);
   const price = draft ?? String(ticket?.originalPrice ?? "");
   const action = useAction();
@@ -65,9 +61,13 @@ export function ResaleForm({
         {detail.loading || detail.error ? (
           <Status state={detail} subject="ticket details" />
         ) : (
-          <p role="alert">This ticket is unavailable for resale. Choose a valid ticket.</p>
+          <p role="alert">
+            This ticket is unavailable for resale. Choose a valid ticket.
+          </p>
         )}
-        <Button secondary onClick={onClose}>Close</Button>
+        <Button secondary onClick={onClose}>
+          Close
+        </Button>
       </section>
     );
   }
@@ -76,7 +76,9 @@ export function ResaleForm({
     <section className={cardStyle}>
       <h2>List for resale</h2>
       <p>{matchName(ticket)}</p>
-      <p>Ticket #{ticket.id} · {ticket.zoneName} · {ticket.seatRow}/{ticket.seatNumber}</p>
+      <p>
+        Ticket #{ticket.id} · {ticket.zoneName} · {ticket.seatRow}/{ticket.seatNumber}
+      </p>
       <p>Maximum price: {money(ticket.originalPrice)}</p>
       <Status state={match} subject="match details" />
       {!match.loading && !match.error && !bookingOpen(match.data, now) && (
@@ -97,7 +99,11 @@ export function ResaleForm({
       </label>
       <ActionError action={action} />
       <Button
-        disabled={action.busy || !bookingOpen(match.data, now) || !priceOK(price, ticket.originalPrice)}
+        disabled={
+          action.busy ||
+          !bookingOpen(match.data, now) ||
+          !priceOK(price, ticket.originalPrice)
+        }
         onClick={publish}
       >
         Publish

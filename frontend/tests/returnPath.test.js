@@ -13,10 +13,22 @@ test("keeps permitted paths, dynamic segments, filters and fragments intact", ()
 
 test("rejects external, malformed and ambiguous redirect targets", () => {
   for (const from of [
-    undefined, null, 42, { pathname: "/profile" }, "", "profile", "//example.invalid",
-    "https://example.invalid", "javascript:alert(1)", "/\\example.invalid",
-    "/tickets/..", "/tickets/%2e%2e", "/tickets/%2F", "/tickets/%5c",
-    "/tickets/1\n", "/tickets/1#x\t",
+    undefined,
+    null,
+    42,
+    { pathname: "/profile" },
+    "",
+    "profile",
+    "//example.invalid",
+    "https://example.invalid",
+    "javascript:alert(1)",
+    "/\\example.invalid",
+    "/tickets/..",
+    "/tickets/%2e%2e",
+    "/tickets/%2F",
+    "/tickets/%5c",
+    "/tickets/1\n",
+    "/tickets/1#x\t",
   ]) {
     assert.equal(destination(from), "/matches");
   }

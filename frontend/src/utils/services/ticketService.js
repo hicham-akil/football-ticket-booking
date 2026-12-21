@@ -5,5 +5,4 @@ export const myTicketsPath = (page, filter) =>
 
 export const ticketPath = (id) => "/tickets/" + id;
 
-export const validateQR = (qrToken) =>
-  post("/tickets/validate-qr", { qrToken });
+export const validateQR = (qrToken) => post("/tickets/validate-qr", { qrToken });

@@ -1,11 +1,5 @@
 import { z } from "zod";
-import {
-  bookingOpen,
-  cents,
-  remaining,
-  seatAvailable,
-  timestamp,
-} from "./rules.js";
+import { bookingOpen, cents, remaining, seatAvailable, timestamp } from "./rules.js";
 
 const seatDetails = z.object({
   id: z.number().int().positive(),
@@ -32,27 +26,30 @@ const lockResponse = z.object({
 });
 
 export function guestSelection(selection, matchId) {
-  const result = z.object({
-    matchId: z.literal(matchId),
-    zone: z.number().int().positive(),
-    picks: z.array(z.object({
-      id: z.number().int().positive(),
-      page: z.number().int().min(0).max(999999),
-    })).max(10),
-  }).safeParse(selection);
-  if (!result.success || new Set(result.data.picks.map((p) => p.id)).size !== result.data.picks.length)
+  const result = z
+    .object({
+      matchId: z.literal(matchId),
+      zone: z.number().int().positive(),
+      picks: z
+        .array(
+          z.object({
+            id: z.number().int().positive(),
+            page: z.number().int().min(0).max(999999),
+          }),
+        )
+        .max(10),
+    })
+    .safeParse(selection);
+  if (
+    !result.success ||
+    new Set(result.data.picks.map((p) => p.id)).size !== result.data.picks.length
+  )
     return null;
   return result.data;
 }
 
 // Preserve click order even when pages or the server return a different order.
-export function availableSelection(
-  ids,
-  rows,
-  matchId,
-  zoneId,
-  now = Date.now(),
-) {
+export function availableSelection(ids, rows, matchId, zoneId, now = Date.now()) {
   const wanted = new Set(ids);
   const found = new Map();
   for (const seat of rows) {
@@ -68,21 +65,10 @@ export function availableSelection(
   return [...wanted].map((id) => found.get(id)).filter(Boolean);
 }
 
-export async function reserveSeats({
-  match,
-  zoneId,
-  selected,
-  allPages,
-  post,
-  signal,
-}) {
+export async function reserveSeats({ match, zoneId, selected, allPages, post, signal }) {
   const path = "/matches/" + match.id + "/seats";
   const seatIds = selected.map((seat) => seat.id);
-  if (
-    !seatIds.length ||
-    seatIds.length > 10 ||
-    new Set(seatIds).size !== seatIds.length
-  )
+  if (!seatIds.length || seatIds.length > 10 || new Set(seatIds).size !== seatIds.length)
     return { outcome: "invalid" };
 
   let rows;

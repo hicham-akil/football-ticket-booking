@@ -20,5 +20,4 @@ export const createOrder = (data) => post("/orders", data);
 
 export const cancelOrder = (id) => post(orderPath(id) + "/cancel");
 
-export const processOrderPayment = (options) =>
-  checkPayment({ ...options, get, post });
+export const processOrderPayment = (options) => checkPayment({ ...options, get, post });

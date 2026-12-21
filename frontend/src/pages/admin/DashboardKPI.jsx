@@ -3,10 +3,7 @@ import React, { useState, useEffect } from "react";
 import { models } from "powerbi-client";
 import { PowerBIEmbed } from "powerbi-client-react";
 import { useAuth } from "../../context/AuthContext.jsx";
-import {
-  reportEndpoint,
-  getReport,
-} from "../../utils/services/adminService.js";
+import { reportEndpoint, getReport } from "../../utils/services/adminService.js";
 import { Status } from "../../components/shared/Status.jsx";
 
 const pages = [
@@ -96,12 +93,15 @@ export default function DashboardKPI() {
         <h2>Interactive report</h2>
         {!reportEndpoint && (
           <p>
-            The PBIX file is stored in bi/. The supplied backend does not
-            include a Power BI Embed API. Configure publishing and server
-            integration before enabling this report.
+            The PBIX file is stored in bi/. The supplied backend does not include a Power
+            BI Embed API. Configure publishing and server integration before enabling this
+            report.
           </p>
         )}
-        <Status state={{ loading, error, refresh: () => retry((n) => n + 1) }} subject="report" />
+        <Status
+          state={{ loading, error, refresh: () => retry((n) => n + 1) }}
+          subject="report"
+        />
         {config && (
           <PowerBIEmbed
             cssClassName="w-full h-[min(80vh,900px)] min-h-[480px] bg-panel [&_iframe]:size-full [&_iframe]:border-0"
@@ -121,12 +121,7 @@ export default function DashboardKPI() {
               },
             }}
             eventHandlers={
-              new Map([
-                [
-                  "error",
-                  () => setError("Power BI could not load. Try again."),
-                ],
-              ])
+              new Map([["error", () => setError("Power BI could not load. Try again.")]])
             }
           />
         )}

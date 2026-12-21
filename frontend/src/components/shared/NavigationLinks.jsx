@@ -41,14 +41,18 @@ export function NavigationLinks({ user }) {
   return links.map(({ label, to, related = [] }) => {
     const current = matchPath(to, pathname)
       ? "page"
-      : related.some((route) => matchPath(route, pathname)) ? "location" : undefined;
+      : related.some((route) => matchPath(route, pathname))
+        ? "location"
+        : undefined;
     return (
       <Link
         key={to}
         to={to}
         aria-current={current}
         className={`inline-flex items-center rounded-control px-[11px] min-h-[34px] text-meta font-medium max-[901px]:min-h-touch ${
-          current ? "bg-soft text-ink" : "text-on-dark hover:bg-subdued/20 hover:text-canvas"
+          current
+            ? "bg-soft text-ink"
+            : "text-on-dark hover:bg-subdued/20 hover:text-canvas"
         }`}
       >
         {label}

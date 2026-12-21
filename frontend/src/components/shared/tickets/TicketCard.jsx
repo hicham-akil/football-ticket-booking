@@ -15,9 +15,7 @@ export function TicketCard({ t, stale = false }) {
   const now = useNow();
   return (
     <article className={ticketStyle}>
-      <span className={cardLabelStyle}>
-        {enumLabel(t.status)}
-      </span>
+      <span className={cardLabelStyle}>{enumLabel(t.status)}</span>
       <h2>{matchName(t)}</h2>
       <p>
         {user.firstName} {user.lastName}
@@ -30,11 +28,11 @@ export function TicketCard({ t, stale = false }) {
       </p>
       <p>{money(t.originalPrice)}</p>
       {validTicketId(t.id) && (
-        <Link to={generatePath(TICKET_DETAILS_ROUTE, { id: t.id })}>
-          Ticket details
-        </Link>
+        <Link to={generatePath(TICKET_DETAILS_ROUTE, { id: t.id })}>Ticket details</Link>
       )}
-      {stale ? <p>Refresh to verify this QR code.</p> : qrOK(t) ? (
+      {stale ? (
+        <p>Refresh to verify this QR code.</p>
+      ) : qrOK(t) ? (
         <div className="w-fit bg-white text-[#111] p-3 border border-solid border-[#ddd]">
           <QRCodeSVG value={t.qrToken} size={150} />
         </div>

@@ -16,15 +16,15 @@ export const list = (d) => (Array.isArray(d) ? d : (d?.content ?? []));
 
 export async function seatPages(path, { zoneId, page, pages, signal }) {
   const requests = [...new Set([page, ...pages])];
-  const results = await Promise.all(requests.map((index) =>
-    getPublic(path, { params: { zoneId, page: index, size: 100 }, signal }),
-  ));
+  const results = await Promise.all(
+    requests.map((index) =>
+      getPublic(path, { params: { zoneId, page: index, size: 100 }, signal }),
+    ),
+  );
   return { ...results[0], content: list(results[0]), rows: results.flatMap(list) };
 }
 
-export async function allPages(
-  path, { params = {}, signal, publicOnly = false } = {},
-) {
+export async function allPages(path, { params = {}, signal, publicOnly = false } = {}) {
   const rows = [];
   let page = 0;
 
@@ -54,7 +54,7 @@ export function errorText(e) {
       (r.headers?.["retry-after"] || "60") +
       " seconds."
     );
-    
+
   const fields = r?.data?.fieldErrors;
   return [
     (typeof r?.data?.message === "string" && r.data.message) ||

@@ -17,8 +17,13 @@ export function TicketDetails() {
       <Status state={s} subject="ticket details" showStale />
       {ticketId && ticket?.id === ticketId ? (
         <TicketCard t={ticket} stale={!s.data} />
-      ) : !s.loading && !s.error && (
-        <p role="alert">Ticket unavailable. <Link to={MY_TICKETS_ROUTE}>My tickets</Link></p>
+      ) : (
+        !s.loading &&
+        !s.error && (
+          <p role="alert">
+            Ticket unavailable. <Link to={MY_TICKETS_ROUTE}>My tickets</Link>
+          </p>
+        )
       )}
     </>
   );

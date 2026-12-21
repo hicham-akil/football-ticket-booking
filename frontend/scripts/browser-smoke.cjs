@@ -66,8 +66,7 @@ const account = (email, role = "SUPPORTER") => ({
     process.env.CHROMIUM_PATH ||
     [
       process.env.PROGRAMFILES + "/Google/Chrome/Application/chrome.exe",
-      process.env["PROGRAMFILES(X86)"] +
-        "/Microsoft/Edge/Application/msedge.exe",
+      process.env["PROGRAMFILES(X86)"] + "/Microsoft/Edge/Application/msedge.exe",
     ].find(existsSync);
   const browser = await chromium.launch({
     headless: true,
@@ -83,25 +82,41 @@ const account = (email, role = "SUPPORTER") => ({
   let pagedSeats = false;
   let failTickets = false;
   let ticketGate, profileGate;
-  let failProfile = false, failTeamOptions = false;
+  let failProfile = false,
+    failTeamOptions = false;
   const publications = [];
   const venues = [
     { id: 7, name: "City Stadium", city: "Rabat", country: "MA" },
     { id: 8, name: "City Stadium", city: "Tangier", country: "MA" },
   ];
   const draftMatch = {
-    ...match, id: 2, published: false, stadiumName: "City Stadium",
-    stadiumCountry: "MA", stadiumCity: "Rabat",
+    ...match,
+    id: 2,
+    published: false,
+    stadiumName: "City Stadium",
+    stadiumCountry: "MA",
+    stadiumCity: "Rabat",
   };
   const north = { id: 21, stadiumId: 7, name: "North", totalSeats: 50 };
   const east = { id: 31, stadiumId: 8, name: "East", totalSeats: 100 };
   let eastZones = [east];
   let checkIns = 0;
   const buyerListing = {
-    ...match, id: 8, matchId: 1, ticketId: 20, sellerId: 12, price: 90,
-    status: "ACTIVE", buyerId: null, reservedUntil: null, paymentStatus: "NOT_ATTEMPTED",
+    ...match,
+    id: 8,
+    matchId: 1,
+    ticketId: 20,
+    sellerId: 12,
+    price: 90,
+    status: "ACTIVE",
+    buyerId: null,
+    reservedUntil: null,
+    paymentStatus: "NOT_ATTEMPTED",
   };
-  let reserveCount = 0, failListingRead = false, holdRead = false, releaseRead;
+  let reserveCount = 0,
+    failListingRead = false,
+    holdRead = false,
+    releaseRead;
   const resalePayments = [];
   let withdrawals = 0;
   p.on("pageerror", (e) => {
@@ -113,13 +128,8 @@ const account = (email, role = "SUPPORTER") => ({
     const url = message.location().url;
     const text = message.text();
     // Expected fixture failures exercise conflicts, reconciliation and token renewal.
-    if (
-      /409|ERR_FAILED/.test(text) &&
-      url.endsWith("/api/matches/1/seats/lock")
-    )
-      return;
-    if (/ERR_FAILED/.test(text) && /\/api\/orders\/7(\/pay)?$/.test(url))
-      return;
+    if (/409|ERR_FAILED/.test(text) && url.endsWith("/api/matches/1/seats/lock")) return;
+    if (/ERR_FAILED/.test(text) && /\/api\/orders\/7(\/pay)?$/.test(url)) return;
     if (/401/.test(text) && url.includes("/api/orders?")) return;
     if (/ERR_FAILED|403/.test(text) && url.includes("/api/tickets/me?")) return;
     if (/ERR_FAILED/.test(text) && url.includes("/api/teams?")) return;
@@ -152,10 +162,7 @@ const account = (email, role = "SUPPORTER") => ({
           body: JSON.stringify({ message: "OK", data }),
         });
       const empty = () => r.fulfill({ status: 204, body: "" });
-      if (
-        method === "POST" &&
-        ["/auth/login", "/auth/register"].includes(path)
-      ) {
+      if (method === "POST" && ["/auth/login", "/auth/register"].includes(path)) {
         assert.equal(typeof body.password, "string");
         if (path === "/auth/login" && body.email === "rejected@example.com") {
           rejectedLogins++;
@@ -181,15 +188,11 @@ const account = (email, role = "SUPPORTER") => ({
         return ok(account("test@example.com"));
       }
       if (path === "/auth/logout") {
-        assert.ok(
-          req.headers()["x-refresh-token"].startsWith("fixture-refresh-"),
-        );
+        assert.ok(req.headers()["x-refresh-token"].startsWith("fixture-refresh-"));
         return empty();
       }
       if (path === "/users/me") {
-        assert.ok(
-          req.headers().authorization.startsWith("Bearer fixture-access-"),
-        );
+        assert.ok(req.headers().authorization.startsWith("Bearer fixture-access-"));
         if (method === "PATCH") {
           assert.deepEqual(body, {
             firstName: "Alex",
@@ -211,7 +214,9 @@ const account = (email, role = "SUPPORTER") => ({
         const snapshot = { ...buyerListing };
         if (holdRead) {
           holdRead = false;
-          await new Promise((resolve) => { releaseRead = resolve; });
+          await new Promise((resolve) => {
+            releaseRead = resolve;
+          });
         }
         return ok(snapshot);
       }
@@ -219,7 +224,9 @@ const account = (email, role = "SUPPORTER") => ({
         assert.equal(method, "POST");
         reserveCount++;
         Object.assign(buyerListing, {
-          status: "RESERVED", buyerId: 11, reservedUntil: future(10),
+          status: "RESERVED",
+          buyerId: 11,
+          reservedUntil: future(10),
         });
         return ok(buyerListing);
       }
@@ -234,7 +241,9 @@ const account = (email, role = "SUPPORTER") => ({
         }
         // The server commits the sale but the client loses the response.
         Object.assign(buyerListing, {
-          status: "SOLD", reservedUntil: null, paymentStatus: "ACCEPTED",
+          status: "SOLD",
+          reservedUntil: null,
+          paymentStatus: "ACCEPTED",
         });
         failListingRead = true;
         return r.abort("failed");
@@ -255,8 +264,7 @@ const account = (email, role = "SUPPORTER") => ({
         return ok({ matchId: 2, seatsCreated: 100, maxTicketsPerUser: 4 });
       }
       if (path === "/teams" && failTeamOptions) return r.abort("failed");
-      if (path === "/teams" || path === "/competitions")
-        return ok(pageOf([]));
+      if (path === "/teams" || path === "/competitions") return ok(pageOf([]));
       if (path === "/matches/1") return ok(match);
       if (path === "/matches/1/zones")
         return ok(
@@ -278,9 +286,7 @@ const account = (email, role = "SUPPORTER") => ({
           const page = Number(u.searchParams.get("page"));
           return ok({ ...pageOf([seats[page]]), page, totalPages: 2, last: page === 1 });
         }
-        return ok(
-          pageOf(sold ? [seats[0], { ...seats[1], status: "SOLD" }] : seats),
-        );
+        return ok(pageOf(sold ? [seats[0], { ...seats[1], status: "SOLD" }] : seats));
       }
       if (path === "/matches/1/seats/lock") {
         assert.equal(method, "POST");
@@ -326,10 +332,7 @@ const account = (email, role = "SUPPORTER") => ({
       }
       if (path === "/orders/7/pay" && method === "POST") {
         payments++;
-        assert.deepEqual(Object.keys(body).sort(), [
-          "accepted",
-          "paymentReference",
-        ]);
+        assert.deepEqual(Object.keys(body).sort(), ["accepted", "paymentReference"]);
         assert.equal(body.paymentReference.length, 36);
         if (payments === 1) {
           offline = true;
@@ -366,10 +369,13 @@ const account = (email, role = "SUPPORTER") => ({
       }
       if (path === "/tickets/me") {
         if (ticketGate) await ticketGate.promise;
-        if (failTickets === "forbidden") return r.fulfill({ status: 403, json: { message: "Access denied." } });
+        if (failTickets === "forbidden")
+          return r.fulfill({ status: 403, json: { message: "Access denied." } });
         if (failTickets) return r.abort("failed");
         const status = u.searchParams.get("status");
-        return ok(pageOf(tickets.filter((ticket) => !status || ticket.status === status)));
+        return ok(
+          pageOf(tickets.filter((ticket) => !status || ticket.status === status)),
+        );
       }
       if (path === "/resale" && method === "POST") {
         resaleRequests.push(body);
@@ -412,7 +418,9 @@ const account = (email, role = "SUPPORTER") => ({
         ticket.status = "USED";
         return ok({
           valid,
-          message: valid ? "Ticket validated and checked in" : "Ticket is not valid (status: USED)",
+          message: valid
+            ? "Ticket validated and checked in"
+            : "Ticket is not valid (status: USED)",
           status: ticket.status,
           ticketId: ticket.id,
           matchId: match.id,
@@ -438,7 +446,7 @@ const account = (email, role = "SUPPORTER") => ({
     const compact = width <= 900;
 
     async function openNavigation() {
-      if (compact && await menu.getAttribute("aria-expanded") === "false") {
+      if (compact && (await menu.getAttribute("aria-expanded")) === "false") {
         await menu.click();
       }
     }
@@ -453,20 +461,36 @@ const account = (email, role = "SUPPORTER") => ({
       await primary.waitFor();
       assert.equal(await menu.isVisible(), compact);
       await openNavigation();
-      const links = await primary.getByRole("link").evaluateAll((items) =>
-        items.map((item) => [item.textContent, item.getAttribute("href")]));
-      const destinations = [["FootPass", "/"], ["Matches", "/matches"], ["Resale", "/resale"]];
+      const links = await primary
+        .getByRole("link")
+        .evaluateAll((items) =>
+          items.map((item) => [item.textContent, item.getAttribute("href")]),
+        );
+      const destinations = [
+        ["FootPass", "/"],
+        ["Matches", "/matches"],
+        ["Resale", "/resale"],
+      ];
       if (role === "SUPPORTER") {
-        destinations.push(["Cart", "/cart"], ["Orders", "/orders"], ["Tickets", "/tickets"],
-          ["Listings", "/my-listings"]);
+        destinations.push(
+          ["Cart", "/cart"],
+          ["Orders", "/orders"],
+          ["Tickets", "/tickets"],
+          ["Listings", "/my-listings"],
+        );
       } else if (role === "ADMIN" || role === "MANAGEMENT") {
         destinations.push(["Management", "/admin"], ["KPI", "/kpi"]);
       }
       destinations.push(role ? ["Profile", "/profile"] : ["Sign in", "/login"]);
       assert.deepEqual(links, destinations);
-      assert.deepEqual(await primary.locator("a[aria-current]").allTextContents(), [current]);
+      assert.deepEqual(await primary.locator("a[aria-current]").allTextContents(), [
+        current,
+      ]);
       assert.equal(await signOut.isVisible(), Boolean(role));
-      assert.equal(await primary.evaluate((nav) => nav.scrollWidth <= nav.clientWidth), true);
+      assert.equal(
+        await primary.evaluate((nav) => nav.scrollWidth <= nav.clientWidth),
+        true,
+      );
       if (compact) await menu.click();
     }
     async function login(email = "test@example.com") {
@@ -482,14 +506,20 @@ const account = (email, role = "SUPPORTER") => ({
     await checkNavigation(null, "Matches");
     assert.equal(await p.locator("html").getAttribute("lang"), "en");
     const kickoff = await p.locator("#catalogue article p").first().textContent();
-    assert.match(kickoff, /^\d{1,2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept?|Oct|Nov|Dec) \d{4},? \d{2}:\d{2}$/);
+    assert.match(
+      kickoff,
+      /^\d{1,2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept?|Oct|Nov|Dec) \d{4},? \d{2}:\d{2}$/,
+    );
     if (compact) {
       const matchesLink = primary.getByRole("link", { name: "Matches" });
       assert.equal(await matchesLink.isVisible(), false);
       await menu.focus();
       await p.keyboard.press("Enter");
       await p.keyboard.press("Tab");
-      assert.equal(await matchesLink.evaluate((el) => el === document.activeElement), true);
+      assert.equal(
+        await matchesLink.evaluate((el) => el === document.activeElement),
+        true,
+      );
       await p.keyboard.press("Escape");
       assert.equal(await menu.getAttribute("aria-expanded"), "false");
       assert.equal(await menu.evaluate((el) => el === document.activeElement), true);
@@ -525,10 +555,18 @@ const account = (email, role = "SUPPORTER") => ({
     await checkNavigation("SUPPORTER", "Orders");
     await p.getByRole("status").filter({ hasText: "You have no orders yet." }).waitFor();
     await p.getByRole("combobox", { name: "Status", exact: true }).selectOption("PAID");
-    assert.equal(await p.locator('option[value="NOT_ATTEMPTED"]').textContent(), "Not attempted");
-    const filteredOrders = p.waitForRequest((req) => req.url().includes("/api/orders?") &&
-      req.url().includes("paymentStatus=ACCEPTED"));
-    await p.getByRole("combobox", { name: "Payment", exact: true }).selectOption("ACCEPTED");
+    assert.equal(
+      await p.locator('option[value="NOT_ATTEMPTED"]').textContent(),
+      "Not attempted",
+    );
+    const filteredOrders = p.waitForRequest(
+      (req) =>
+        req.url().includes("/api/orders?") &&
+        req.url().includes("paymentStatus=ACCEPTED"),
+    );
+    await p
+      .getByRole("combobox", { name: "Payment", exact: true })
+      .selectOption("ACCEPTED");
     const orderQuery = new URL((await filteredOrders).url()).searchParams;
     assert.equal(orderQuery.get("page"), "0");
     assert.equal(orderQuery.get("status"), "PAID");
@@ -571,7 +609,9 @@ const account = (email, role = "SUPPORTER") => ({
 
     failTeamOptions = true;
     await p.goto(root + "matches?teamId=2");
-    const teamProblem = p.getByRole("alert").filter({ hasText: "Could not load team options." });
+    const teamProblem = p
+      .getByRole("alert")
+      .filter({ hasText: "Could not load team options." });
     await teamProblem.waitFor();
     const teamField = p.getByRole("combobox", { name: "Team" });
     assert.equal(await teamField.isDisabled(), true);
@@ -587,11 +627,17 @@ const account = (email, role = "SUPPORTER") => ({
     const filterButton = p.getByRole("button", { name: "Filter", exact: true });
     const endDate = p.getByLabel("To", { exact: true });
     const controlHeight = width <= 800 ? 44 : 38;
-    for (const control of [endDate, filterButton, p.getByRole("combobox", { name: "Team" })]) {
+    for (const control of [
+      endDate,
+      filterButton,
+      p.getByRole("combobox", { name: "Team" }),
+    ]) {
       assert.equal((await control.boundingBox()).height, controlHeight);
     }
-    assert.equal(await endDate.evaluate((el) => getComputedStyle(el).fontSize),
-      width <= 800 ? "16px" : "14px");
+    assert.equal(
+      await endDate.evaluate((el) => getComputedStyle(el).fontSize),
+      width <= 800 ? "16px" : "14px",
+    );
     await endDate.fill("");
     await filterButton.click();
     await p.waitForURL(root + "matches?from=2026-12-31");
@@ -602,11 +648,14 @@ const account = (email, role = "SUPPORTER") => ({
     await p.getByText("Minimum price must not exceed maximum price.").waitFor();
     const minimum = p.getByLabel("Minimum price (MAD)", { exact: true });
     await p.getByLabel("Maximum price (MAD)", { exact: true }).waitFor();
-    await p.locator('select[name="matchId"] option[value="1"]').waitFor({ state: "attached" });
+    await p
+      .locator('select[name="matchId"] option[value="1"]')
+      .waitFor({ state: "attached" });
     await p.getByRole("combobox", { name: "Match", exact: true }).selectOption("1");
     await minimum.fill("0");
-    const resaleQuery = p.waitForRequest((req) => req.url().includes("/api/resale?") &&
-      req.url().includes("matchId=1"));
+    const resaleQuery = p.waitForRequest(
+      (req) => req.url().includes("/api/resale?") && req.url().includes("matchId=1"),
+    );
     await minimum.press("Enter");
     await p.waitForURL(root + "resale?matchId=1&minPrice=0&maxPrice=20");
     assert.equal(new URL((await resaleQuery).url()).searchParams.get("minPrice"), "0");
@@ -631,11 +680,13 @@ const account = (email, role = "SUPPORTER") => ({
     assert.equal(await nextPage.isDisabled(), true);
     assert.equal(await previousPage.isEnabled(), true);
     await pager.getByText("Page 2 / 2").waitFor();
-    console.log("PASS: busy and retry, filter submission and history, zone state and keyboard pagination.");
+    console.log(
+      "PASS: busy and retry, filter submission and history, zone state and keyboard pagination.",
+    );
     await p.getByTestId("selection-summary").getByText("2 seats").waitFor();
     await p.getByRole("link", { name: "Sign in as a supporter" }).click();
-    const freshSeats = p.waitForResponse((r) =>
-      r.url().includes("/api/matches/1/seats?") && r.ok(),
+    const freshSeats = p.waitForResponse(
+      (r) => r.url().includes("/api/matches/1/seats?") && r.ok(),
     );
     await login();
     await p.waitForURL(matchUrl);
@@ -645,7 +696,9 @@ const account = (email, role = "SUPPORTER") => ({
     await p.getByRole("button", { name: "Reserve seats" }).waitFor();
     await signOut.click();
     await p.getByRole("link", { name: "Sign in as a supporter" }).waitFor();
-    console.log("PASS: login retry, history, role restrictions, safe redirects and fresh seats.");
+    console.log(
+      "PASS: login retry, history, role restrictions, safe redirects and fresh seats.",
+    );
 
     await p.goto(root + "cart");
     await p.waitForURL(root + "login");
@@ -661,27 +714,53 @@ const account = (email, role = "SUPPORTER") => ({
     }
     await fillRegistration();
     for (const value of [
-      "+212612345678", "+212712345678", "+212522123456",
-      "+33612345678", "+14155552671", "+12", "+123456789012345", "",
+      "+212612345678",
+      "+212712345678",
+      "+212522123456",
+      "+33612345678",
+      "+14155552671",
+      "+12",
+      "+123456789012345",
+      "",
     ]) {
       await phone.fill(value);
       assert.equal(await phone.evaluate((el) => el.checkValidity()), true, value);
     }
     for (const value of [
-      "+", "+1", "+1234567890123456", "+012345678", "0612345678",
-      "00212612345678", "\\12345678", "++212612345678", "+212 612345678",
-      "+33-612345678", "+12a", " ", " +12", "+12 ",
+      "+",
+      "+1",
+      "+1234567890123456",
+      "+012345678",
+      "0612345678",
+      "00212612345678",
+      "\\12345678",
+      "++212612345678",
+      "+212 612345678",
+      "+33-612345678",
+      "+12a",
+      " ",
+      " +12",
+      "+12 ",
     ]) {
       await phone.fill(value);
       await submit.click();
-      assert.equal(await phone.evaluate((el) => el.validity.patternMismatch), true, value);
-      assert.equal(await phone.evaluate((el) => el.validationMessage),
-        "Enter + followed by 2 to 15 digits, starting with a nonzero digit. Example: +212612345678.");
+      assert.equal(
+        await phone.evaluate((el) => el.validity.patternMismatch),
+        true,
+        value,
+      );
+      assert.equal(
+        await phone.evaluate((el) => el.validationMessage),
+        "Enter + followed by 2 to 15 digits, starting with a nonzero digit. Example: +212612345678.",
+      );
       assert.equal(await phone.inputValue(), value);
       assert.equal(await phone.evaluate((el) => el === document.activeElement), true);
     }
     assert.equal(registrations.length, 0);
-    assert.equal(await phone.evaluate((el) => getComputedStyle(el).borderColor), "rgb(252, 165, 165)");
+    assert.equal(
+      await phone.evaluate((el) => getComputedStyle(el).borderColor),
+      "rgb(252, 165, 165)",
+    );
     assert.equal((await phone.boundingBox()).height, 44);
     assert.equal((await submit.boundingBox()).height, 44);
     // Correct the invalid entry, then repeat registration without a phone.
@@ -692,7 +771,10 @@ const account = (email, role = "SUPPORTER") => ({
       }
       await phone.fill(value);
       assert.equal(await phone.evaluate((el) => el.validationMessage), "");
-      assert.notEqual(await phone.evaluate((el) => getComputedStyle(el).borderColor), "rgb(252, 165, 165)");
+      assert.notEqual(
+        await phone.evaluate((el) => getComputedStyle(el).borderColor),
+        "rgb(252, 165, 165)",
+      );
       await submit.click();
       await p.waitForURL(root + (value ? "cart" : "matches"));
       const body = registrations.at(-1);
@@ -702,7 +784,9 @@ const account = (email, role = "SUPPORTER") => ({
       await p.getByRole("link", { name: "Sign in" }).click();
     }
     assert.equal(registrations.length, 2);
-    console.log("PASS: registration phone formats, errors, correction and optional payload.");
+    console.log(
+      "PASS: registration phone formats, errors, correction and optional payload.",
+    );
     await p.goto(root + "missing-page");
     await p.getByRole("heading", { name: "Page not found" }).waitFor();
     await p.goto(root);
@@ -755,11 +839,13 @@ const account = (email, role = "SUPPORTER") => ({
     const hold = p.getByRole("button", { name: "Reserve for 10 minutes" });
     const approve = p.getByRole("button", { name: "Simulate approved payment" });
     const decline = p.getByRole("button", { name: "Simulate declined payment" });
-    const refreshListing = () => p.evaluate(() => window.dispatchEvent(new Event("focus")));
-    const clickTwice = (button) => button.evaluate((el) => {
-      el.click();
-      el.click();
-    });
+    const refreshListing = () =>
+      p.evaluate(() => window.dispatchEvent(new Event("focus")));
+    const clickTwice = (button) =>
+      button.evaluate((el) => {
+        el.click();
+        el.click();
+      });
     await hold.waitFor();
     // Leave an ACTIVE read pending while the reservation commits.
     holdRead = true;
@@ -785,7 +871,10 @@ const account = (email, role = "SUPPORTER") => ({
     buyerListing.reservedUntil = future(-1);
     buyerListing.price = 85;
     await refreshListing();
-    await p.getByRole("article").getByText(/85\.00/).waitFor();
+    await p
+      .getByRole("article")
+      .getByText(/85\.00/)
+      .waitFor();
     assert.equal(await approve.count(), 0);
     assert.equal(await hold.count(), 0);
     Object.assign(buyerListing, { status: "ACTIVE", buyerId: null, reservedUntil: null });
@@ -807,7 +896,9 @@ const account = (email, role = "SUPPORTER") => ({
     await purchased.waitFor();
     assert.deepEqual(resalePayments, [false, true]);
     assert.equal(reserveCount, 2);
-    console.log("PASS: resale refresh race, buyer change, expiry, decline, lost response and sale.");
+    console.log(
+      "PASS: resale refresh race, buyer change, expiry, decline, lost response and sale.",
+    );
     await p.goto(root + "admin");
     await p.getByRole("heading", { name: "Access denied" }).waitFor();
     await p.goto(root + "login");
@@ -866,16 +957,12 @@ const account = (email, role = "SUPPORTER") => ({
     assert.equal(await accept.isDisabled(), true);
     offline = false;
     await verify.click();
-    await p
-      .getByText("Order pending. You can try again before it expires.")
-      .waitFor();
+    await p.getByText("Order pending. You can try again before it expires.").waitFor();
     assert.equal(payments, 1);
     assert.equal(checks - checksBeforePayment, 3);
     await p.getByRole("button", { name: "Simulate declined payment" }).click();
     await p
-      .getByText(
-        "Payment declined. You can try again before the order expires.",
-      )
+      .getByText("Payment declined. You can try again before the order expires.")
       .waitFor();
     await p.getByRole("button", { name: "Simulate approved payment" }).click();
     await p.getByText("Payment confirmed. Your tickets are ready.").waitFor();
@@ -914,11 +1001,16 @@ const account = (email, role = "SUPPORTER") => ({
     failTickets = false;
     const ticketFilter = p.getByRole("combobox", { name: "Status" });
     ticketGate = Promise.withResolvers();
-    const pendingTickets = p.waitForRequest((req) => req.url().includes("/api/tickets/me?") &&
-      req.url().includes("status=VALID"));
+    const pendingTickets = p.waitForRequest(
+      (req) =>
+        req.url().includes("/api/tickets/me?") && req.url().includes("status=VALID"),
+    );
     await ticketFilter.selectOption("VALID");
     const oldRequest = await pendingTickets;
-    const cancelled = p.waitForEvent("requestfailed", (request) => request === oldRequest);
+    const cancelled = p.waitForEvent(
+      "requestfailed",
+      (request) => request === oldRequest,
+    );
     await p.getByText("Loading tickets…").waitFor();
     assert.equal(await p.getByRole("article").count(), 0);
     const oldTickets = ticketGate;
@@ -931,7 +1023,9 @@ const account = (email, role = "SUPPORTER") => ({
     await ticketFilter.selectOption("");
     await p.locator("article svg").first().waitFor();
     assert.equal(await p.getByRole("alert").count(), 0);
-    console.log("PASS: loading, filtered empty results, read-only retries, recovery and confirmed profile changes.");
+    console.log(
+      "PASS: loading, filtered empty results, read-only retries, recovery and confirmed profile changes.",
+    );
     await p.getByRole("link", { name: "Ticket details" }).first().click();
     await p.waitForURL(root + "tickets/21");
     await p.locator("article svg").waitFor();
@@ -991,16 +1085,12 @@ const account = (email, role = "SUPPORTER") => ({
     assert.equal(resaleRequests.length, 0);
     await p.getByLabel("Price (MAD)").fill("101");
     assert.equal(
-      await p
-        .getByRole("button", { name: "Publish", exact: true })
-        .isDisabled(),
+      await p.getByRole("button", { name: "Publish", exact: true }).isDisabled(),
       true,
     );
     await p.getByLabel("Price (MAD)").fill("90");
     await p.getByRole("button", { name: "Publish", exact: true }).click();
-    await p
-      .getByText("The QR code is unavailable for this ticket status.")
-      .waitFor();
+    await p.getByText("The QR code is unavailable for this ticket status.").waitFor();
     assert.deepEqual(resaleRequests, [{ ticketId: 22, price: 90 }]);
     await p.goto(root + "tickets?resell=22");
     await p.getByRole("alert").waitFor();
@@ -1014,8 +1104,8 @@ const account = (email, role = "SUPPORTER") => ({
     await p.getByRole("article").getByText("Active").waitFor();
     await signOut.click();
     await p.getByRole("article").getByRole("link", { name: "Sign in" }).click();
-    const freshListing = p.waitForResponse((r) =>
-      r.url().endsWith("/api/resale/9") && r.ok(),
+    const freshListing = p.waitForResponse(
+      (r) => r.url().endsWith("/api/resale/9") && r.ok(),
     );
     await login();
     await p.waitForURL(root + "resale/9");
@@ -1027,10 +1117,7 @@ const account = (email, role = "SUPPORTER") => ({
     await p.getByRole("alert").waitFor();
     assert.equal(withdrawals, 1);
     await withdraw.click();
-    await p
-      .getByRole("article")
-      .getByText("Withdrawn", { exact: true })
-      .waitFor();
+    await p.getByRole("article").getByText("Withdrawn", { exact: true }).waitFor();
     assert.equal(withdrawals, 2);
     assert.equal(await p.getByRole("alert").count(), 0);
     force401 = true;
@@ -1109,15 +1196,22 @@ const account = (email, role = "SUPPORTER") => ({
     await p.getByText(/zone list has changed/).waitFor();
     assert.equal(publications.length, 0);
     eastZones = [east];
-    const publishedList = p.waitForResponse((r) => r.url().includes("/api/matches?published=false"));
-    await publish.evaluate((button) => { button.click(); button.click(); });
+    const publishedList = p.waitForResponse((r) =>
+      r.url().includes("/api/matches?published=false"),
+    );
+    await publish.evaluate((button) => {
+      button.click();
+      button.click();
+    });
     await publishedList;
     await p.getByText("Match published.").waitFor();
     await p.getByRole("button", { name: "Set prices" }).waitFor({ state: "hidden" });
     assert.deepEqual(publications, [
       { zonePrices: [{ zoneId: 31, price: 75.5 }], maxTicketsPerUser: 4 },
     ]);
-    console.log("PASS: assigned stadium, incompatible and stale zones, publication payload.");
+    console.log(
+      "PASS: assigned stadium, incompatible and stale zones, publication payload.",
+    );
     const qrTab = p.getByRole("button", { name: "QR check-in" });
     await qrTab.click();
     const qrInput = p.getByLabel("Ticket QR code");
@@ -1127,7 +1221,9 @@ const account = (email, role = "SUPPORTER") => ({
     await qrInput.fill("  fixture-qr-1  ");
     assert.equal(checkIns, 0);
     await clickTwice(checkIn);
-    const success = p.getByRole("heading", { name: "Valid ticket — check-in successful" });
+    const success = p.getByRole("heading", {
+      name: "Valid ticket — check-in successful",
+    });
     await success.waitFor();
     assert.equal(checkIns, 1);
     await p.getByText("Ticket #21 · Match #1").waitFor();
@@ -1153,7 +1249,9 @@ const account = (email, role = "SUPPORTER") => ({
     await checkIn.click();
     await p.getByRole("heading", { name: "Invalid QR code" }).waitFor();
     assert.equal(checkIns, 5);
-    console.log("PASS: QR warning, check-in, repeat scan, invalid code and request recovery.");
+    console.log(
+      "PASS: QR warning, check-in, repeat scan, invalid code and request recovery.",
+    );
     await followNavigation("KPI");
     await p.getByText(/The PBIX file is stored/).waitFor();
     await p.getByRole("button", { name: "Sign out" }).click();
@@ -1166,11 +1264,12 @@ const account = (email, role = "SUPPORTER") => ({
     await qrTab.click();
     await checkIn.waitFor();
     await p.getByRole("button", { name: "Teams" }).click();
-    await p
-      .getByRole("heading", { name: "Assign a stadium to a team" })
-      .waitFor();
+    await p.getByRole("heading", { name: "Assign a stadium to a team" }).waitFor();
     await p.getByText("No teams are available for assignment.").waitFor();
-    assert.equal(await p.getByRole("button", { name: "Assign", exact: true }).isDisabled(), true);
+    assert.equal(
+      await p.getByRole("button", { name: "Assign", exact: true }).isDisabled(),
+      true,
+    );
     assert.deepEqual(errors, []);
     console.log(
       "PASS: sign-in, catalogue, seat selection, cart reload, checkout, payment recovery, decline and approval, resale cap, withdrawal, session refresh, staff QR and KPI fallback.",

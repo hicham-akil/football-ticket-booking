@@ -8,7 +8,5 @@ export function returnPath(from, allowedRoutes, fallback) {
 
   // Reject ambiguous path segments before the browser can normalize them.
   if (/%2e|%2f|%5c|\/\.{1,2}(?:\/|$)/i.test(pathname)) return fallback;
-  return allowedRoutes.some((route) => matchPath(route, pathname))
-    ? from
-    : fallback;
+  return allowedRoutes.some((route) => matchPath(route, pathname)) ? from : fallback;
 }

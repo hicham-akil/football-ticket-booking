@@ -18,9 +18,14 @@ export function GlobalLayout() {
         {warning && (
           <p role="alert">
             {warning}{" "}
-            {user && <Button disabled={retry.busy} onClick={() => retry.run(() => get(profilePath))}>
-              Retry session
-            </Button>}
+            {user && (
+              <Button
+                disabled={retry.busy}
+                onClick={() => retry.run(() => get(profilePath))}
+              >
+                Retry session
+              </Button>
+            )}
           </p>
         )}
         <Outlet />

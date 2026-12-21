@@ -13,10 +13,14 @@ export const publicApi = axios.create({
 });
 
 export function validSession(value) {
-  return Number.isSafeInteger(value?.id) && value.id > 0 &&
+  return (
+    Number.isSafeInteger(value?.id) &&
+    value.id > 0 &&
     ["SUPPORTER", "MANAGEMENT", "ADMIN"].includes(value.role) &&
-    [value.accessToken, value.refreshToken].every((token) =>
-      typeof token === "string" && token.trim().length > 0);
+    [value.accessToken, value.refreshToken].every(
+      (token) => typeof token === "string" && token.trim().length > 0,
+    )
+  );
 }
 
 let session = null;
@@ -96,7 +100,10 @@ api.interceptors.response.use(
         .catch((err) => {
           if (generation === start) {
             if ([401, 403].includes(err.response?.status)) saveSession(null);
-            else notify("Session renewal unavailable. Retry when your connection is restored.");
+            else
+              notify(
+                "Session renewal unavailable. Retry when your connection is restored.",
+              );
           }
           throw err;
         })

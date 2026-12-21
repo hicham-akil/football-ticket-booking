@@ -11,14 +11,21 @@ export function useData(
   const refresh = useCallback(() => bump((v) => v + 1), []);
 
   // Retries replace the request, not the identity of its read-only snapshot.
-  const key = JSON.stringify([path, all, publicOnly, inventory, publicOnly ? null : sessionGeneration()]);
+  const key = JSON.stringify([
+    path,
+    all,
+    publicOnly,
+    inventory,
+    publicOnly ? null : sessionGeneration(),
+  ]);
   const previous = path && state?.key === key ? state : null;
 
   useEffect(() => {
-    set((prev) => path && prev?.key === key ? prev : null);
+    set((prev) => (path && prev?.key === key ? prev : null));
     if (!path) return;
 
-    let active = true, controller = null;
+    let active = true,
+      controller = null;
 
     async function load() {
       if (controller) return;
@@ -30,25 +37,33 @@ export function useData(
         const data = inventory
           ? await seatPages(path, { ...inventory, signal: controller.signal })
           : all
-          ? await allPages(url.pathname, {
-              params: Object.fromEntries(url.searchParams),
-              signal: controller.signal,
-              publicOnly,
-            })
-          : await (publicOnly ? getPublic : get)(path, {
-              signal: controller.signal,
-            });
+            ? await allPages(url.pathname, {
+                params: Object.fromEntries(url.searchParams),
+                signal: controller.signal,
+                publicOnly,
+              })
+            : await (publicOnly ? getPublic : get)(path, {
+                signal: controller.signal,
+              });
         if (active) set({ key, version, data, error: "", loading: false });
       } catch (e) {
         if (!active || controller.signal.aborted) return;
         const status = e.response?.status;
         const retryable = !status || status === 408 || status === 429 || status >= 500;
         set((prev) => ({
-          key, version, data: null, error: errorText(e), loading: false, retryable,
+          key,
+          version,
+          data: null,
+          error: errorText(e),
+          loading: false,
+          retryable,
           // A post-write refresh must never resurrect the pre-write record.
-          stale: retryable && prev?.key === key
-            ? (prev.version === version ? prev.data ?? prev.stale : prev.stale)
-            : null,
+          stale:
+            retryable && prev?.key === key
+              ? prev.version === version
+                ? (prev.data ?? prev.stale)
+                : prev.stale
+              : null,
         }));
       } finally {
         controller = null;
@@ -66,14 +81,17 @@ export function useData(
       clearInterval(id);
       window.removeEventListener("focus", load);
     };
-
   }, [key, version, poll]);
 
   // Polls keep the current view stable. Explicit refreshes invalidate actions
   // immediately, including when a write races an older in-flight poll.
   if (previous?.version === version) return { ...previous, refresh };
   return {
-    data: null, error: "", loading: !!path, refreshing: !!previous,
-    stale: previous?.stale, refresh,
+    data: null,
+    error: "",
+    loading: !!path,
+    refreshing: !!previous,
+    stale: previous?.stale,
+    refresh,
   };
 }

@@ -25,8 +25,7 @@ export function Countdown({ expiry, onExpire }) {
     >
       {n ? "Time left" : "Reservation expired"}{" "}
       <strong>
-        {String(Math.floor(n / 60)).padStart(2, "0")}:
-        {String(n % 60).padStart(2, "0")}
+        {String(Math.floor(n / 60)).padStart(2, "0")}:{String(n % 60).padStart(2, "0")}
       </strong>
     </div>
   );

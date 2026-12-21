@@ -35,8 +35,7 @@ function validOrder(order, userId) {
 export function saveBooking(userId, booking, host = globalThis) {
   if (!validId(userId)) return;
   try {
-    if (booking)
-      host.sessionStorage.setItem(key(userId), JSON.stringify(booking));
+    if (booking) host.sessionStorage.setItem(key(userId), JSON.stringify(booking));
     else host.sessionStorage.removeItem(key(userId));
   } catch {
     // Keep the React cart usable and avoid restoring an older entry after a failed write.
@@ -71,16 +70,13 @@ export function restoreBooking(userId, now = Date.now(), host = globalThis) {
       !validOrder(order, userId) ||
       order.matchId !== matchId ||
       order.items.length !== seats.length ||
-      !order.items.every((item) =>
-        seats.some((seat) => seat.id === item.seatId),
-      )
+      !order.items.every((item) => seats.some((seat) => seat.id === item.seatId))
     )
       return null;
     // Never extend the payment window from a stale cached deadline.
     booking.expiresAt = orderExpiry(order);
   }
-  if (booking.expiresAt !== null && !(remaining(booking.expiresAt, now) > 0))
-    return null;
+  if (booking.expiresAt !== null && !(remaining(booking.expiresAt, now) > 0)) return null;
   return booking;
 }
 

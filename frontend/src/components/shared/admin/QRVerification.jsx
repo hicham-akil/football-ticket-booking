@@ -24,8 +24,8 @@ export function QRVerification() {
     <section className={cardStyle}>
       <h2>Ticket check-in</h2>
       <p id="check-in-warning">
-        A successful check-in marks the ticket as used immediately. It cannot
-        be used for entry again. Submit only when the holder is ready to enter.
+        A successful check-in marks the ticket as used immediately. It cannot be used for
+        entry again. Submit only when the holder is ready to enter.
       </p>
       <form
         onSubmit={(e) => {

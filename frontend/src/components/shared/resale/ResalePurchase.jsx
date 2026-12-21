@@ -1,9 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  MARKETPLACE_ROUTE,
-  MY_TICKETS_ROUTE,
-} from "../../../routes/Routes.jsx";
+import { MARKETPLACE_ROUTE, MY_TICKETS_ROUTE } from "../../../routes/Routes.jsx";
 import { useAuth } from "../../../context/AuthContext.jsx";
 import { useData } from "../../../hooks/useData.js";
 import { useNow } from "../../../hooks/useNow.js";
@@ -70,10 +67,10 @@ export function ResalePurchase({ id }) {
         <p role="alert">Listing unavailable. Check the resale marketplace.</p>
       )}
       {sameAttempt && <ActionError action={a} />}
-      {purchased && <Feedback tone="success">Purchase confirmed. Check your tickets.</Feedback>}
-      {declined && (
-        <p role="status">Payment declined. Check your reservation.</p>
+      {purchased && (
+        <Feedback tone="success">Purchase confirmed. Check your tickets.</Feedback>
       )}
+      {declined && <p role="status">Payment declined. Check your reservation.</p>}
       {v && (
         <Listing v={v}>
           <>

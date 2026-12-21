@@ -47,7 +47,13 @@ export function LoginRegisterForm({ register, setRegister }) {
         )}
         <label>
           Email
-          <input name="email" maxLength={120} type="email" autoComplete="email" required />
+          <input
+            name="email"
+            maxLength={120}
+            type="email"
+            autoComplete="email"
+            required
+          />
         </label>
         <label>
           Password
@@ -60,9 +66,7 @@ export function LoginRegisterForm({ register, setRegister }) {
             required
           />
         </label>
-        <Button busy={a.busy}>
-          {a.busy ? "Please wait…" : "Continue"}
-        </Button>
+        <Button busy={a.busy}>{a.busy ? "Please wait…" : "Continue"}</Button>
       </form>
       <ActionError action={a} />
       <Button

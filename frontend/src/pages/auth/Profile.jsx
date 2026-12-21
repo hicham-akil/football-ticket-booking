@@ -5,10 +5,7 @@ import { useData } from "../../hooks/useData.js";
 import { Feedback, Status } from "../../components/shared/Status.jsx";
 import { useAction } from "../../hooks/useAction.js";
 import { ActionError } from "../../components/shared/ActionError.jsx";
-import {
-  profilePath,
-  updateProfile,
-} from "../../utils/services/userService.js";
+import { profilePath, updateProfile } from "../../utils/services/userService.js";
 import { ProfileForm } from "../../components/shared/ProfileForm.jsx";
 
 export function Profile() {

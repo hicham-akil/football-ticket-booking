@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assignedStadium, publicationPayload, zoneError } from "../src/utils/publication.js";
+import {
+  assignedStadium,
+  publicationPayload,
+  zoneError,
+} from "../src/utils/publication.js";
 
 const match = { stadiumName: "City Stadium", stadiumCity: "Rabat", stadiumCountry: "MA" };
 const stadium = { id: 7, name: "City Stadium", city: "Rabat", country: "MA" };
@@ -18,8 +22,14 @@ function prices() {
 
 test("uses the unique assigned stadium, including city and country", () => {
   assert.equal(assignedStadium(match, [other, stadium]).stadium.id, 7);
-  assert.equal(assignedStadium({ ...match, stadiumCity: "Tangier" }, [stadium, other]).stadium.id, 8);
-  assert.equal(assignedStadium({ stadiumName: " city stadium " }, [stadium]).stadium.id, 7);
+  assert.equal(
+    assignedStadium({ ...match, stadiumCity: "Tangier" }, [stadium, other]).stadium.id,
+    8,
+  );
+  assert.equal(
+    assignedStadium({ stadiumName: " city stadium " }, [stadium]).stadium.id,
+    7,
+  );
   assert.ok(assignedStadium(match, [{ ...stadium, country: "GB" }]).error);
 });
 
@@ -32,8 +42,15 @@ test("missing or ambiguous venue metadata never selects a default", () => {
 });
 
 test("rejects missing, foreign, duplicate and incomplete zones after a stadium switch", () => {
-  for (const zones of [null, [], [null], [north, north], [{ ...north, id: null }],
-    [north, { ...south, stadiumId: 8 }], [{ ...north, stadiumId: undefined }]]) {
+  for (const zones of [
+    null,
+    [],
+    [null],
+    [north, north],
+    [{ ...north, id: null }],
+    [north, { ...south, stadiumId: 8 }],
+    [{ ...north, stadiumId: undefined }],
+  ]) {
     assert.ok(zoneError(7, zones));
     assert.throws(() => publicationPayload(7, zones, prices()));
   }
@@ -42,7 +59,10 @@ test("rejects missing, foreign, duplicate and incomplete zones after a stadium s
 
 test("valid submission keeps the API shape and maps each price by zone ID", () => {
   assert.deepEqual(publicationPayload(7, [south, north], prices()), {
-    zonePrices: [{ zoneId: 22, price: 100 }, { zoneId: 21, price: 75.5 }],
+    zonePrices: [
+      { zoneId: 22, price: 100 },
+      { zoneId: 21, price: 75.5 },
+    ],
     maxTicketsPerUser: 4,
   });
 });
@@ -71,6 +91,9 @@ test("free admission and an unchanged limit omit the optional cap", () => {
   form.set("zone-21", "0.00");
   form.set("cap", "");
   assert.deepEqual(publicationPayload(7, [north, south], form), {
-    zonePrices: [{ zoneId: 21, price: 0 }, { zoneId: 22, price: 100 }],
+    zonePrices: [
+      { zoneId: 21, price: 0 },
+      { zoneId: 22, price: 100 },
+    ],
   });
 });

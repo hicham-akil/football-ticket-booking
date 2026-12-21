@@ -35,7 +35,9 @@ export function MatchesAdmin() {
     [selectedId, setSelectedId] = useState(null),
     [notice, setNotice] = useState("");
   const s = useData(matchesPath(`published=${published}&page=${page}&size=10`));
-  const selected = list(s.data).find((m) => selectedId != null && m.id === selectedId && !m.published);
+  const selected = list(s.data).find(
+    (m) => selectedId != null && m.id === selectedId && !m.published,
+  );
   const a = useAction();
   return (
     <section className={cardStyle}>
@@ -74,7 +76,12 @@ export function MatchesAdmin() {
           <option value="true">Published</option>
         </select>
       </label>
-      <Status state={s} subject="matches" showStale empty="No matches with this publication status." />
+      <Status
+        state={s}
+        subject="matches"
+        showStale
+        empty="No matches with this publication status."
+      />
       <ActionError action={a} />
       {list(s.data ?? s.stale).map((m) => (
         <article className={cardStyle} key={m.id}>
@@ -100,7 +107,9 @@ export function MatchesAdmin() {
               Status
               <select name="status" defaultValue={m.status} disabled={a.busy || !s.data}>
                 {statuses.map((x) => (
-                  <option key={x} value={x}>{enumLabel(x)}</option>
+                  <option key={x} value={x}>
+                    {enumLabel(x)}
+                  </option>
                 ))}
               </select>
             </label>
@@ -123,10 +132,15 @@ export function MatchesAdmin() {
               Unpublish
             </Button>
           ) : (
-            <Button disabled={a.busy || !s.data} onClick={() => {
-              setNotice("");
-              setSelectedId(m.id);
-            }}>Set prices</Button>
+            <Button
+              disabled={a.busy || !s.data}
+              onClick={() => {
+                setNotice("");
+                setSelectedId(m.id);
+              }}
+            >
+              Set prices
+            </Button>
           )}
         </article>
       ))}

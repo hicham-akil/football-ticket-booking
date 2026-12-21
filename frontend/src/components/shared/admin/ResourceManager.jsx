@@ -47,9 +47,10 @@ export function ResourceManager({ resource, parentId }) {
   const a = useAction();
   const [notice, setNotice] = useState("");
   const current = editing && list(s.data).find((record) => record.id === editing.id);
-  const changed = editing && s.data && (!current || fields[resource].some(([key]) =>
-    current[key] !== editing[key],
-  ));
+  const changed =
+    editing &&
+    s.data &&
+    (!current || fields[resource].some(([key]) => current[key] !== editing[key]));
   const [version, setVersion] = useState(0);
   function edit(value) {
     setEditing(value);
@@ -103,42 +104,57 @@ export function ResourceManager({ resource, parentId }) {
           </Button>
         </article>
       ))}
-      <Pagination data={s.data} page={page} disabled={a.busy} setPage={(next) => {
-        edit(null);
-        setPage(next);
-      }} />
-      {changed && <p role="alert">This record changed. Select Edit again to load its current values.</p>}
-      <form key={(editing?.id ?? "create") + "-" + version} onSubmit={submit} onChange={() => setNotice("")}>
+      <Pagination
+        data={s.data}
+        page={page}
+        disabled={a.busy}
+        setPage={(next) => {
+          edit(null);
+          setPage(next);
+        }}
+      />
+      {changed && (
+        <p role="alert">
+          This record changed. Select Edit again to load its current values.
+        </p>
+      )}
+      <form
+        key={(editing?.id ?? "create") + "-" + version}
+        onSubmit={submit}
+        onChange={() => setNotice("")}
+      >
         <h3>{editing ? "Edit" : "Create"}</h3>
-        {fields[resource].map(
-          ([name, label, type = "text", required = true, max]) => (
-            <label key={name}>
-              {label}
-              {Array.isArray(type) ? (
-                <select name={name} defaultValue={editing?.[name] || type[0]}>
-                  {type.map((v) => (
-                    <option key={v} value={v}>{enumLabel(v)}</option>
-                  ))}
-                </select>
-              ) : (
-                <input
-                  name={name}
-                  type={type}
-                  required={required && !(editing && name === "password")}
-                  defaultValue={
-                    name === "password" ? "" : (editing?.[name] ?? "")
-                  }
-                  min={type === "number" ? 1 : undefined}
-                  step={type === "number" ? 1 : undefined}
-                  minLength={name === "password" ? 8 : undefined}
-                  maxLength={max ?? fieldLimit(resource, name)}
-                  pattern={name === "phone" ? phonePattern : undefined}
-                  title={name === "phone" ? "Use international format, for example +212612345678" : undefined}
-                />
-              )}
-            </label>
-          ),
-        )}
+        {fields[resource].map(([name, label, type = "text", required = true, max]) => (
+          <label key={name}>
+            {label}
+            {Array.isArray(type) ? (
+              <select name={name} defaultValue={editing?.[name] || type[0]}>
+                {type.map((v) => (
+                  <option key={v} value={v}>
+                    {enumLabel(v)}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                name={name}
+                type={type}
+                required={required && !(editing && name === "password")}
+                defaultValue={name === "password" ? "" : (editing?.[name] ?? "")}
+                min={type === "number" ? 1 : undefined}
+                step={type === "number" ? 1 : undefined}
+                minLength={name === "password" ? 8 : undefined}
+                maxLength={max ?? fieldLimit(resource, name)}
+                pattern={name === "phone" ? phonePattern : undefined}
+                title={
+                  name === "phone"
+                    ? "Use international format, for example +212612345678"
+                    : undefined
+                }
+              />
+            )}
+          </label>
+        ))}
         <Button disabled={a.busy || !s.data || !!changed}>Save</Button>
         {editing && (
           <Button type="button" secondary disabled={a.busy} onClick={() => edit(null)}>

@@ -55,7 +55,9 @@ export function NavBar() {
       >
         <NavigationLinks user={user} />
       </div>
-      {user ? <LogoutButton /> : (
+      {user ? (
+        <LogoutButton />
+      ) : (
         <SignInLink className={buttonStyle()}>Sign in</SignInLink>
       )}
     </nav>

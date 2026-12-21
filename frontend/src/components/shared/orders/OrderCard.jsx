@@ -12,8 +12,8 @@ export function OrderCard({ order, now, busy, onResume, onCancel, onCheck }) {
         {matchName(order)} · #{order.id}
       </h3>
       <p>
-        {date(order.orderedAt)} · {enumLabel(order.status)} · {enumLabel(order.paymentStatus)} ·{" "}
-        {money(order.totalAmount)}
+        {date(order.orderedAt)} · {enumLabel(order.status)} ·{" "}
+        {enumLabel(order.paymentStatus)} · {money(order.totalAmount)}
       </p>
       {order.items?.map((i) => (
         <p key={i.id}>
@@ -26,7 +26,9 @@ export function OrderCard({ order, now, busy, onResume, onCancel, onCheck }) {
         </Button>
       )}
       {order.status === "PENDING" && !(remaining(orderExpiry(order), now) > 0) && (
-        <Button disabled={busy} secondary onClick={onCheck}>Check order status</Button>
+        <Button disabled={busy} secondary onClick={onCheck}>
+          Check order status
+        </Button>
       )}
       {canCancel(order, now) && (
         <Button disabled={busy} secondary onClick={onCancel}>

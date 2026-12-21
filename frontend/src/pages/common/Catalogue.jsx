@@ -46,22 +46,10 @@ export function Catalogue() {
       <section className="my-10">
         <div className="mt-[18px] grid grid-cols-4 gap-4 max-[901px]:grid-cols-2 max-[521px]:grid-cols-1">
           {[
-            [
-              "✓",
-              "Personalized tickets",
-              "Find your tickets and QR codes in one place.",
-            ],
-            [
-              "◷",
-              "Temporary seat hold",
-              "You have 10 minutes to confirm your seats.",
-            ],
+            ["✓", "Personalized tickets", "Find your tickets and QR codes in one place."],
+            ["◷", "Temporary seat hold", "You have 10 minutes to confirm your seats."],
             ["◇", "Sandbox payment", "No real banking details required."],
-            [
-              "↔",
-              "Official resale",
-              "List your ticket at or below its original price.",
-            ],
+            ["↔", "Official resale", "List your ticket at or below its original price."],
           ].map(([icon, title, desc]) => (
             <article
               key={title}
@@ -89,9 +77,11 @@ export function Catalogue() {
           state={s}
           subject="matches"
           showStale
-          empty={["teamId", "competitionId", "from", "to"].some((key) => params.get(key))
-            ? "No matches fit these filters. Try a different team, competition or date."
-            : "No upcoming matches are available."}
+          empty={
+            ["teamId", "competitionId", "from", "to"].some((key) => params.get(key))
+              ? "No matches fit these filters. Try a different team, competition or date."
+              : "No upcoming matches are available."
+          }
         />
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-4">
           {list(s.data ?? s.stale).map((m) => (

@@ -27,7 +27,8 @@
   --color-zone-teal: #1f9d8a;
   --color-zone-orange: #d9702b;
 
-  --background-image-wash: linear-gradient(transparent 25%, #fff),
+  --background-image-wash:
+    linear-gradient(transparent 25%, #fff),
     linear-gradient(105deg, #ffc77d80, #fdf0d399 40%, #c4e8ea99 75%, #fff);
   --background-image-discovery: linear-gradient(105deg, #ffc77d, #fdf0d3 45%, #bfe3e6);
   --background-image-featured: linear-gradient(90deg, #ffedd2, #fff, #e0f2f3);

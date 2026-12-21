@@ -21,7 +21,7 @@ export function AuthProvider({ children }) {
       setWarning(sessionWarning());
     };
     window.addEventListener("footpass-session", update);
-    
+
     return () => window.removeEventListener("footpass-session", update);
   }, []);
 

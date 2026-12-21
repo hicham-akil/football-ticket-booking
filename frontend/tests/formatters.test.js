@@ -4,15 +4,29 @@ import { date, money, enumLabel } from "../src/utils/formatters.js";
 
 test("MAD amounts retain zero, cents, negative amounts and decimal strings", () => {
   for (const [amount, expected] of [
-    [0, "MAD 0.00"], [0.01, "MAD 0.01"], [-25.5, "-MAD 25.50"],
-    ["12345.67", "MAD 12,345.67"], [" 90 ", "MAD 90.00"],
+    [0, "MAD 0.00"],
+    [0.01, "MAD 0.01"],
+    [-25.5, "-MAD 25.50"],
+    ["12345.67", "MAD 12,345.67"],
+    [" 90 ", "MAD 90.00"],
   ]) {
     assert.equal(money(amount).replace(/\s/g, " "), expected);
   }
 });
 
 test("missing and invalid prices never become free tickets", () => {
-  for (const value of [null, undefined, "", "  ", NaN, Infinity, false, [], "oops", "0x10"]) {
+  for (const value of [
+    null,
+    undefined,
+    "",
+    "  ",
+    NaN,
+    Infinity,
+    false,
+    [],
+    "oops",
+    "0x10",
+  ]) {
     assert.equal(money(value), "—");
   }
 });

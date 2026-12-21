@@ -17,7 +17,8 @@
 
 /* Keep native heading, paragraph and form metrics without a reset. */
 @layer base {
-  :root, .fp-inverse {
+  :root,
+  .fp-inverse {
     --fp-primary: var(--color-canvas);
     --fp-on-primary: var(--color-ink);
     --fp-invalid: #fca5a5;
@@ -29,7 +30,9 @@
     color-scheme: dark;
     @apply bg-[#0b0b0b] text-[#f5f7fa] scroll-smooth motion-reduce:scroll-auto;
   }
-  *, ::before, ::after {
+  *,
+  ::before,
+  ::after {
     box-sizing: border-box;
   }
   body {
@@ -74,10 +77,18 @@
     @apply font-bold leading-heading tracking-heading;
     margin: 0 0 var(--spacing-grid);
   }
-  .fp-canvas :where(h1) { @apply text-page; }
-  .fp-canvas :where(h2) { @apply text-section; }
-  .fp-canvas :where(h3) { @apply text-subsection; }
-  .fp-canvas :where(a) { color: inherit; }
+  .fp-canvas :where(h1) {
+    @apply text-page;
+  }
+  .fp-canvas :where(h2) {
+    @apply text-section;
+  }
+  .fp-canvas :where(h3) {
+    @apply text-subsection;
+  }
+  .fp-canvas :where(a) {
+    color: inherit;
+  }
   .fp-canvas :where(input, textarea, select) {
     @apply bg-canvas text-ink placeholder:text-subdued;
   }
@@ -88,7 +99,8 @@
   }
 
   /* Selection changes such as seat availability must be visible immediately. */
-  :where(.fp-canvas, .fp-inverse) :where(a, button, input, textarea, select):not([aria-pressed]) {
+  :where(.fp-canvas, .fp-inverse)
+    :where(a, button, input, textarea, select):not([aria-pressed]) {
     transition-property: color, background-color, border-color, box-shadow;
     transition-duration: var(--fp-duration);
     transition-timing-function: var(--ease-feedback);
@@ -98,7 +110,9 @@
     outline-offset: var(--fp-focus-offset);
   }
   @media (forced-colors: active) {
-    :focus-visible { outline-color: Highlight; }
+    :focus-visible {
+      outline-color: Highlight;
+    }
   }
 }
 

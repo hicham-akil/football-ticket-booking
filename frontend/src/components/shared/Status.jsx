@@ -2,11 +2,12 @@ import { Button } from "../ui/button.jsx";
 
 export function Feedback({ children, tone = "info" }) {
   if (!children) return null;
-  const color = tone === "error"
-    ? "text-danger bg-danger-soft"
-    : tone === "success"
-      ? "text-success bg-success-soft"
-      : "text-secondary bg-soft";
+  const color =
+    tone === "error"
+      ? "text-danger bg-danger-soft"
+      : tone === "success"
+        ? "text-success bg-success-soft"
+        : "text-secondary bg-soft";
   return (
     <div
       role={tone === "error" ? "alert" : "status"}

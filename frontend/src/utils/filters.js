@@ -10,7 +10,8 @@ export function dayBoundary(day, end) {
 export function filterQuery(search, resale = false) {
   const query = new URLSearchParams();
   const rawPage = search.get("page") ?? "0";
-  const page = /^\d+$/.test(rawPage) && Number(rawPage) <= 2147483647 ? Number(rawPage) : 0;
+  const page =
+    /^\d+$/.test(rawPage) && Number(rawPage) <= 2147483647 ? Number(rawPage) : 0;
   query.set("page", page);
   query.set("size", "12");
   let error = "";
@@ -25,10 +26,14 @@ export function filterQuery(search, resale = false) {
     for (const key of ["minPrice", "maxPrice"]) {
       const value = search.get(key);
       if (!value) continue;
-      if (/^\d+(\.\d{1,2})?$/.test(value) && Number.isFinite(Number(value))) query.set(key, value);
+      if (/^\d+(\.\d{1,2})?$/.test(value) && Number.isFinite(Number(value)))
+        query.set(key, value);
       else error = "Enter nonnegative prices with at most two decimal places.";
     }
-    if (query.has("maxPrice") && Number(query.get("minPrice")) > Number(query.get("maxPrice")))
+    if (
+      query.has("maxPrice") &&
+      Number(query.get("minPrice")) > Number(query.get("maxPrice"))
+    )
       error = "Minimum price must not exceed maximum price.";
   } else {
     query.set("published", "true");

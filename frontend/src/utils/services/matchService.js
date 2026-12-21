@@ -14,8 +14,7 @@ export const matchZonesPath = (id) => matchPath(id) + "/zones";
 export const seatsPath = (id, zoneId) =>
   matchPath(id) + "/seats" + (zoneId ? "?zoneId=" + zoneId : "");
 
-export const unlockSeats = (id, seatIds) =>
-  post(seatsPath(id) + "/unlock", { seatIds });
+export const unlockSeats = (id, seatIds) => post(seatsPath(id) + "/unlock", { seatIds });
 
 export const reserveMatchSeats = (options) =>
   reserveSeats({

@@ -3,7 +3,11 @@ import { cardStyle } from "../../ui/card.js";
 import { allPages, get } from "../../../utils/services.js";
 import { useData } from "../../../hooks/useData.js";
 import { matchName } from "../../../utils/formatters.js";
-import { assignedStadium, publicationPayload, zoneError } from "../../../utils/publication.js";
+import {
+  assignedStadium,
+  publicationPayload,
+  zoneError,
+} from "../../../utils/publication.js";
 import { Status } from "../Status.jsx";
 import { useAction } from "../../../hooks/useAction.js";
 import { ActionError } from "../ActionError.jsx";
@@ -23,13 +27,18 @@ export function PublishForm({ match, onDone }) {
     <section className={cardStyle}>
       <h3>Publish {matchName(match)}</h3>
       <Status state={stadiums} subject="stadiums" />
-      {!stadiums.loading && !stadiums.error && (
-        error ? (
+      {!stadiums.loading &&
+        !stadiums.error &&
+        (error ? (
           <p role="alert">{error}</p>
         ) : (
-          <StadiumPrices key={stadium.id} stadium={stadium} match={match} onDone={onDone} />
-        )
-      )}
+          <StadiumPrices
+            key={stadium.id}
+            stadium={stadium}
+            match={match}
+            onDone={onDone}
+          />
+        ))}
     </section>
   );
 }
@@ -61,17 +70,26 @@ function StadiumPrices({ stadium, match, onDone }) {
         allPages(path, { signal }),
       ]);
       if (signal.aborted) return;
-      if (current?.id !== match.id || current.published !== false ||
-          assignedStadium(current, venues).stadium?.id !== stadium.id) {
-        throw new Error("The match or its assigned stadium has changed. Refresh the match before publishing.");
+      if (
+        current?.id !== match.id ||
+        current.published !== false ||
+        assignedStadium(current, venues).stadium?.id !== stadium.id
+      ) {
+        throw new Error(
+          "The match or its assigned stadium has changed. Refresh the match before publishing.",
+        );
       }
       publicationPayload(stadium.id, latest, form);
       const rendered = new Map(zones.data.map((zone) => [zone.id, zone]));
-      if (latest.some((zone) => {
-        const previous = rendered.get(zone.id);
-        return previous.name !== zone.name || previous.totalSeats !== zone.totalSeats;
-      })) {
-        throw new Error("The stadium zones have changed. Refresh the match and review all prices.");
+      if (
+        latest.some((zone) => {
+          const previous = rendered.get(zone.id);
+          return previous.name !== zone.name || previous.totalSeats !== zone.totalSeats;
+        })
+      ) {
+        throw new Error(
+          "The stadium zones have changed. Refresh the match and review all prices.",
+        );
       }
       await publishMatch(match.id, payload);
       if (!signal.aborted) onDone();
@@ -80,7 +98,10 @@ function StadiumPrices({ stadium, match, onDone }) {
 
   return (
     <>
-      <p>Assigned stadium: {[stadium.name, stadium.city, stadium.country].filter(Boolean).join(" · ")}</p>
+      <p>
+        Assigned stadium:{" "}
+        {[stadium.name, stadium.city, stadium.country].filter(Boolean).join(" · ")}
+      </p>
       <Status state={zones} subject="stadium zones" />
       {!zones.loading && !zones.error && error && <p role="alert">{error}</p>}
       {ready && (

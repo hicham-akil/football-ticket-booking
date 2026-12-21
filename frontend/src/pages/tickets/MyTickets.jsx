@@ -35,8 +35,12 @@ export function MyTickets() {
         setValue={setFilter}
         setPage={setPage}
       />
-      <Status state={s} subject="tickets" showStale
-        empty={filter ? "No tickets match this status." : "You have no tickets yet."} />
+      <Status
+        state={s}
+        subject="tickets"
+        showStale
+        empty={filter ? "No tickets match this status." : "You have no tickets yet."}
+      />
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-4">
         {tickets.map((t) => (
           <TicketCard key={t.id} t={t} stale={!s.data} />

@@ -35,9 +35,7 @@ import { ResaleDetails } from "../pages/resale/ResaleDetails.jsx";
 import { MyListings } from "../pages/resale/MyListings.jsx";
 import { AdminDashboard } from "../pages/admin/AdminDashboard.jsx";
 
-const DashboardKPI = React.lazy(
-  () => import("../pages/admin/DashboardKPI.jsx"),
-);
+const DashboardKPI = React.lazy(() => import("../pages/admin/DashboardKPI.jsx"));
 
 const supporterDestinations = [
   MATCHES_ROUTE,

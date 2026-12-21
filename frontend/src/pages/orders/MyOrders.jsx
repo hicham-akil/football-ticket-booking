@@ -12,7 +12,12 @@ import { Pagination } from "../../components/ui/pagination.jsx";
 import { ActionError } from "../../components/shared/ActionError.jsx";
 import { resumeOrder } from "../../utils/bookingState.js";
 import { verifyCancellation } from "../../utils/orderSafety.js";
-import { ordersPath, cancelOrder, getOrder, ownedTickets } from "../../utils/services/orderService.js";
+import {
+  ordersPath,
+  cancelOrder,
+  getOrder,
+  ownedTickets,
+} from "../../utils/services/orderService.js";
 import { OrderFilters } from "../../components/shared/orders/OrderFilters.jsx";
 import { OrderCard } from "../../components/shared/orders/OrderCard.jsx";
 
@@ -37,8 +42,14 @@ export function MyOrders() {
         setPayment={setPayment}
         setPage={setPage}
       />
-      <Status state={s} subject="orders" showStale
-        empty={filter || payment ? "No orders match these filters." : "You have no orders yet."} />
+      <Status
+        state={s}
+        subject="orders"
+        showStale
+        empty={
+          filter || payment ? "No orders match these filters." : "You have no orders yet."
+        }
+      />
       <ActionError action={a} />
       <Feedback tone="success">{notice}</Feedback>
       {list(s.data ?? s.stale).map((o) => (
@@ -60,9 +71,16 @@ export function MyOrders() {
           onCheck={s.refresh}
           onCancel={() => {
             const paid = o.status === "PAID";
-            if (!confirm(paid
-              ? "Cancel order #" + o.id + ", invalidate all its tickets and request a refund?"
-              : "Cancel pending order #" + o.id + " and release the seats?")) return;
+            if (
+              !confirm(
+                paid
+                  ? "Cancel order #" +
+                      o.id +
+                      ", invalidate all its tickets and request a refund?"
+                  : "Cancel pending order #" + o.id + " and release the seats?",
+              )
+            )
+              return;
             a.run(async () => {
               setNotice("");
               try {
@@ -70,8 +88,11 @@ export function MyOrders() {
                 const current = await getOrder(o.id);
                 verifyCancellation(o, current, user.id, tickets);
                 const result = await cancelOrder(o.id);
-                if (result?.id !== o.id || result.status !== "CANCELLED" ||
-                    (paid && result.paymentStatus !== "REFUNDED"))
+                if (
+                  result?.id !== o.id ||
+                  result.status !== "CANCELLED" ||
+                  (paid && result.paymentStatus !== "REFUNDED")
+                )
                   throw new Error("Cancellation unconfirmed. Check your order status.");
                 if (booking?.order?.id === o.id) setBooking(null);
                 setNotice(paid ? "Order cancelled and refunded." : "Order cancelled.");

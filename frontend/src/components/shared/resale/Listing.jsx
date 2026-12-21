@@ -4,9 +4,7 @@ import { money, date, enumLabel, matchName } from "../../../utils/formatters.js"
 export function Listing({ v, children }) {
   return (
     <article className={cardStyle}>
-      <span className={cardLabelStyle}>
-        {enumLabel(v.status)}
-      </span>
+      <span className={cardLabelStyle}>{enumLabel(v.status)}</span>
       <h3>{matchName(v)}</h3>
       <p>
         {date(v.kickoffAt)} · {v.zoneName} · {v.seatRow}/{v.seatNumber}

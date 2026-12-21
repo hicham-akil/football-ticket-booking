@@ -29,9 +29,11 @@ export function Marketplace() {
         state={s}
         subject="listings"
         showStale
-        empty={["matchId", "minPrice", "maxPrice"].some((key) => search.get(key))
-          ? "No listings match these filters. Try another match or price range."
-          : "No tickets are listed for resale."}
+        empty={
+          ["matchId", "minPrice", "maxPrice"].some((key) => search.get(key))
+            ? "No listings match these filters. Try another match or price range."
+            : "No tickets are listed for resale."
+        }
       />
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-4">
         {list(s.data ?? s.stale).map((v) => (

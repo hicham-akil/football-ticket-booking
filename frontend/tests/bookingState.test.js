@@ -4,7 +4,14 @@ import { restoreBooking, resumeOrder, saveBooking } from "../src/utils/bookingSt
 
 const now = Date.parse("2026-12-21T12:00:00Z");
 const time = (minutes) => new Date(now + minutes * 60000).toISOString();
-const seat = { id: 5, matchId: 1, zoneName: "North", seatRow: 2, seatNumber: 3, price: 90 };
+const seat = {
+  id: 5,
+  matchId: 1,
+  zoneName: "North",
+  seatRow: 2,
+  seatNumber: 3,
+  price: 90,
+};
 const lock = { matchId: 1, seats: [seat], expiresAt: time(10) };
 const order = {
   id: 7,
@@ -44,11 +51,16 @@ test("corrupt JSON and inconsistent booking records cannot populate the cart", (
   host.sessionStorage.setItem("footpass.booking.11", "{");
   assert.equal(restoreBooking(11, now, host), null);
   for (const value of [
-    true, {}, { ...lock, matchId: -1 }, { ...lock, seats: [] },
-    { ...lock, seats: [null] }, { ...lock, seats: [seat, seat] },
+    true,
+    {},
+    { ...lock, matchId: -1 },
+    { ...lock, seats: [] },
+    { ...lock, seats: [null] },
+    { ...lock, seats: [seat, seat] },
     { ...lock, seats: [{ ...seat, zoneName: {} }] },
     { ...lock, seats: [{ ...seat, price: -1 }] },
-    { ...lock, uncertain: "false" }, { ...lock, expiresAt: "bad" },
+    { ...lock, uncertain: "false" },
+    { ...lock, expiresAt: "bad" },
     { ...cart, order: { ...order, status: "PAID" } },
     { ...cart, order: { ...order, items: {} } },
     { ...cart, order: { ...order, matchId: 2 } },
@@ -76,7 +88,10 @@ test("unknown deadlines remain unknown and protected", (t) => {
     saveBooking(11, { ...value, expiresAt: null }, host);
     const restored = restoreBooking(11, now, host);
     assert.equal(restored.expiresAt, null);
-    assert.equal(resumeOrder(restored, { ...order, id: 8 }, 11, () => false), null);
+    assert.equal(
+      resumeOrder(restored, { ...order, id: 8 }, 11, () => false),
+      null,
+    );
   }
 });
 
@@ -94,13 +109,19 @@ test("account switch, logout and clearing one cart preserve isolation", () => {
 });
 
 test("blocked storage and quota errors do not throw or restore a stale write", () => {
-  const blocked = { get sessionStorage() { throw new Error("blocked"); } };
+  const blocked = {
+    get sessionStorage() {
+      throw new Error("blocked");
+    },
+  };
   assert.equal(restoreBooking(11, now, blocked), null);
   saveBooking(11, lock, blocked);
   saveBooking(11, null, blocked);
   const host = browser();
   saveBooking(11, lock, host);
-  host.sessionStorage.setItem = () => { throw new Error("quota"); };
+  host.sessionStorage.setItem = () => {
+    throw new Error("quota");
+  };
   saveBooking(11, cart, host);
   assert.equal(restoreBooking(11, now, host), null);
 });
@@ -111,7 +132,12 @@ test("declining replacement keeps the original booking across reload", (t) => {
   for (const current of [lock, cart]) {
     saveBooking(11, current, host);
     const confirm = t.mock.fn(() => false);
-    const next = resumeOrder(restoreBooking(11, now, host), { ...order, id: 8 }, 11, confirm);
+    const next = resumeOrder(
+      restoreBooking(11, now, host),
+      { ...order, id: 8 },
+      11,
+      confirm,
+    );
     assert.equal(confirm.mock.callCount(), 1);
     assert.equal(next, null);
     assert.deepEqual(restoreBooking(11, now, host), current);
@@ -138,10 +164,17 @@ test("empty cart, same order and confirmed expiry need no replacement prompt", (
 test("reject foreign, closed, unknown and expired orders even after a long confirmation", (t) => {
   t.mock.timers.enable({ apis: ["Date"], now });
   for (const change of [
-    { userId: 12 }, { status: "CANCELLED" }, { orderedAt: null }, { orderedAt: time(-15) },
-  ]) assert.equal(resumeOrder(null, { ...order, ...change }, 11, assert.fail), null);
-  assert.equal(resumeOrder(lock, order, 11, () => {
-    t.mock.timers.tick(900000);
-    return true;
-  }), null);
+    { userId: 12 },
+    { status: "CANCELLED" },
+    { orderedAt: null },
+    { orderedAt: time(-15) },
+  ])
+    assert.equal(resumeOrder(null, { ...order, ...change }, 11, assert.fail), null);
+  assert.equal(
+    resumeOrder(lock, order, 11, () => {
+      t.mock.timers.tick(900000);
+      return true;
+    }),
+    null,
+  );
 });

@@ -20,7 +20,10 @@ export function checkInOutcome(result) {
     };
   }
   if (result.message === "Match was cancelled") {
-    return { title: "Check-in refused", message: "Do not admit. The match was cancelled." };
+    return {
+      title: "Check-in refused",
+      message: "Do not admit. The match was cancelled.",
+    };
   }
   if (result.message === "Ticket QR code was replaced by a resale transfer") {
     return {

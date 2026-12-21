@@ -75,7 +75,10 @@ test("failed verification remains uncertain and a manual check only reads", asyn
 test("simultaneous submissions cannot send two payments", async (t) => {
   const api = setup(t);
   const results = await Promise.all([checkPayment(api), checkPayment(api)]);
-  assert.deepEqual(results.map((r) => r.outcome), ["paid", "busy"]);
+  assert.deepEqual(
+    results.map((r) => r.outcome),
+    ["paid", "busy"],
+  );
   assert.equal(api.post.mock.callCount(), 1);
 });
 

@@ -27,10 +27,7 @@ test("filters keep the existing page sizes, parameters and enum values", () => {
     "/tickets/me?page=0&size=12&status=FOR_SALE",
   );
   assert.equal(myListingsPath(2, ""), "/resale/me?page=2&size=12");
-  assert.equal(
-    resourcesPath("zones", 7, 0),
-    "/stadiums/7/zones?size=10&page=0",
-  );
+  assert.equal(resourcesPath("zones", 7, 0), "/stadiums/7/zones?size=10&page=0");
   assert.equal(seatsPath(4, 9), "/matches/4/seats?zoneId=9");
 });
 
@@ -116,26 +113,43 @@ test("English formatting retains MAD, unknown dates and server validation detail
 });
 
 test("request failures explain connectivity and timeout without claiming an action failed", () => {
-  assert.equal(errorText({ code: "ERR_NETWORK", message: "Network Error" }),
-    "Could not reach FootPass. Check your connection.");
-  assert.equal(errorText({ code: "ECONNABORTED", message: "timeout of 20000ms exceeded" }),
-    "The request timed out. Check the latest status before trying again.");
-  assert.equal(errorText({ response: { status: 503, data: { message: "Request failed" } } }),
-    "Service temporarily unavailable.");
-  assert.equal(errorText({ response: { status: 500, data: { message: "Internal Server Error" } } }),
-    "FootPass could not complete the request.");
-  assert.equal(errorText(new Error("The stadium zones have changed.")), "The stadium zones have changed.");
+  assert.equal(
+    errorText({ code: "ERR_NETWORK", message: "Network Error" }),
+    "Could not reach FootPass. Check your connection.",
+  );
+  assert.equal(
+    errorText({ code: "ECONNABORTED", message: "timeout of 20000ms exceeded" }),
+    "The request timed out. Check the latest status before trying again.",
+  );
+  assert.equal(
+    errorText({ response: { status: 503, data: { message: "Request failed" } } }),
+    "Service temporarily unavailable.",
+  );
+  assert.equal(
+    errorText({ response: { status: 500, data: { message: "Internal Server Error" } } }),
+    "FootPass could not complete the request.",
+  );
+  assert.equal(
+    errorText(new Error("The stadium zones have changed.")),
+    "The stadium zones have changed.",
+  );
 });
 
 test("seat inventory reads only visible and selected pages", async (t) => {
   const previous = publicApi.defaults.adapter;
-  t.after(() => { publicApi.defaults.adapter = previous; });
+  t.after(() => {
+    publicApi.defaults.adapter = previous;
+  });
   const calls = [];
   publicApi.defaults.adapter = async ({ params }) => {
     calls.push(params.page);
     return { status: 200, data: { data: { content: [params.page], totalPages: 100 } } };
   };
-  const result = await seatPages("/matches/1/seats", { zoneId: 1, page: 4, pages: [1, 1, 4, 8] });
+  const result = await seatPages("/matches/1/seats", {
+    zoneId: 1,
+    page: 4,
+    pages: [1, 1, 4, 8],
+  });
   assert.deepEqual(calls, [4, 1, 8]);
   assert.deepEqual(result.content, [4]);
   assert.deepEqual(result.rows, calls);

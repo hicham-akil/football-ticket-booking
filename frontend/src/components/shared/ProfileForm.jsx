@@ -16,7 +16,12 @@ export function ProfileForm({ profile, busy, disabled, onSave, onChange }) {
     >
       <label>
         First name
-        <input name="firstName" maxLength={60} defaultValue={profile.firstName} required />
+        <input
+          name="firstName"
+          maxLength={60}
+          defaultValue={profile.firstName}
+          required
+        />
       </label>
       <label>
         Last name
@@ -28,7 +33,13 @@ export function ProfileForm({ profile, busy, disabled, onSave, onChange }) {
       </label>
       <label>
         Phone
-        <input name="phone" type="tel" pattern={phonePattern} title="Use international format, for example +212612345678" defaultValue={profile.phone || ""} />
+        <input
+          name="phone"
+          type="tel"
+          pattern={phonePattern}
+          title="Use international format, for example +212612345678"
+          defaultValue={profile.phone || ""}
+        />
       </label>
       <label>
         New password (optional)
@@ -40,7 +51,9 @@ export function ProfileForm({ profile, busy, disabled, onSave, onChange }) {
           autoComplete="new-password"
         />
       </label>
-      <Button busy={busy} disabled={disabled}>Save</Button>
+      <Button busy={busy} disabled={disabled}>
+        Save
+      </Button>
     </form>
   );
 }

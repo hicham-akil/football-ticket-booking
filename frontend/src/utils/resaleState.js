@@ -21,7 +21,6 @@ export function resaleState(listing, id, user, now = Date.now()) {
       listing.status === "RESERVED" &&
       ["NOT_ATTEMPTED", "DECLINED"].includes(listing.paymentStatus) &&
       remaining(listing.reservedUntil, now) > 0,
-    purchased:
-      buyer && listing.status === "SOLD" && listing.paymentStatus === "ACCEPTED",
+    purchased: buyer && listing.status === "SOLD" && listing.paymentStatus === "ACCEPTED",
   };
 }
