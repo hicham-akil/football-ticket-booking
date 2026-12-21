@@ -1,7 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { availableSelection, reserveSeats, guestSelection } from "../src/utils/seatReservation.js";
-import { sumPrices } from "../src/utils/rules.js";
+import {
+  availableSelection,
+  reserveSeats,
+  guestSelection,
+} from "../src/features/matches/model/seatReservation.js";
+import { sumPrices } from "../src/shared/lib/rules.js";
 
 const now = Date.parse("2026-12-21T12:00:00Z");
 const time = (ms) => new Date(now + ms).toISOString();
@@ -51,7 +55,10 @@ test("revalidate the zone, lock exact IDs once and preserve order and total", as
   ]);
   assert.equal(result.outcome, "locked");
   assert.equal(result.booking.expiresAt, lock.lockExpiresAt);
-  assert.deepEqual(result.booking.seats.map((s) => s.id), [11, 24]);
+  assert.deepEqual(
+    result.booking.seats.map((s) => s.id),
+    [11, 24],
+  );
   assert.equal(sumPrices(result.booking.seats), 25.3);
 });
 
@@ -94,7 +101,9 @@ test("a previous lock is selectable at the exact deadline", async (t) => {
 
 test("invalid selection, offline check, navigation and kickoff block submission", async (t) => {
   const args = setup(t);
-  const offline = async () => { throw new Error("offline"); };
+  const offline = async () => {
+    throw new Error("offline");
+  };
   for (const [change, outcome] of [
     [{ selected: [] }, "invalid"],
     [{ selected: [seats[0], seats[0]] }, "invalid"],
@@ -110,8 +119,11 @@ test("invalid selection, offline check, navigation and kickoff block submission"
 test("lock conflict, refusal, timeout and server failure never retry or create a cart", async (t) => {
   const args = setup(t);
   for (const [status, outcome] of [
-    [409, "conflict"], [403, "rejected"], [408, "uncertain"],
-    [503, "uncertain"], [undefined, "uncertain"],
+    [409, "conflict"],
+    [403, "rejected"],
+    [408, "uncertain"],
+    [503, "uncertain"],
+    [undefined, "uncertain"],
   ]) {
     const post = t.mock.fn(async () => {
       const error = new Error("request failed");
@@ -129,11 +141,19 @@ test("partial, mismatched and malformed confirmations cannot authorize checkout"
   const args = setup(t);
   const [a, b] = lock.seats;
   for (const response of [
-    null, {}, { ...lock, matchId: 8 }, { ...lock, lockExpiresAt: null },
-    { ...lock, seats: [a] }, { ...lock, seats: [b, b] },
+    null,
+    {},
+    { ...lock, matchId: 8 },
+    { ...lock, lockExpiresAt: null },
+    { ...lock, seats: [a] },
+    { ...lock, seats: [b, b] },
     ...[
-      { id: 33 }, { matchId: 9 }, { zoneId: 8 }, { status: "AVAILABLE" },
-      { price: 99 }, { lockExpiresAt: time(1) },
+      { id: 33 },
+      { matchId: 9 },
+      { zoneId: 8 },
+      { status: "AVAILABLE" },
+      { price: 99 },
+      { lockExpiresAt: time(1) },
     ].map((change) => ({ ...lock, seats: [a, { ...b, ...change }] })),
   ]) {
     const result = await reserveSeats({ ...args, post: async () => response });

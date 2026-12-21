@@ -25,12 +25,12 @@ Vite proxies `/api` to http://localhost:8080 or `API_PROXY_TARGET`. The default 
 
 ## Frontend structure
 
-- `src/main.jsx` mounts the router and authentication provider. `src/App.jsx` composes booking state and the route tree.
-- `src/routes/` defines URL constants, the route tree and access checks. Browser routes include `/login`, `/matches`, `/resale`, `/cart`, `/orders`, `/tickets`, `/my-listings` and `/profile`. API paths remain unchanged.
-- `src/pages/` contains route screens. `src/layouts/` contains the shared shell. Feature components live in `src/components/shared/` and reusable UI elements in `src/components/ui/`.
-- `src/context/` manages authentication and account-specific bookings. `src/hooks/` provides data loading, action state and time updates.
-- `src/api/axios.js` configures public and authenticated clients and token refresh. `src/utils/services.js` handles common requests, pagination and errors. Domain services live in `src/utils/services/`. Other utilities handle dates, prices, booking storage, seat reservations and payment reconciliation.
-- Tailwind CSS runs through the Vite plugin. `src/css/index.css` defines theme tokens and global defaults. Native browser typography and spacing are preserved without Preflight.
+- `src/main.jsx` mounts the router and authentication provider. `src/app/App.jsx` composes the booking provider and route tree.
+- `src/app/` contains layouts, navigation, error pages and routing. `routes/Routes.jsx` defines URL constants. `routes/Router.jsx` groups protected pages by role using `ProtectedRoute`.
+- `src/features/` groups code by domain. Each of `auth`, `matches`, `orders`, `tickets`, `resale` and `admin` contains the directories it uses from `pages/`, `components/`, `hooks/`, `api/` and `model/`. Domain services live in `api/` and business rules in `model/`.
+- For booking, start with `matches/pages/MatchDetails.jsx` and `matches/hooks/useSeatSelection.js`. Follow the reservation through `orders/hooks/BookingContext.jsx` to `orders/pages/Cart.jsx` and `orders/hooks/useCheckout.js`.
+- `src/shared/` contains reusable UI, hooks, API clients and library functions. `api/axios.js` manages sessions and token refresh. `api/services.js` handles common requests, pagination and errors. Shared code does not import from features or the app.
+- `src/styles/index.css` imports the design tokens from `tokens.css` and Tailwind utilities through the Vite plugin. Preflight remains disabled.
 
 ## Features and integration limits
 
@@ -47,6 +47,8 @@ The client uses UTC timestamps and the browser clock. No server clock endpoint i
 ## Verification
 
 ```sh
+npm run lint
+npm run format:check
 npm test
 npm run build
 npm run test:smoke

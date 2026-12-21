@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resaleState } from "../src/utils/resaleState.js";
+import { resaleState } from "../src/features/resale/model/resaleState.js";
 
 const now = Date.parse("2026-12-21T10:00:00Z");
 const buyer = { id: 11, role: "SUPPORTER" };

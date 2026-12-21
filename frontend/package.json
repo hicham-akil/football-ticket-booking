@@ -7,6 +7,9 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "lint": "eslint .",
+    "format": "prettier --write src tests scripts *.config.js package.json .prettierrc.json index.html",
+    "format:check": "prettier --check src tests scripts *.config.js package.json .prettierrc.json index.html",
     "test:smoke": "node scripts/browser-smoke.cjs",
     "test": "node --test"
   },
@@ -21,8 +24,13 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@tailwindcss/vite": "^4.3.5",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^16.5.0",
     "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
     "tailwindcss": "^4.3.5",
     "vite": "^6.0.0"
   }

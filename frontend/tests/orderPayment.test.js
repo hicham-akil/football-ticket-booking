@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkPayment } from "../src/utils/orderPayment.js";
+import { checkPayment } from "../src/features/orders/model/orderPayment.js";
 
 const order = {
   id: 7,
@@ -75,7 +75,10 @@ test("failed verification remains uncertain and a manual check only reads", asyn
 test("simultaneous submissions cannot send two payments", async (t) => {
   const api = setup(t);
   const results = await Promise.all([checkPayment(api), checkPayment(api)]);
-  assert.deepEqual(results.map((r) => r.outcome), ["paid", "busy"]);
+  assert.deepEqual(
+    results.map((r) => r.outcome),
+    ["paid", "busy"],
+  );
   assert.equal(api.post.mock.callCount(), 1);
 });
 
