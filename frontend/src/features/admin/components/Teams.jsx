@@ -1,4 +1,5 @@
-import { cardStyle } from "../../../shared/ui/card.js";
+import { NativeSelect } from "../../../shared/ui/controls.jsx";
+import { cardStyle } from "../../../shared/ui/card.jsx";
 import { list } from "../../../shared/api/services.js";
 import { useData } from "../../../shared/hooks/useData.js";
 import { Feedback, Status } from "../../../shared/ui/Status.jsx";
@@ -51,7 +52,7 @@ export function Teams() {
       >
         <label>
           Team
-          <select
+          <NativeSelect
             name="teamId"
             required
             disabled={action.busy || !list(teams.data).length}
@@ -62,11 +63,11 @@ export function Teams() {
                 {t.name} · {t.stadiumName || "No stadium"}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </label>
         <label>
           Stadium
-          <select
+          <NativeSelect
             name="stadiumId"
             required
             disabled={action.busy || !list(stadiums.data).length}
@@ -79,7 +80,7 @@ export function Teams() {
                   .join(" · ")}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </label>
         <Button busy={action.busy} disabled={!ready}>
           Assign

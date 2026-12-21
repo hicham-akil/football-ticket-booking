@@ -5,7 +5,7 @@ import { RESALE_DETAILS_ROUTE } from "../../../app/routes/Routes.jsx";
 import { list } from "../../../shared/api/services.js";
 import { useData } from "../../../shared/hooks/useData.js";
 import { Status } from "../../../shared/ui/Status.jsx";
-import { Pagination } from "../../../shared/ui/pagination.jsx";
+import { PaginationBar } from "../../../shared/ui/pagination.jsx";
 import { matchesPath } from "../../matches/api/matchService.js";
 import { resalePath } from "../api/resaleService.js";
 import { Listing } from "../components/Listing.jsx";
@@ -50,7 +50,7 @@ export function Marketplace() {
           </Listing>
         ))}
       </div>
-      <Pagination
+      <PaginationBar
         data={listingsState.data}
         page={page}
         setPage={(p) => {

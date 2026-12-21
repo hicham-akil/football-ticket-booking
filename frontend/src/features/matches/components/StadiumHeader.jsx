@@ -4,7 +4,7 @@ export function StadiumHeader({ catalogue = false, children }) {
     : "p-[clamp(28px,5vw,64px)] [&_h1]:text-[clamp(30px,4.8vw,58px)] [&_h1]:leading-[1.1] [&>div]:justify-start";
   return (
     <header
-      className={`relative overflow-hidden rounded-[18px] max-[761px]:rounded-xl border border-solid border-[#393021] text-white [background:linear-gradient(90deg,#0b0b0bc9,#0b0b0b55,#0b0b0bc9),linear-gradient(0deg,#0b0b0b,transparent_65%),url('/stadium.svg')_center/cover] [&_p]:text-[#d1d0ca] [&_p]:text-[18px] [&_p]:leading-[1.6] [&_h1]:relative [&_h1]:z-[1] [&_h1]:my-3.5 [&_h1]:tracking-[-0.045em] ${layout}`}
+      className={`relative overflow-hidden rounded-[18px] max-[761px]:rounded-xl border border-solid border-legacy-hero-border text-white [background:var(--legacy-hero-fill)] [&_p]:text-legacy-hero-text [&_p]:text-[18px] [&_p]:leading-[1.6] [&_h1]:relative [&_h1]:z-[1] [&_h1]:my-3.5 [&_h1]:tracking-[-0.045em] ${layout}`}
     >
       {children}
     </header>

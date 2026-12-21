@@ -1,5 +1,6 @@
+import { Input } from "../../../shared/ui/controls.jsx";
 import { useEffect, useRef } from "react";
-import { cardStyle } from "../../../shared/ui/card.js";
+import { cardStyle } from "../../../shared/ui/card.jsx";
 import { allPages, get } from "../../../shared/api/services.js";
 import { useData } from "../../../shared/hooks/useData.js";
 import { matchName } from "../../../shared/lib/formatters.js";
@@ -101,7 +102,7 @@ function StadiumPrices({ stadium, match, onDone }) {
           {zones.data.map((zone) => (
             <label key={JSON.stringify([zone.id, zone.name, zone.totalSeats])}>
               {zone.name} · {zone.totalSeats} seats · Price (MAD)
-              <input
+              <Input
                 name={"zone-" + zone.id}
                 type="number"
                 min="0"
@@ -114,7 +115,7 @@ function StadiumPrices({ stadium, match, onDone }) {
           ))}
           <label>
             Ticket limit per user
-            <input
+            <Input
               name="cap"
               type="number"
               min="1"
@@ -123,8 +124,8 @@ function StadiumPrices({ stadium, match, onDone }) {
               disabled={action.busy}
             />
           </label>
-          <Button busy={action.busy}>
-            {action.busy ? "Checking and publishing…" : "Publish and generate seats"}
+          <Button busy={action.busy} loadingLabel="Checking and publishing…">
+            Publish and generate seats
           </Button>
         </form>
       )}

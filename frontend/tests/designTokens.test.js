@@ -28,9 +28,9 @@ function checkContrast(text, surface) {
 }
 
 test("FootPass body text, secondary text and action pairs meet AA contrast", () => {
-  for (const text of ["ink", "secondary", "subdued", "accent"])
+  for (const text of ["ink", "ink-soft", "subdued", "brand"])
     checkContrast(text, "canvas");
-  checkContrast("secondary", "soft");
+  checkContrast("ink-soft", "soft");
   checkContrast("canvas", "action");
   checkContrast("on-dark", "action");
 });

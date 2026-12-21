@@ -4,7 +4,7 @@ import { MY_LISTINGS_ROUTE } from "../../../app/routes/Routes.jsx";
 import { list } from "../../../shared/api/services.js";
 import { useData } from "../../../shared/hooks/useData.js";
 import { Status } from "../../../shared/ui/Status.jsx";
-import { Pagination } from "../../../shared/ui/pagination.jsx";
+import { PaginationBar } from "../../../shared/ui/pagination.jsx";
 import { FilterSelect } from "../../../shared/ui/Filters.jsx";
 import { myTicketsPath } from "../api/ticketService.js";
 import { resaleTicketId } from "../model/ticketResale.js";
@@ -58,7 +58,7 @@ export function MyTickets() {
           onPublished={ticketsState.refresh}
         />
       )}
-      <Pagination data={ticketsState.data} page={page} setPage={setPage} />
+      <PaginationBar data={ticketsState.data} page={page} setPage={setPage} />
       <Link className={buttonStyle(true)} to={MY_LISTINGS_ROUTE}>
         My listings
       </Link>

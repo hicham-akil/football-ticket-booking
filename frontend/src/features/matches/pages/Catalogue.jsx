@@ -5,7 +5,7 @@ import { useSearchParams } from "react-router-dom";
 import { list } from "../../../shared/api/services.js";
 import { useData } from "../../../shared/hooks/useData.js";
 import { Status } from "../../../shared/ui/Status.jsx";
-import { Pagination } from "../../../shared/ui/pagination.jsx";
+import { PaginationBar } from "../../../shared/ui/pagination.jsx";
 import { teamsPath, competitionsPath, matchesPath } from "../api/matchService.js";
 import { MatchCard } from "../components/MatchCard.jsx";
 import { MatchFilters } from "../components/MatchFilters.jsx";
@@ -49,9 +49,9 @@ export function Catalogue() {
           ].map(([icon, title, desc]) => (
             <article
               key={title}
-              className="relative min-h-[205px] rounded-[18px] border border-solid border-line bg-[linear-gradient(140deg,#191919,#101010)] p-6 [&_p]:text-muted [&_p]:leading-[1.6]"
+              className="relative min-h-[205px] rounded-[18px] border border-solid border-line [background:var(--legacy-info-fill)] p-6 [&_p]:text-legacy-muted [&_p]:leading-[1.6]"
             >
-              <span className="grid size-12 place-items-center rounded-[14px] border border-solid border-[#76612c] bg-[#3a311b] text-[24px] text-gold">
+              <span className="grid size-12 place-items-center rounded-[14px] border border-solid border-legacy-icon-border bg-legacy-icon text-[24px] text-gold">
                 {icon}
               </span>
               <h3>{title}</h3>
@@ -84,7 +84,7 @@ export function Catalogue() {
             <MatchCard key={match.id} match={match} />
           ))}
         </div>
-        <Pagination
+        <PaginationBar
           data={matchesState.data}
           page={page}
           setPage={(p) => {

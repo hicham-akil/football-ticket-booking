@@ -8,7 +8,7 @@ import { useNow } from "../../../shared/hooks/useNow.js";
 import { resaleState } from "../model/resaleState.js";
 import { Status } from "../../../shared/ui/Status.jsx";
 import { useAction } from "../../../shared/hooks/useAction.js";
-import { Pagination } from "../../../shared/ui/pagination.jsx";
+import { PaginationBar } from "../../../shared/ui/pagination.jsx";
 import { FilterSelect } from "../../../shared/ui/Filters.jsx";
 import { ActionError } from "../../../shared/ui/ActionError.jsx";
 import { myListingsPath, withdrawListing } from "../api/resaleService.js";
@@ -72,7 +72,7 @@ export function MyListings() {
           </Listing>
         ))}
       </div>
-      <Pagination data={listingsState.data} page={page} setPage={setPage} />
+      <PaginationBar data={listingsState.data} page={page} setPage={setPage} />
     </>
   );
 }

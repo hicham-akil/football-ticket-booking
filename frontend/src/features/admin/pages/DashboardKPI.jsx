@@ -1,4 +1,4 @@
-import { cardStyle } from "../../../shared/ui/card.js";
+import { cardStyle } from "../../../shared/ui/card.jsx";
 import React, { useState, useEffect } from "react";
 import { models } from "powerbi-client";
 import { PowerBIEmbed } from "powerbi-client-react";

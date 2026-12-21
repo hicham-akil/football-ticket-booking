@@ -1,3 +1,4 @@
+import { Input } from "../../../shared/ui/controls.jsx";
 import { phonePattern } from "../../../shared/lib/formFields.js";
 import { useAuth } from "../hooks/AuthContext.jsx";
 import { useAction } from "../../../shared/hooks/useAction.js";
@@ -22,15 +23,15 @@ export function LoginRegisterForm({ register, setRegister }) {
           <>
             <label>
               First name
-              <input name="firstName" maxLength={60} required />
+              <Input name="firstName" maxLength={60} required />
             </label>
             <label>
               Last name
-              <input name="lastName" maxLength={60} required />
+              <Input name="lastName" maxLength={60} required />
             </label>
             <label>
               Phone (optional)
-              <input
+              <Input
                 name="phone"
                 type="tel"
                 placeholder="+212612345678"
@@ -47,7 +48,7 @@ export function LoginRegisterForm({ register, setRegister }) {
         )}
         <label>
           Email
-          <input
+          <Input
             name="email"
             maxLength={120}
             type="email"
@@ -57,7 +58,7 @@ export function LoginRegisterForm({ register, setRegister }) {
         </label>
         <label>
           Password
-          <input
+          <Input
             name="password"
             type="password"
             autoComplete={register ? "new-password" : "current-password"}
@@ -66,7 +67,9 @@ export function LoginRegisterForm({ register, setRegister }) {
             required
           />
         </label>
-        <Button busy={action.busy}>{action.busy ? "Please wait…" : "Continue"}</Button>
+        <Button busy={action.busy} loadingLabel="Please wait…">
+          Continue
+        </Button>
       </form>
       <ActionError action={action} />
       <Button

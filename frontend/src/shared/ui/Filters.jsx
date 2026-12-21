@@ -1,5 +1,6 @@
+import { Input, NativeSelect } from "./controls.jsx";
 import { Button } from "./button.jsx";
-import { filterStyle } from "./card.js";
+import { filterStyle } from "./card.jsx";
 import { enumLabel } from "../lib/formatters.js";
 import { list } from "../api/services.js";
 import { Status } from "./Status.jsx";
@@ -36,7 +37,7 @@ export function FilterOptions({
     <>
       <label>
         {label}
-        <select
+        <NativeSelect
           key={unavailable}
           name={name}
           defaultValue={value || ""}
@@ -50,10 +51,10 @@ export function FilterOptions({
               {optionLabel(item)}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </label>
       {/* Disabled selects are omitted from FormData. Preserve an active URL filter. */}
-      {unavailable && value && <input type="hidden" name={name} value={value} />}
+      {unavailable && value && <Input type="hidden" name={name} value={value} />}
       {(state.error || state.refreshing) && (
         <div className="order-last w-full">
           <Status state={state} subject={label.toLowerCase() + " options"} showStale />
@@ -67,7 +68,7 @@ export function FilterSelect({ label, value, options, setValue, setPage }) {
   return (
     <label>
       {label}
-      <select
+      <NativeSelect
         value={value}
         onChange={(event) => {
           setValue(event.target.value);
@@ -80,7 +81,7 @@ export function FilterSelect({ label, value, options, setValue, setPage }) {
             {enumLabel(option)}
           </option>
         ))}
-      </select>
+      </NativeSelect>
     </label>
   );
 }

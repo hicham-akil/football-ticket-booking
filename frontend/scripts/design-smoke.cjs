@@ -1,0 +1,133 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { chromium } = require("playwright");
+
+async function check() {
+  const output = process.env.DESIGN_SCREENSHOTS;
+  if (output) fs.mkdirSync(output, { recursive: true });
+  const dist = path.resolve("dist/assets");
+  for (const file of fs.readdirSync(dist).filter((file) => file.endsWith(".js"))) {
+    assert.doesNotMatch(
+      fs.readFileSync(path.join(dist, file), "utf8"),
+      /\/ui-kit|Atlas Athletic|preview-only|Demo mode is read-only|Development preview/,
+    );
+  }
+  const { createServer } = await import("vite");
+  const server = await createServer({
+    server: { host: "127.0.0.1", port: 0, strictPort: false, hmr: false },
+  });
+  const executablePath =
+    process.env.CHROMIUM_PATH ||
+    [
+      process.env.PROGRAMFILES + "/Google/Chrome/Application/chrome.exe",
+      process.env["PROGRAMFILES(X86)"] + "/Microsoft/Edge/Application/msedge.exe",
+    ].find(fs.existsSync);
+  const browser = await chromium.launch({ executablePath });
+  try {
+    await server.listen();
+    const url = "http://127.0.0.1:" + server.httpServer.address().port;
+    const page = await browser.newPage({ reducedMotion: "reduce" });
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.route("**/*", (route) => {
+      const target = new URL(route.request().url());
+      if (target.origin !== url || target.pathname.startsWith("/api/")) {
+        errors.push(target.pathname);
+        return route.abort();
+      }
+      return route.continue();
+    });
+    for (const width of [1440, 768, 375]) {
+      await page.setViewportSize({ width, height: 900 });
+      async function capture(name) {
+        await page.evaluate(() => document.fonts.ready);
+        assert.equal(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+          width,
+          name,
+        );
+        if (output)
+          await page.screenshot({
+            path: path.join(output, name + "-" + width + ".png"),
+            fullPage: true,
+            animations: "disabled",
+          });
+      }
+      await page.goto(url + "/ui-kit");
+      const primary = page.getByRole("button", { name: "Primary", exact: true });
+      await primary.waitFor();
+      await page.evaluate(() => document.fonts.ready);
+      assert(
+        await page.evaluate(() =>
+          Array.from(document.fonts).some(
+            (f) => f.family === "Geist" && f.status === "loaded",
+          ),
+        ),
+      );
+      for (const el of [
+        primary,
+        page.locator("#team"),
+        page.locator("select[name=competition]"),
+      ]) {
+        assert.equal((await el.boundingBox()).height, width <= 800 ? 44 : 38);
+      }
+      assert.equal(
+        await page.locator("form").evaluate((el) => new FormData(el).get("competition")),
+        "",
+      );
+      const original = (await primary.boundingBox()).width;
+      await primary.click();
+      assert(await primary.isDisabled());
+      assert.equal((await primary.boundingBox()).width, original);
+      await page.getByText("Toggle loading").click();
+      for (const state of ["Ready", "Empty", "Error", "Loading"]) {
+        await page.getByRole("tab", { name: state }).click();
+        await page.locator('[role="tabpanel"][data-state="active"]').waitFor();
+        if (state === "Loading") {
+          await page.getByText("Loading matches…").waitFor();
+          assert.equal(
+            await page
+              .locator('[data-slot="skeleton"]')
+              .first()
+              .evaluate((el) => getComputedStyle(el).animationName),
+            "none",
+          );
+        }
+        await capture("kit-" + state);
+      }
+      await page.evaluate(() =>
+        sessionStorage.setItem("footpass.session.v2", "sentinel"),
+      );
+      for (const state of ["ready", "loading", "empty", "error"]) {
+        await page.goto(url + "/matches?demo=1&state=" + state);
+        await page
+          .getByText(
+            {
+              ready: /View match/,
+              loading: /Loading matches/,
+              empty: /No upcoming matches are available/,
+              error: /Could not load matches/,
+            }[state],
+          )
+          .first()
+          .waitFor();
+        await capture("demo-" + state);
+      }
+      await page.goto(url + "/ui-kit");
+      assert.equal(
+        await page.evaluate(() => sessionStorage.getItem("footpass.session.v2")),
+        "sentinel",
+      );
+      console.log("PASS: kit and demo at", width);
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+}
+check().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

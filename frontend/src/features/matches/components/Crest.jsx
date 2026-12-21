@@ -11,7 +11,7 @@ export function Crest({ src, name }) {
     />
   ) : (
     <span
-      className="size-[70px] max-[651px]:size-[54px] object-contain grid place-items-center rounded-full border border-solid border-[#806f46] bg-[#222]"
+      className="size-[70px] max-[651px]:size-[54px] object-contain grid place-items-center rounded-full border border-solid border-legacy-crest-border bg-legacy-crest"
       aria-label={name}
     >
       {name?.slice(0, 3).toUpperCase()}

@@ -7,11 +7,11 @@ export function Feedback({ children, tone = "info" }) {
       ? "text-danger bg-danger-soft"
       : tone === "success"
         ? "text-success bg-success-soft"
-        : "text-secondary bg-soft";
+        : "text-ink-soft bg-soft";
   return (
     <div
       role={tone === "error" ? "alert" : "status"}
-      className={`${color} my-grid rounded-control px-4 py-3 text-control [overflow-wrap:anywhere] [--fp-primary:var(--color-action)] [--fp-focus:var(--color-action)]`}
+      className={`${color} my-grid rounded-control px-4 py-3 text-control [overflow-wrap:anywhere] [--primary:var(--color-action)] [--primary-foreground:var(--color-canvas)] [--fp-focus:var(--color-action)]`}
     >
       {children}
     </div>

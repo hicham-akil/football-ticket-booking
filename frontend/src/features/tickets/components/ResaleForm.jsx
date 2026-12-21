@@ -1,4 +1,5 @@
-import { cardStyle } from "../../../shared/ui/card.js";
+import { Input } from "../../../shared/ui/controls.jsx";
+import { cardStyle } from "../../../shared/ui/card.jsx";
 import { useEffect, useRef, useState } from "react";
 import { money, matchName } from "../../../shared/lib/formatters.js";
 import { get } from "../../../shared/api/services.js";
@@ -86,7 +87,7 @@ export function ResaleForm({ ticketId, listedTicket, loading, onClose, onPublish
       )}
       <label>
         Price (MAD)
-        <input
+        <Input
           type="number"
           min="0.01"
           step="0.01"

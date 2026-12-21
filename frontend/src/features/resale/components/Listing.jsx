@@ -1,4 +1,4 @@
-import { cardLabelStyle, cardStyle } from "../../../shared/ui/card.js";
+import { cardLabelStyle, cardStyle } from "../../../shared/ui/card.jsx";
 import { money, date, enumLabel, matchName } from "../../../shared/lib/formatters.js";
 
 export function Listing({ v, children }) {

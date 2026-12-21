@@ -1,4 +1,4 @@
-import { cardStyle } from "../../../shared/ui/card.js";
+import { cardStyle } from "../../../shared/ui/card.jsx";
 import { StadiumHeader } from "../components/StadiumHeader.jsx";
 import React from "react";
 import { Link, useParams } from "react-router-dom";
@@ -13,7 +13,7 @@ import { Status } from "../../../shared/ui/Status.jsx";
 import { MatchTeams } from "../components/MatchTeams.jsx";
 import { ActionError } from "../../../shared/ui/ActionError.jsx";
 import { bookingOpen, sumPrices } from "../../../shared/lib/rules.js";
-import { Pagination } from "../../../shared/ui/pagination.jsx";
+import { PaginationBar } from "../../../shared/ui/pagination.jsx";
 import { SeatGrid } from "../components/SeatGrid.jsx";
 import { ZoneSelector } from "../components/ZoneSelector.jsx";
 import { buttonStyle, Button } from "../../../shared/ui/button.jsx";
@@ -63,7 +63,7 @@ function MatchScreen({ id }) {
               {date(match.kickoffAt)} · {match.stadiumName}
             </p>
           </StadiumHeader>
-          <div className="flex flex-wrap items-center gap-3 [border-bottom:1px_solid_#30302c] pb-2.5 mb-3">
+          <div className="flex flex-wrap items-center gap-3 border-b border-line pb-2.5 mb-3">
             <span className={buttonStyle()} aria-current="page">
               Official tickets
             </span>
@@ -72,7 +72,7 @@ function MatchScreen({ id }) {
             </Link>
           </div>
           {matchState.data && !bookingOpen(matchState.data, now) && (
-            <p className="text-[#fca5a5]">Booking is not open for this match.</p>
+            <p className="text-legacy-invalid">Booking is not open for this match.</p>
           )}
           {held && (
             <p>
@@ -104,7 +104,7 @@ function MatchScreen({ id }) {
                 onToggle={toggleSeat}
               />
               {(page > 0 || seats.data?.totalPages > 1) && (
-                <Pagination
+                <PaginationBar
                   data={seats.data}
                   page={page}
                   setPage={setPage}
@@ -113,7 +113,7 @@ function MatchScreen({ id }) {
               )}
               <div
                 data-testid="selection-summary"
-                className="mt-5 mb-3 p-4 grid grid-cols-[1fr_auto] gap-1.5 bg-[#211e15] border border-solid border-[#5c4b27] rounded-lg max-[761px]:text-[14px] [&_span]:font-extrabold [&_span]:text-gold [&_small]:text-muted"
+                className="mt-5 mb-3 p-4 grid grid-cols-[1fr_auto] gap-1.5 bg-legacy-summary border border-solid border-legacy-summary-border rounded-lg max-[761px]:text-[14px] [&_span]:font-extrabold [&_span]:text-gold [&_small]:text-legacy-muted"
               >
                 <strong>
                   {selected.length} {selected.length === 1 ? "seat" : "seats"}
@@ -129,12 +129,13 @@ function MatchScreen({ id }) {
               {auth.user?.role === "SUPPORTER" ? (
                 <Button
                   busy={action.busy}
+                  loadingLabel="Checking…"
                   disabled={
                     !open || held || !picked.length || selected.length !== picked.length
                   }
                   onClick={() => action.run(reserve)}
                 >
-                  {action.busy ? "Checking…" : "Reserve seats"}
+                  Reserve seats
                 </Button>
               ) : (
                 <SignInLink

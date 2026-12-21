@@ -1,4 +1,4 @@
-import { narrowCardStyle } from "../../../shared/ui/card.js";
+import { narrowCardStyle } from "../../../shared/ui/card.jsx";
 import React, { useState } from "react";
 import { LoginRegisterForm } from "../components/LoginRegisterForm.jsx";
 

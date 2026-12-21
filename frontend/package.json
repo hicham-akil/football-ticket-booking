@@ -10,17 +10,23 @@
     "lint": "eslint .",
     "format": "prettier --write src tests scripts *.config.js package.json .prettierrc.json index.html",
     "format:check": "prettier --check src tests scripts *.config.js package.json .prettierrc.json index.html",
+    "test:design": "node scripts/design-smoke.cjs",
     "test:smoke": "node scripts/browser-smoke.cjs",
     "test": "node --test"
   },
   "dependencies": {
+    "@radix-ui/react-tabs": "^1.2.6",
     "axios": "^1.7.9",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.94.0",
     "powerbi-client": "^2.23.1",
     "powerbi-client-react": "^1.4.0",
     "qrcode.react": "^4.2.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^6.28.0",
+    "tailwind-merge": "^3.7.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {

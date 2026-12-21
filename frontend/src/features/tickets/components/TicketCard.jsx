@@ -1,4 +1,4 @@
-import { cardLabelStyle, ticketStyle } from "../../../shared/ui/card.js";
+import { cardLabelStyle, ticketStyle } from "../../../shared/ui/card.jsx";
 import { Link, generatePath, useNavigate } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { MY_TICKETS_ROUTE, TICKET_DETAILS_ROUTE } from "../../../app/routes/Routes.jsx";
@@ -33,7 +33,7 @@ export function TicketCard({ t, stale = false }) {
       {stale ? (
         <p>Refresh to verify this QR code.</p>
       ) : qrOK(t) ? (
-        <div className="w-fit bg-white text-[#111] p-3 border border-solid border-[#ddd]">
+        <div className="w-fit bg-white text-legacy-qr-ink p-3 border border-solid border-legacy-qr-border">
           <QRCodeSVG value={t.qrToken} size={150} />
         </div>
       ) : (

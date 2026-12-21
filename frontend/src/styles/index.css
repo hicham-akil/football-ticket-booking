@@ -1,12 +1,36 @@
 @layer theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
 @import "./tokens.css";
+@import "tailwindcss/preflight.css" layer(base);
+@import "./theme.css";
 @import "tailwindcss/utilities.css" layer(utilities) source("../");
 
 /* Compatibility colors for the existing dark pages and seat grid. */
 @theme {
+  --color-legacy-qr-ink: #111;
+  --color-legacy-crest: #222;
+  --color-legacy-approved: #123321;
+  --color-legacy-held-ink: #302600;
+  --color-legacy-hero-border: #393021;
+  --color-legacy-qr-border: #ddd;
+  --color-legacy-footer: #0d1b2a;
+  --color-legacy-footer-text: #b8c0cc;
+  --color-legacy-invalid: #fca5a5;
+  --color-legacy-declined: #3d1919;
+  --color-legacy-summary: #211e15;
+  --color-legacy-summary-border: #5c4b27;
+  --color-legacy-icon-border: #76612c;
+  --color-legacy-icon: #3a311b;
+  --color-legacy-crest-border: #806f46;
+  --color-legacy-pitch: #20231f;
+  --color-legacy-pitch-text: #ccc;
+  --color-legacy-hero-text: #d1d0ca;
+  --color-legacy-seat-ink: #082713;
+  --color-legacy-seat-edge: #00000014;
+  --color-legacy-pitch-border: #d6e9dc;
+  --color-legacy-pitch-outline: #b4c8ba;
   --color-gold: #e5c45b;
-  --color-muted: #a4a4a4;
+  --color-legacy-muted: #a4a4a4;
   --color-panel: #151515;
   --color-line: #30302c;
   --color-available: #22c55e;
@@ -15,52 +39,62 @@
   --color-selected: #3b82f6;
 }
 
-/* Keep native heading, paragraph and form metrics without a reset. */
+/* Temporary dark surfaces for screens pending migration. */
 @layer base {
-  :root,
+  .legacy-ui,
   .fp-inverse {
     --fp-primary: var(--color-canvas);
     --fp-on-primary: var(--color-ink);
-    --fp-invalid: #fca5a5;
+    --legacy-fixture-fill:
+      linear-gradient(120deg, #161616bb, #5b482c66), url("/stadium.svg") center/cover;
+    --legacy-pitch-fill: repeating-linear-gradient(
+      90deg,
+      #25834e 0px,
+      #25834e 30px,
+      #2d9259 30px,
+      #2d9259 60px
+    );
+    --legacy-hero-fill:
+      linear-gradient(90deg, #0b0b0bc9, #0b0b0b55, #0b0b0bc9),
+      linear-gradient(0deg, #0b0b0b, transparent 65%), url("/stadium.svg") center/cover;
+    --legacy-info-fill: linear-gradient(140deg, #191919, #101010);
+    --fp-invalid: var(--color-legacy-invalid);
     --fp-focus: var(--color-canvas);
   }
   :root {
-    font-family: Inter, system-ui, sans-serif;
     font-synthesis: none;
+    --fp-focus: var(--color-ink);
+    @apply font-sans text-ink bg-canvas scroll-smooth motion-reduce:scroll-auto;
+  }
+  body:has(.legacy-ui) {
     color-scheme: dark;
-    @apply bg-[#0b0b0b] text-[#f5f7fa] scroll-smooth motion-reduce:scroll-auto;
+    @apply bg-[#0b0b0b] text-[#f5f7fa];
   }
-  *,
-  ::before,
-  ::after {
-    box-sizing: border-box;
+  .legacy-ui {
+    line-height: normal;
   }
-  body {
-    @apply m-0 bg-[#0b0b0b];
+  .legacy-ui :where(h1, h2, h3, p, ul, ol, li, em, strong) {
+    margin-block: revert;
+    font-size: revert;
+    font-weight: revert;
   }
-  a {
-    @apply text-gold no-underline;
+  .legacy-ui :where(a) {
+    @apply text-gold;
   }
-  label {
+  .legacy-ui :where(label) {
     @apply my-2 grid min-w-0 gap-label text-meta font-medium;
   }
-  input,
-  textarea,
-  select {
-    font: inherit;
-    min-height: var(--fp-control-height);
-    font-size: var(--fp-entry-size);
-    @apply min-w-0 w-full rounded-control border border-solid border-subdued bg-action px-[11px] py-1.5 text-canvas;
-    @apply placeholder:text-muted disabled:cursor-not-allowed disabled:opacity-60;
+  .legacy-ui {
+    --input: var(--color-subdued);
+    --background: var(--color-action);
+    --foreground: var(--color-canvas);
+    --primary: var(--color-canvas);
+    --primary-foreground: var(--color-ink);
+    --border: var(--color-line);
+    --card: var(--color-panel);
+    --card-foreground: var(--color-canvas);
+    --muted-foreground: var(--color-legacy-muted);
   }
-  :is(input, textarea, select):is(:user-invalid, [aria-invalid="true"]) {
-    border-color: var(--fp-invalid);
-    box-shadow: inset 0 0 0 1px var(--fp-invalid);
-  }
-  button {
-    font: inherit;
-  }
-
   /* Opt in by surface so current pages keep their native metrics and contrast. */
   .fp-canvas {
     --fp-primary: var(--color-action);
@@ -89,9 +123,7 @@
   .fp-canvas :where(a) {
     color: inherit;
   }
-  .fp-canvas :where(input, textarea, select) {
-    @apply bg-canvas text-ink placeholder:text-subdued;
-  }
+
   .fp-inverse {
     color-scheme: dark;
     @apply bg-action text-canvas;

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { HOME_ROUTE } from "../routes/Routes.jsx";
 import { useAuth } from "../../features/auth/hooks/AuthContext.jsx";
-import { buttonStyle } from "../../shared/ui/button.jsx";
+import { Button, buttonStyle } from "../../shared/ui/button.jsx";
 import { NavigationLinks } from "./NavigationLinks.jsx";
 import { LogoutButton } from "../../features/auth/components/LogoutButton.jsx";
 import { SignInLink } from "../../features/auth/components/SignInLink.jsx";
@@ -37,7 +37,8 @@ export function NavBar() {
       >
         Foot<span>Pass</span>
       </Link>
-      <button
+      <Button
+        unstyled
         ref={toggle}
         type="button"
         aria-controls="main-links"
@@ -46,7 +47,7 @@ export function NavBar() {
         className="hidden min-h-touch cursor-pointer rounded-control border border-solid border-subdued bg-transparent px-3 text-control text-canvas max-[901px]:block"
       >
         Menu
-      </button>
+      </Button>
       <div
         id="main-links"
         className={`flex flex-wrap gap-0.5 p-1 max-[901px]:order-last max-[901px]:w-full ${

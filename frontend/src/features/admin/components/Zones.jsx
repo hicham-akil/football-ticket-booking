@@ -1,3 +1,4 @@
+import { NativeSelect } from "../../../shared/ui/controls.jsx";
 import { useState } from "react";
 import { list } from "../../../shared/api/services.js";
 import { useData } from "../../../shared/hooks/useData.js";
@@ -18,7 +19,7 @@ export function Zones() {
       />
       <label>
         Stadium
-        <select
+        <NativeSelect
           disabled={!list(stadiums.data).length}
           value={id}
           onChange={(e) => setId(e.target.value)}
@@ -29,7 +30,7 @@ export function Zones() {
               {stadium.name} · {stadium.city}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </label>
       {id && <ResourceManager key={id} resource="zones" parentId={id} />}
     </>

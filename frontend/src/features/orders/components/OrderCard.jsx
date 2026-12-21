@@ -1,4 +1,4 @@
-import { cardStyle } from "../../../shared/ui/card.js";
+import { cardStyle } from "../../../shared/ui/card.jsx";
 import { money, date, enumLabel, matchName } from "../../../shared/lib/formatters.js";
 import { remaining, orderExpiry } from "../../../shared/lib/rules.js";
 import { Button } from "../../../shared/ui/button.jsx";

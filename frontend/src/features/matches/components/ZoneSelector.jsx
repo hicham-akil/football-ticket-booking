@@ -1,4 +1,4 @@
-import { cardStyle } from "../../../shared/ui/card.js";
+import { cardStyle } from "../../../shared/ui/card.jsx";
 import { list } from "../../../shared/api/services.js";
 import { money } from "../../../shared/lib/formatters.js";
 import { Status } from "../../../shared/ui/Status.jsx";

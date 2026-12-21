@@ -29,7 +29,7 @@ export function GlobalLayout() {
         )}
         <Outlet />
       </main>
-      <footer className="mt-[25px] bg-[#0d1b2a] p-[25px] text-center text-[#b8c0cc]">
+      <footer className="mt-[25px] bg-legacy-footer p-[25px] text-center text-legacy-footer-text">
         FootPass · Official tickets · Simulated payment
       </footer>
     </>

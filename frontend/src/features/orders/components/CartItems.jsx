@@ -1,4 +1,4 @@
-import { listingStyle } from "../../../shared/ui/card.js";
+import { listingStyle } from "../../../shared/ui/card.jsx";
 import { money } from "../../../shared/lib/formatters.js";
 import { Button } from "../../../shared/ui/button.jsx";
 
