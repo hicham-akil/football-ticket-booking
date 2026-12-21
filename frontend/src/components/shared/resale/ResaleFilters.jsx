@@ -12,7 +12,7 @@ export function ResaleFilters({ search, setSearch, matches }) {
         optionLabel={matchName}
       />
       <label>
-        Minimum price
+        Minimum price (MAD)
         <input
           name="minPrice"
           type="number"
@@ -22,7 +22,7 @@ export function ResaleFilters({ search, setSearch, matches }) {
         />
       </label>
       <label>
-        Maximum price
+        Maximum price (MAD)
         <input
           name="maxPrice"
           type="number"

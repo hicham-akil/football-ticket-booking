@@ -1,7 +1,7 @@
 import React from "react";
 import { Link, generatePath } from "react-router-dom";
 import { MATCH_DETAILS_ROUTE } from "../../../routes/Routes.jsx";
-import { date, matchName } from "../../../utils/formatters.js";
+import { date, enumLabel, matchName } from "../../../utils/formatters.js";
 import { MatchTeams } from "./MatchTeams.jsx";
 import { bookingOpen } from "../../../utils/rules.js";
 import { cardLabelStyle, surface } from "../../ui/card.js";
@@ -21,7 +21,7 @@ export function MatchCard({ match }) {
       <p>
         {match.stadiumName} · {match.stadiumCity}
       </p>
-      <p>{bookingOpen(match) ? "Booking open" : match.status}</p>
+      <p>{bookingOpen(match) ? "Booking open" : enumLabel(match.status)}</p>
       <Link
         className={buttonStyle(false, "card")}
         to={generatePath(MATCH_DETAILS_ROUTE, { id: match.id })}

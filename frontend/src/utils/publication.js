@@ -1,3 +1,5 @@
+import { money } from "./formatters.js";
+
 const normalize = (value) => typeof value === "string" ? value.trim().toLowerCase() : "";
 const validId = (id) => Number.isInteger(id) && id > 0;
 
@@ -46,7 +48,7 @@ export function publicationPayload(stadiumId, zones, form) {
   const zonePrices = zones.map((zone) => {
     const value = form.get("zone-" + zone.id);
     if (!/^\d+(?:\.\d{1,2})?$/.test(value) || Number(value) < 0 || Number(value) > 99999999.99) {
-      throw new Error("Enter a price from 0.00 to 99,999,999.99 MAD for each zone.");
+      throw new Error(`Enter a price from ${money(0)} to ${money(99999999.99)} for each zone.`);
     }
     return { zoneId: zone.id, price: Number(value) };
   });

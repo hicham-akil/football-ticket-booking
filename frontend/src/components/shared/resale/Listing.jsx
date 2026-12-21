@@ -1,11 +1,11 @@
 import { cardLabelStyle, cardStyle } from "../../ui/card.js";
-import { money, date, matchName } from "../../../utils/formatters.js";
+import { money, date, enumLabel, matchName } from "../../../utils/formatters.js";
 
 export function Listing({ v, children }) {
   return (
     <article className={cardStyle}>
       <span className={cardLabelStyle}>
-        {v.status}
+        {enumLabel(v.status)}
       </span>
       <h3>{matchName(v)}</h3>
       <p>

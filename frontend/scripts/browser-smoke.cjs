@@ -480,6 +480,9 @@ const account = (email, role = "SUPPORTER") => ({
     await p.goto(root);
     await p.getByRole("link", { name: "View match" }).waitFor();
     await checkNavigation(null, "Matches");
+    assert.equal(await p.locator("html").getAttribute("lang"), "en");
+    const kickoff = await p.locator("#catalogue article p").first().textContent();
+    assert.match(kickoff, /^\d{1,2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept?|Oct|Nov|Dec) \d{4},? \d{2}:\d{2}$/);
     if (compact) {
       const matchesLink = primary.getByRole("link", { name: "Matches" });
       assert.equal(await matchesLink.isVisible(), false);
@@ -522,6 +525,7 @@ const account = (email, role = "SUPPORTER") => ({
     await checkNavigation("SUPPORTER", "Orders");
     await p.getByRole("status").filter({ hasText: "You have no orders yet." }).waitFor();
     await p.getByRole("combobox", { name: "Status", exact: true }).selectOption("PAID");
+    assert.equal(await p.locator('option[value="NOT_ATTEMPTED"]').textContent(), "Not attempted");
     const filteredOrders = p.waitForRequest((req) => req.url().includes("/api/orders?") &&
       req.url().includes("paymentStatus=ACCEPTED"));
     await p.getByRole("combobox", { name: "Payment", exact: true }).selectOption("ACCEPTED");
@@ -596,7 +600,8 @@ const account = (email, role = "SUPPORTER") => ({
     assert.equal(await endDate.inputValue(), "2026-01-01");
     await p.goto(root + "resale?minPrice=30&maxPrice=20");
     await p.getByText("Minimum price must not exceed maximum price.").waitFor();
-    const minimum = p.getByLabel("Minimum price");
+    const minimum = p.getByLabel("Minimum price (MAD)", { exact: true });
+    await p.getByLabel("Maximum price (MAD)", { exact: true }).waitFor();
     await p.locator('select[name="matchId"] option[value="1"]').waitFor({ state: "attached" });
     await p.getByRole("combobox", { name: "Match", exact: true }).selectOption("1");
     await minimum.fill("0");
@@ -774,7 +779,7 @@ const account = (email, role = "SUPPORTER") => ({
     await refreshListing();
     await approve.waitFor({ state: "hidden" });
     assert.equal(await declined.count(), 0);
-    await p.getByRole("article").getByText("RESERVED", { exact: true }).waitFor();
+    await p.getByRole("article").getByText("Reserved", { exact: true }).waitFor();
     assert.equal(await p.getByText("Time left", { exact: false }).count(), 0);
     buyerListing.buyerId = 11;
     buyerListing.reservedUntil = future(-1);
@@ -797,7 +802,7 @@ const account = (email, role = "SUPPORTER") => ({
     failListingRead = false;
     await p.getByRole("button", { name: "Try again" }).click();
     await purchased.waitFor();
-    await p.getByRole("article").getByText("SOLD", { exact: true }).waitFor();
+    await p.getByRole("article").getByText("Sold", { exact: true }).waitFor();
     await p.reload();
     await purchased.waitFor();
     assert.deepEqual(resalePayments, [false, true]);
@@ -844,7 +849,7 @@ const account = (email, role = "SUPPORTER") => ({
     assert.equal(locks, 3);
     assert.match(
       await p.getByRole("heading", { name: /Total/ }).textContent(),
-      /200/,
+      /MAD\s*200\.00/,
     );
     await p.reload();
     await p.getByRole("button", { name: "Create order" }).click();
@@ -1006,7 +1011,7 @@ const account = (email, role = "SUPPORTER") => ({
     await followNavigation("Resale");
     await p.getByRole("link", { name: "View listing" }).click();
     await p.waitForURL(root + "resale/9");
-    await p.getByRole("article").getByText("ACTIVE").waitFor();
+    await p.getByRole("article").getByText("Active").waitFor();
     await signOut.click();
     await p.getByRole("article").getByRole("link", { name: "Sign in" }).click();
     const freshListing = p.waitForResponse((r) =>
@@ -1015,7 +1020,7 @@ const account = (email, role = "SUPPORTER") => ({
     await login();
     await p.waitForURL(root + "resale/9");
     await freshListing;
-    await p.getByRole("article").getByText("ACTIVE").waitFor();
+    await p.getByRole("article").getByText("Active").waitFor();
     await followNavigation("Listings");
     const withdraw = p.getByRole("button", { name: "Withdraw listing" });
     await clickTwice(withdraw);
@@ -1024,13 +1029,13 @@ const account = (email, role = "SUPPORTER") => ({
     await withdraw.click();
     await p
       .getByRole("article")
-      .getByText("WITHDRAWN", { exact: true })
+      .getByText("Withdrawn", { exact: true })
       .waitFor();
     assert.equal(withdrawals, 2);
     assert.equal(await p.getByRole("alert").count(), 0);
     force401 = true;
     await followNavigation("Orders");
-    await p.getByText(/PAID · ACCEPTED/).waitFor();
+    await p.getByText(/Paid · Accepted · MAD\s*200\.00/).waitFor();
     assert.equal(refreshes, 1);
     // The original order still exists after one ticket has changed owners.
     const transferred = tickets.pop();
@@ -1063,6 +1068,7 @@ const account = (email, role = "SUPPORTER") => ({
     await p.getByLabel("Ticket limit per user").waitFor();
     const publish = p.getByRole("button", { name: "Publish and generate seats" });
     const refreshMatch = p.getByRole("button", { name: "Refresh", exact: true });
+    assert.equal(await p.locator('option[value="IN_PLAY"]').textContent(), "In play");
     const northPrice = p.getByLabel(/North · 50 seats/);
     const eastPrice = p.getByLabel(/East · 100 seats/);
     await p.getByText("Assigned stadium: City Stadium · Rabat · MA").waitFor();

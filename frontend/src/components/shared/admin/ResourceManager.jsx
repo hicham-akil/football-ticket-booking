@@ -1,3 +1,4 @@
+import { enumLabel } from "../../../utils/formatters.js";
 import { fieldLimit, phonePattern, resourceValues } from "../../../utils/formFields.js";
 import { cardStyle, listingStyle } from "../../ui/card.js";
 import { useState } from "react";
@@ -79,7 +80,7 @@ export function ResourceManager({ resource, parentId }) {
         <article className={listingStyle} key={v.id}>
           <span>
             #{v.id} · {v.name || [v.firstName, v.lastName].join(" ")}{" "}
-            {v.email ? " · " + v.email : ""} {v.role ? " · " + v.role : ""}
+            {v.email ? " · " + v.email : ""} {v.role ? " · " + enumLabel(v.role) : ""}
           </span>
           <Button disabled={a.busy || !s.data} onClick={() => edit(v)}>
             Edit
@@ -116,7 +117,7 @@ export function ResourceManager({ resource, parentId }) {
               {Array.isArray(type) ? (
                 <select name={name} defaultValue={editing?.[name] || type[0]}>
                   {type.map((v) => (
-                    <option key={v}>{v}</option>
+                    <option key={v} value={v}>{enumLabel(v)}</option>
                   ))}
                 </select>
               ) : (

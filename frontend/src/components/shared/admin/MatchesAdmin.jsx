@@ -2,7 +2,7 @@ import { cardStyle } from "../../ui/card.js";
 import { useState } from "react";
 import { list } from "../../../utils/services.js";
 import { useData } from "../../../hooks/useData.js";
-import { date, matchName } from "../../../utils/formatters.js";
+import { date, enumLabel, matchName } from "../../../utils/formatters.js";
 import { Feedback, Status } from "../Status.jsx";
 import { useAction } from "../../../hooks/useAction.js";
 import { Pagination } from "../../ui/pagination.jsx";
@@ -100,7 +100,7 @@ export function MatchesAdmin() {
               Status
               <select name="status" defaultValue={m.status} disabled={a.busy || !s.data}>
                 {statuses.map((x) => (
-                  <option key={x}>{x}</option>
+                  <option key={x} value={x}>{enumLabel(x)}</option>
                 ))}
               </select>
             </label>

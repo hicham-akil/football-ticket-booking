@@ -1,5 +1,6 @@
 import { Button } from "../ui/button.jsx";
 import { filterStyle } from "../ui/card.js";
+import { enumLabel } from "../../utils/formatters.js";
 import { list } from "../../utils/services.js";
 import { Status } from "./Status.jsx";
 
@@ -60,7 +61,7 @@ export function FilterSelect({ label, value, options, setValue, setPage }) {
       >
         <option value="">All</option>
         {options.map((option) => (
-          <option key={option} value={option}>{option}</option>
+          <option key={option} value={option}>{enumLabel(option)}</option>
         ))}
       </select>
     </label>

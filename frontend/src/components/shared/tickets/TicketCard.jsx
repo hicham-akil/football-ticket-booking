@@ -4,7 +4,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { MY_TICKETS_ROUTE, TICKET_DETAILS_ROUTE } from "../../../routes/Routes.jsx";
 import { useAuth } from "../../../context/AuthContext.jsx";
 import { useNow } from "../../../hooks/useNow.js";
-import { money, date, matchName } from "../../../utils/formatters.js";
+import { money, date, enumLabel, matchName } from "../../../utils/formatters.js";
 import { qrOK } from "../../../utils/rules.js";
 import { canResellTicket, validTicketId } from "../../../utils/ticketResale.js";
 import { Button } from "../../ui/button.jsx";
@@ -16,7 +16,7 @@ export function TicketCard({ t, stale = false }) {
   return (
     <article className={ticketStyle}>
       <span className={cardLabelStyle}>
-        {t.status}
+        {enumLabel(t.status)}
       </span>
       <h2>{matchName(t)}</h2>
       <p>
