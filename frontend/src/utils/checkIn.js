@@ -1,0 +1,39 @@
+// Both a successful check-in and a repeat scan return USED.
+export function checkInOutcome(result) {
+  if (result?.valid === true && result.status === "USED") {
+    return {
+      accepted: true,
+      title: "Valid ticket — check-in successful",
+      message: "Admit the ticket holder. This ticket is now marked as used.",
+    };
+  }
+  if (result?.valid !== false) {
+    return {
+      title: "Check-in not confirmed",
+      message: "Do not admit yet. Check the ticket status before trying again.",
+    };
+  }
+  if (result.status === "USED") {
+    return {
+      title: "Already checked in",
+      message: "Do not admit again. This ticket was already used.",
+    };
+  }
+  if (result.message === "Match was cancelled") {
+    return { title: "Check-in refused", message: "Do not admit. The match was cancelled." };
+  }
+  if (result.message === "Ticket QR code was replaced by a resale transfer") {
+    return {
+      title: "Invalid QR code",
+      message: "Do not admit. This code was replaced when the ticket was resold.",
+    };
+  }
+  const reason = {
+    CANCELLED: "This ticket was cancelled.",
+    FOR_SALE: "This ticket is listed for resale.",
+  }[result.status];
+  return {
+    title: result.ticketId ? "Invalid ticket" : "Invalid QR code",
+    message: "Do not admit. " + (reason || "Check-in was refused."),
+  };
+}

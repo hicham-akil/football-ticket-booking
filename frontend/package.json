@@ -7,18 +7,23 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "test:smoke": "node scripts/browser-smoke.cjs",
     "test": "node --test"
   },
   "dependencies": {
+    "axios": "^1.7.9",
+    "powerbi-client": "^2.23.1",
+    "powerbi-client-react": "^1.4.0",
+    "qrcode.react": "^4.2.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^6.28.0",
-    "axios": "^1.7.9",
-    "qrcode.react": "^4.2.0",
-    "powerbi-client": "^2.23.1",
-    "powerbi-client-react": "^1.4.0"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "playwright": "^1.66.1",
+    "tailwindcss": "^4.3.5",
     "vite": "^6.0.0"
   }
 }

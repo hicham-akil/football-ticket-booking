@@ -1,0 +1,49 @@
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source("../");
+
+@theme {
+  --color-gold: #e5c45b;
+  --color-muted: #a4a4a4;
+  --color-panel: #151515;
+  --color-line: #30302c;
+  --color-available: #22c55e;
+  --color-held: #facc15;
+  --color-sold: #ef4444;
+  --color-selected: #3b82f6;
+}
+
+/* Keep native heading, paragraph and form metrics without a reset. */
+@layer base {
+  :root {
+    font-family: Inter, system-ui, sans-serif;
+    font-synthesis: none;
+    color-scheme: dark;
+    @apply bg-[#0b0b0b] text-[#f5f7fa] scroll-smooth motion-reduce:scroll-auto;
+  }
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    @apply m-0 bg-[#0b0b0b];
+  }
+  a {
+    @apply text-gold no-underline;
+  }
+  label {
+    @apply my-2 grid gap-1.5 text-[14px] font-semibold;
+  }
+  input,
+  textarea,
+  select {
+    font: inherit;
+    @apply w-full rounded-lg border border-solid border-[#454545] bg-[#101010] p-3 text-white;
+  }
+  button {
+    font: inherit;
+  }
+  :is(button, a, input):focus-visible {
+    outline: 3px solid #df9b22;
+    outline-offset: 3px;
+  }
+}

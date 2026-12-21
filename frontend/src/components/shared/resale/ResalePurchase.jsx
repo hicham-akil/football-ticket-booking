@@ -1,0 +1,106 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import {
+  MARKETPLACE_ROUTE,
+  MY_TICKETS_ROUTE,
+} from "../../../routes/Routes.jsx";
+import { useAuth } from "../../../context/AuthContext.jsx";
+import { useData } from "../../../hooks/useData.js";
+import { useNow } from "../../../hooks/useNow.js";
+import { Status } from "../Status.jsx";
+import { useAction } from "../../../hooks/useAction.js";
+import { Countdown } from "../../ui/countdown.jsx";
+import { ActionError } from "../ActionError.jsx";
+import { paymentReference } from "../../../utils/rules.js";
+import { resaleState } from "../../../utils/resaleState.js";
+import {
+  listingPath,
+  reserveListing,
+  payForListing,
+} from "../../../utils/services/resaleService.js";
+import { Listing } from "./Listing.jsx";
+import { SignInLink } from "../SignInLink.jsx";
+import { Button } from "../../ui/button.jsx";
+
+export function ResalePurchase({ id }) {
+  const s = useData(listingPath(id), { poll: 5000, publicOnly: true }),
+    { user } = useAuth(),
+    now = useNow(),
+    a = useAction();
+  const v = s.data?.id === Number(id) ? s.data : null;
+  const { canReserve, canPay, purchased } = resaleState(v, id, user, now);
+  // Scope feedback to the attempted reservation, never cache a listing snapshot.
+  const [attempt, setAttempt] = useState(null);
+  const sameAttempt = canReserve
+    ? attempt === "reserve"
+    : canPay && attempt === v.reservedUntil;
+  const declined =
+    sameAttempt && canPay && !a.busy && !a.error && v.paymentStatus === "DECLINED";
+
+  function submit(accepted) {
+    const paying = typeof accepted === "boolean";
+    const current = resaleState(v, id, user);
+    if (paying ? !current.canPay : !current.canReserve) return;
+    a.run(async () => {
+      setAttempt(paying ? v.reservedUntil : "reserve");
+      try {
+        if (paying) {
+          await payForListing(id, {
+            paymentReference: paymentReference(),
+            accepted,
+          });
+        } else {
+          await reserveListing(id);
+        }
+      } finally {
+        // Invalidate any in-flight poll, including after a lost write response.
+        s.refresh();
+      }
+    });
+  }
+
+  return (
+    <>
+      <Link to={MARKETPLACE_ROUTE}>← Back to resale</Link>
+      <Status state={s} />
+      {s.error && attempt && a.error && (
+        <p role="status">Outcome unknown. Refresh the listing before trying again.</p>
+      )}
+      {!s.loading && !s.error && !v && (
+        <p role="alert">Listing unavailable. Check the resale marketplace.</p>
+      )}
+      {sameAttempt && <ActionError action={a} />}
+      {purchased && <p role="status">Purchase confirmed. Check your tickets.</p>}
+      {declined && (
+        <p role="status">Payment declined. Check your reservation.</p>
+      )}
+      {v && (
+        <Listing v={v}>
+          <>
+            {canReserve && (
+              <Button disabled={a.busy} onClick={() => submit()}>
+                Reserve for 10 minutes
+              </Button>
+            )}
+            {canPay && (
+              <>
+                <Countdown
+                  expiry={v.reservedUntil}
+                  onExpire={a.busy ? undefined : s.refresh}
+                />
+                <Button disabled={a.busy} onClick={() => submit(true)}>
+                  Simulate approved payment
+                </Button>
+                <Button secondary disabled={a.busy} onClick={() => submit(false)}>
+                  Simulate declined payment
+                </Button>
+              </>
+            )}
+            {!user && <SignInLink>Sign in</SignInLink>}
+            <Link to={MY_TICKETS_ROUTE}>My tickets</Link>
+          </>
+        </Listing>
+      )}
+    </>
+  );
+}

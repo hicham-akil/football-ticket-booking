@@ -1,42 +1,55 @@
-# FootPass — Frontend connecté au backend du 19 décembre 2026
-Le code de l'ancienne version Premium / Power BI est désormais directement dans frontend/, à la place du scaffold Vite. Le backend et docker-compose.yml sont inchangés.
+# FootPass frontend
 
-## Démarrage (Windows, PowerShell)
-À la racine du projet, créer backend/.env à partir de backend/.env.example si nécessaire ; compléter les paramètres selon votre installation (JWT_SECRET, token football-data, base de données). Ne pas committer les secrets.
+This React and Vite client integrates with the December 19, 2026 backend. The Premium and Power BI frontend replaced the original Vite scaffold in `frontend/`. The backend and Docker Compose configuration are unchanged.
+
+## Getting started on Windows
+
+From the project root, copy the backend environment template if you do not already have a local configuration. Set the JWT secret, football-data token and database settings for your installation. Keep secrets out of version control.
 
 ```powershell
 Copy-Item backend/.env.example backend/.env
-# Après configuration des valeurs du .env :
+# After configuring the environment
 docker compose up --build -d
 docker compose ps
 ```
-Ouvrir http://localhost:5173. Spring Boot est exposé sur http://localhost:8080.
-Pour développer le frontend hors Docker, garder les services backend/mysql/redis actifs puis :
+
+Open http://localhost:5173. Spring Boot listens on http://localhost:8080. To develop outside Docker, keep the backend, MySQL and Redis running and free port 5173 for Vite.
+
 ```powershell
 cd frontend
 npm ci
 npm run dev
 ```
-Vite redirige /api vers http://localhost:8080 (ou API_PROXY_TARGET). Dans Docker, le Dockerfile configure http://backend:8080. Pas besoin de modifier les URLs des endpoints. Si vous utilisez une autre origine API, configurez CORS et le header X-Refresh-Token côté serveur ou utilisez le proxy.
 
-## Fonctionnalités
-- Authentification register/login/logout/refresh. Réponses {message,data}, JWT et refresh token renouvelés ensemble, une seule requête de renouvellement simultanée par onglet. Session conservée dans sessionStorage (pas dans localStorage). À durcir avec cookies HttpOnly gérés par le serveur pour un vrai déploiement ; éviter XSS et sessions simultanées dupliquées.
-- Rôles réels SUPPORTER, MANAGEMENT et ADMIN. Inscription crée un SUPPORTER ; les comptes staff sont gérés par votre backend.
-- Catalogue et filtres compétition, équipe, dates avec crests fournis par l'API. Détail et zones ; pagination complète des sièges (100 par page).
-- Réservation 10 min, commande 15 min, paiement fictif accepté/refusé et références UUID uniques. Les données de réservation sont sauvegardées par utilisateur dans sessionStorage ; la page commandes permet de reprendre une commande PENDING. Les verrous antérieurs non associés à une commande ne peuvent pas être récupérés depuis un autre navigateur (aucun endpoint GET panier). Le serveur décide des quantités autorisées ; le DTO MatchResponse ne fournit pas maxTicketsPerUser.
-- Historique commandes, annulation et tickets QR conditionnels, revente (consultation, prix plafond côté formulaire, annonce, retrait, réservation, paiement, reprise d'achat), profil.
-- Gestion des stades, zones et affectation équipe/stade (ADMIN/MANAGEMENT) ; vérification QR via valeur scannée ou saisie manuelle (pas de caméra intégrée). ADMIN : gestion des utilisateurs/compétitions, publication des matchs avec tarifs, dépublication, statut et synchronisation.
-- Power BI : PBIX original conservé dans bi/ ; intégration facultative, voir bi/INTEGRATION.md. Pas de données KPI fictives.
-- Le proxy et la page de connexion corrigent les anciens appels /auth/connexion et /matchs.
+Vite proxies `/api` to http://localhost:8080 or `API_PROXY_TARGET`. Docker sets the target to http://backend:8080. If you use a different API origin, configure CORS and allow the `X-Refresh-Token` header on the server or use the proxy.
 
-## Points d'intégration à valider
-L'interface suit les derniers contrats (annulation avant kickoff, revente avant kickoff, limite 1–10 configurable, 4 par défaut), et non les anciennes limites 48h/2h. Le backend doit valider le plafond de revente, la propriété, les transactions et les limites. Le formulaire ne peut pas garantir ces règles à lui seul. Le temps est calculé d'après les timestamps UTC du serveur et l'horloge du navigateur ; aucun endpoint d'heure serveur n'a été fourni. Un résultat réseau incertain doit être vérifié via l'historique avant de réessayer. Les codes d'erreur et erreurs de validation sont affichés dans le formulaire ; le serveur reste autoritaire.
+## Frontend structure
 
-## Vérification
+- `src/main.jsx` mounts the router and authentication provider. `src/App.jsx` composes booking state and the route tree.
+- `src/routes/` defines URL constants, the route tree and access checks. Browser routes include `/login`, `/matches`, `/resale`, `/cart`, `/orders`, `/tickets`, `/my-listings` and `/profile`. API paths remain unchanged.
+- `src/pages/` contains route screens. `src/layouts/` contains the shared shell. Feature components live in `src/components/shared/` and reusable UI elements in `src/components/ui/`.
+- `src/context/` manages authentication and account-specific bookings. `src/hooks/` provides data loading, action state and time updates.
+- `src/api/axios.js` configures public and authenticated clients and token refresh. `src/utils/services.js` handles common requests, pagination and errors. Domain services live in `src/utils/services/`. Other utilities handle dates, prices, booking storage, seat reservations and payment reconciliation.
+- Tailwind CSS runs through the Vite plugin. `src/css/index.css` defines theme tokens and global defaults. Native browser typography and spacing are preserved without Preflight.
+
+## Features and integration limits
+
+- Registration creates a SUPPORTER. The backend manages MANAGEMENT and ADMIN accounts. Login, logout and refresh use the existing `{message, data}` envelope. The client rotates both tokens together and shares one refresh request per tab. Sessions use `sessionStorage`. Production hardening should address XSS and duplicated sessions and consider server-managed HttpOnly cookies.
+- Browse by competition, team or date. The API supplies crests, match details, zones and seat pages of 100 records.
+- Seats are held for 10 minutes. Orders have a 15-minute payment window. Simulated approvals and declines use unique UUID references. Reservations are stored per user in the tab. Pending orders can be resumed from order history. A seat hold without an order cannot be restored in another browser because there is no cart retrieval endpoint.
+- The server enforces ticket limits from 1 to 10, with a default of 4. `MatchResponse` does not expose `maxTicketsPerUser`. Cancellation and resale eligibility use kickoff time, replacing the older 48-hour and 2-hour limits.
+- Supporters can manage profiles, view orders, cancel eligible orders, access eligible QR tickets, list tickets for resale, withdraw listings, reserve tickets and resume purchases. The form caps resale prices at the original price. The server must enforce prices, ownership, limits and transaction consistency.
+- Both staff roles manage stadiums, zones and team assignments and validate QR values by scanner or manual entry. There is no integrated camera. Administrators also manage users, competitions, publication, pricing, status and synchronization.
+- The original Power BI report is in `bi/`. See [Power BI integration](bi/INTEGRATION.md). The dashboard uses no simulated KPI data.
+
+The client uses UTC timestamps and the browser clock. No server clock endpoint is provided. Check uncertain outcomes against order history before retrying. The forms display server errors and validation details.
+
+## Verification
+
 ```sh
 npm test
 npm run build
+npm run test:smoke
 ```
-Tests unitaires et compilation Vite réalisés. Vérification du serveur Spring Boot, Docker réel, concurrence et refresh en conditions réelles à effectuer avec MySQL/Redis. Ne pas considérer le projet comme certifié production.
 
-Un scénario de smoke test avec fixtures est fourni dans scripts/browser-smoke.cjs. Pour l'exécuter : installer Playwright sans modifier les dépendances de production (`npm install --no-save --package-lock=false playwright` puis `npx playwright install chromium`), démarrer Vite et lancer `node scripts/browser-smoke.cjs`. Il ne teste pas les transactions du véritable backend. Son exécution n'a pas pu aboutir ici, Chromium étant absent.
+The Playwright smoke script starts its own Vite server and intercepts API calls with fixtures. It uses installed Chrome or Edge on Windows, a browser selected via `CHROMIUM_PATH`, or Playwright Chromium (`npx playwright install chromium`). Set `SMOKE_WIDTH` to change the viewport width. Real Spring Boot, Docker, MySQL, Redis, concurrency and token renewal still need integration testing before production use.
