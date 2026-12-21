@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkPayment } from "../src/utils/orderPayment.js";
+import { checkPayment } from "../src/features/orders/model/orderPayment.js";
 
 const order = {
   id: 7,

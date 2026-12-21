@@ -4,8 +4,8 @@ import {
   availableSelection,
   reserveSeats,
   guestSelection,
-} from "../src/utils/seatReservation.js";
-import { sumPrices } from "../src/utils/rules.js";
+} from "../src/features/matches/model/seatReservation.js";
+import { sumPrices } from "../src/shared/lib/rules.js";
 
 const now = Date.parse("2026-12-21T12:00:00Z");
 const time = (ms) => new Date(now + ms).toISOString();

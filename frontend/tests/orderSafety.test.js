@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { verifyCancellation, matchingOrder } from "../src/utils/orderSafety.js";
+import {
+  verifyCancellation,
+  matchingOrder,
+} from "../src/features/orders/model/orderSafety.js";
 
 const now = Date.now();
 const order = {

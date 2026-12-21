@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkInOutcome } from "../src/utils/checkIn.js";
+import { checkInOutcome } from "../src/features/admin/model/checkIn.js";
 
 test("USED means success only for a newly accepted check-in", () => {
   const first = checkInOutcome({ valid: true, status: "USED" });

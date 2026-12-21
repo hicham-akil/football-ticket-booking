@@ -10,7 +10,7 @@ import {
   seatAvailable,
   orderExpiry,
   sumPrices,
-} from "../src/utils/rules.js";
+} from "../src/shared/lib/rules.js";
 const now = Date.parse("2026-12-20T15:00:00Z");
 test("implicit UTC", () => assert.equal(timestamp("2026-12-20T15:00:00"), now));
 test("ten-minute seat hold", () => {

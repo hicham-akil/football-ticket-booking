@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resourceValues, phonePattern, fieldLimit } from "../src/utils/formFields.js";
+import {
+  resourceValues,
+  phonePattern,
+  fieldLimit,
+} from "../src/shared/lib/formFields.js";
 
 test("user PATCH retains an explicit cleared phone and omits blank password", () => {
   const form = new URLSearchParams("phone=&password=&firstName=Test");

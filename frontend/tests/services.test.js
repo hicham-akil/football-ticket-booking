@@ -1,21 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { api, publicApi } from "../src/api/axios.js";
-import { allPages, seatPages, errorText } from "../src/utils/services.js";
-import { date, money } from "../src/utils/formatters.js";
-import { unlockSeats, seatsPath } from "../src/utils/services/matchService.js";
-import { ordersPath, cancelOrder } from "../src/utils/services/orderService.js";
-import { myTicketsPath } from "../src/utils/services/ticketService.js";
+import { api, publicApi } from "../src/shared/api/axios.js";
+import { allPages, seatPages, errorText } from "../src/shared/api/services.js";
+import { date, money } from "../src/shared/lib/formatters.js";
+import { unlockSeats, seatsPath } from "../src/features/matches/api/matchService.js";
+import { ordersPath, cancelOrder } from "../src/features/orders/api/orderService.js";
+import { myTicketsPath } from "../src/features/tickets/api/ticketService.js";
 import {
   myListingsPath,
   reserveListing,
   payForListing,
-} from "../src/utils/services/resaleService.js";
+} from "../src/features/resale/api/resaleService.js";
 import {
   resourcesPath,
   saveResource,
   publishMatch,
-} from "../src/utils/services/adminService.js";
+} from "../src/features/admin/api/adminService.js";
 
 test("filters keep the existing page sizes, parameters and enum values", () => {
   assert.equal(

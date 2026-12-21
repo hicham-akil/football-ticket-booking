@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { restoreBooking, resumeOrder, saveBooking } from "../src/utils/bookingState.js";
+import {
+  restoreBooking,
+  resumeOrder,
+  saveBooking,
+} from "../src/features/orders/model/bookingState.js";
 
 const now = Date.parse("2026-12-21T12:00:00Z");
 const time = (minutes) => new Date(now + minutes * 60000).toISOString();

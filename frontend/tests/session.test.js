@@ -6,8 +6,8 @@ import {
   validSession,
   saveSession,
   currentSession,
-} from "../src/api/axios.js";
-import { logout } from "../src/utils/services/authService.js";
+} from "../src/shared/api/axios.js";
+import { logout } from "../src/features/auth/api/authService.js";
 
 const user = { id: 1, role: "SUPPORTER", accessToken: "a", refreshToken: "b" };
 

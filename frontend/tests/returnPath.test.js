@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { returnPath } from "../src/routes/returnPath.js";
+import { returnPath } from "../src/app/routes/returnPath.js";
 
 const routes = ["/orders", "/tickets/:id", "/profile"];
 const destination = (from) => returnPath(from, routes, "/matches");

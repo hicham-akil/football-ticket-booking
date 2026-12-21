@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { date, money, enumLabel } from "../src/utils/formatters.js";
+import { date, money, enumLabel } from "../src/shared/lib/formatters.js";
 
 test("MAD amounts retain zero, cents, negative amounts and decimal strings", () => {
   for (const [amount, expected] of [

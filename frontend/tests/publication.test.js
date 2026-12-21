@@ -4,7 +4,7 @@ import {
   assignedStadium,
   publicationPayload,
   zoneError,
-} from "../src/utils/publication.js";
+} from "../src/features/admin/model/publication.js";
 
 const match = { stadiumName: "City Stadium", stadiumCity: "Rabat", stadiumCountry: "MA" };
 const stadium = { id: 7, name: "City Stadium", city: "Rabat", country: "MA" };

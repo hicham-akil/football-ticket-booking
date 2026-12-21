@@ -1,0 +1,36 @@
+import { FilterForm, FilterOptions } from "../../../shared/ui/Filters.jsx";
+import { matchName } from "../../../shared/lib/formatters.js";
+
+export function ResaleFilters({ search, setSearch, matches }) {
+  return (
+    <FilterForm params={search} setParams={setSearch}>
+      <FilterOptions
+        label="Match"
+        name="matchId"
+        value={search.get("matchId")}
+        state={matches}
+        optionLabel={matchName}
+      />
+      <label>
+        Minimum price (MAD)
+        <input
+          name="minPrice"
+          type="number"
+          min="0"
+          step=".01"
+          defaultValue={search.get("minPrice") || ""}
+        />
+      </label>
+      <label>
+        Maximum price (MAD)
+        <input
+          name="maxPrice"
+          type="number"
+          min="0"
+          step=".01"
+          defaultValue={search.get("maxPrice") || ""}
+        />
+      </label>
+    </FilterForm>
+  );
+}

@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resaleTicketId, canResellTicket } from "../src/utils/ticketResale.js";
+import {
+  resaleTicketId,
+  canResellTicket,
+} from "../src/features/tickets/model/ticketResale.js";
 
 const now = Date.parse("2026-12-21T10:00:00Z");
 const ticket = { id: 22, status: "VALID", kickoffAt: now + 1000, originalPrice: 100 };

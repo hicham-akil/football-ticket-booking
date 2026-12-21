@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { filterQuery, dayBoundary } from "../src/utils/filters.js";
+import { filterQuery, dayBoundary } from "../src/shared/lib/filters.js";
 
 const params = (s, resale) => filterQuery(new URLSearchParams(s), resale);
 
