@@ -1,9 +1,9 @@
-import { createPath, Navigate, useLocation } from "react-router-dom";
+import { createPath, Navigate, Outlet, useLocation } from "react-router-dom";
 import { LOGIN_ROUTE } from "./Routes.jsx";
 import { Unauthorized } from "../pages/Unauthorized.jsx";
 import { useAuth } from "../../features/auth/hooks/AuthContext.jsx";
 
-export function ProtectedRoute({ roles, children }) {
+export function ProtectedRoute({ roles }) {
   const { user, signedOutKey } = useAuth();
   const location = useLocation();
   return !user ? (
@@ -15,6 +15,6 @@ export function ProtectedRoute({ roles, children }) {
   ) : roles && !roles.includes(user.role) ? (
     <Unauthorized />
   ) : (
-    children
+    <Outlet />
   );
 }

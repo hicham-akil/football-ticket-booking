@@ -82,72 +82,27 @@ export function Router() {
         <Route path={MARKETPLACE_ROUTE} element={<Marketplace />} />
         <Route path={RESALE_DETAILS_ROUTE} element={<ResaleDetails />} />
         <Route path={LOGIN_ROUTE} element={<LoginRoute />} />
-        <Route
-          path={CART_ROUTE}
-          element={
-            <ProtectedRoute roles={["SUPPORTER"]}>
-              <Cart />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path={MY_ORDERS_ROUTE}
-          element={
-            <ProtectedRoute roles={["SUPPORTER"]}>
-              <MyOrders />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path={MY_TICKETS_ROUTE}
-          element={
-            <ProtectedRoute roles={["SUPPORTER"]}>
-              <MyTickets />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path={TICKET_DETAILS_ROUTE}
-          element={
-            <ProtectedRoute roles={["SUPPORTER"]}>
-              <TicketDetails />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path={MY_LISTINGS_ROUTE}
-          element={
-            <ProtectedRoute roles={["SUPPORTER"]}>
-              <MyListings />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path={PROFILE_ROUTE}
-          element={
-            <ProtectedRoute>
-              <Profile />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path={ADMIN_ROUTE}
-          element={
-            <ProtectedRoute roles={STAFF_ROLES}>
-              <AdminDashboard />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path={KPI_ROUTE}
-          element={
-            <ProtectedRoute roles={STAFF_ROLES}>
+        <Route element={<ProtectedRoute roles={["SUPPORTER"]} />}>
+          <Route path={CART_ROUTE} element={<Cart />} />
+          <Route path={MY_ORDERS_ROUTE} element={<MyOrders />} />
+          <Route path={MY_TICKETS_ROUTE} element={<MyTickets />} />
+          <Route path={TICKET_DETAILS_ROUTE} element={<TicketDetails />} />
+          <Route path={MY_LISTINGS_ROUTE} element={<MyListings />} />
+        </Route>
+        <Route element={<ProtectedRoute />}>
+          <Route path={PROFILE_ROUTE} element={<Profile />} />
+        </Route>
+        <Route element={<ProtectedRoute roles={STAFF_ROLES} />}>
+          <Route path={ADMIN_ROUTE} element={<AdminDashboard />} />
+          <Route
+            path={KPI_ROUTE}
+            element={
               <React.Suspense fallback={<p>Loading…</p>}>
                 <DashboardKPI />
               </React.Suspense>
-            </ProtectedRoute>
-          }
-        />
+            }
+          />
+        </Route>
         <Route path={NOT_FOUND_ROUTE} element={<NotFound />} />
       </Route>
     </Routes>
