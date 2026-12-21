@@ -1,4 +1,3 @@
-import React from "react";
 import { Outlet } from "react-router-dom";
 import { NavBar } from "../navigation/NavBar.jsx";
 
@@ -14,7 +13,7 @@ export function GlobalLayout() {
   return (
     <>
       <NavBar />
-      <main className="m-auto min-h-[80vh] max-w-[1320px] px-6 pt-[22px] pb-[30px] max-[761px]:px-3 max-[761px]:pb-[18px]">
+      <main className="m-auto min-h-[80vh] max-w-330 px-6 pt-5.5 pb-7.5 max-[761px]:px-3 max-[761px]:pb-[18px]">
         {warning && (
           <p role="alert">
             {warning}{" "}

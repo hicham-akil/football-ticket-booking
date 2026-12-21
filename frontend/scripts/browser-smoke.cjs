@@ -1,6 +1,7 @@
 const { chromium } = require("playwright");
 const { existsSync } = require("node:fs");
 const assert = require("node:assert/strict");
+
 const future = (minutes) =>
   new Date(Date.now() + minutes * 60000).toISOString().replace(/Z$/, "");
 const match = {
@@ -13,6 +14,7 @@ const match = {
   status: "TIMED",
   published: true,
 };
+
 const seats = [1, 2].map((id) => ({
   id,
   matchId: 1,
@@ -23,6 +25,7 @@ const seats = [1, 2].map((id) => ({
   price: 100,
   status: "AVAILABLE",
 }));
+
 let order = null,
   tickets = [],
   listing = null,
@@ -34,6 +37,7 @@ let order = null,
   checks = 0,
   offline = false,
   force401 = false;
+
 const pageOf = (content) => ({
   content,
   page: 0,
@@ -43,6 +47,7 @@ const pageOf = (content) => ({
   first: true,
   last: true,
 });
+
 const account = (email, role = "SUPPORTER") => ({
   id: 11,
   firstName: "Test",
@@ -52,6 +57,7 @@ const account = (email, role = "SUPPORTER") => ({
   accessToken: "fixture-access-" + ++seq,
   refreshToken: "fixture-refresh-" + seq,
 });
+
 (async () => {
   const { createServer } = await import("vite");
   // Use this checkout's source even when Docker occupies the usual dev port.

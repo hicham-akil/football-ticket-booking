@@ -1,7 +1,7 @@
 services:
   mysql:
     image: mysql:8.0
-    container_name: backend-mysql
+    container_name: mysql
     restart: unless-stopped
 
     environment:
@@ -30,10 +30,10 @@ services:
       retries: 20
   phpmyadmin:
     image: phpmyadmin:5.2-apache
-    container_name: football-phpmyadmin
+    container_name: phpmyadmin
     restart: unless-stopped
     environment:
-      PMA_HOST: backend-mysql
+      PMA_HOST: mysql
       PMA_PORT: 3306
       PMA_USER: backend_user
       PMA_PASSWORD: backend_pass
@@ -45,7 +45,7 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: football-backend
+    container_name: backend
     restart: unless-stopped
 
     ports:
@@ -69,7 +69,7 @@ services:
 
   redis:
     image: redis:7-alpine
-    container_name: backend-redis
+    container_name: redis
     restart: unless-stopped
     ports:
       - "${REDIS_PORT:-6379}:6379"
@@ -85,7 +85,7 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-    container_name: football-frontend
+    container_name: frontend
     restart: unless-stopped
 
     ports:
