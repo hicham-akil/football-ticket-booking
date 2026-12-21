@@ -17,12 +17,12 @@ async function start() {
       demo.isolateDemo();
       await demo.installDemo(params);
       const { Demo } = await import("./dev/DemoPreview.jsx");
-      container.classList.add("legacy-ui");
+
       root.render(<Demo />);
       return;
     }
   }
-  container.classList.add("legacy-ui");
+
   const { Application } = await import("./app/Application.jsx");
   root.render(<Application />);
 }

@@ -1,5 +1,4 @@
 import { filterQuery } from "../../../shared/lib/filters.js";
-import React from "react";
 import { Link, useSearchParams, generatePath } from "react-router-dom";
 import { RESALE_DETAILS_ROUTE } from "../../../app/routes/Routes.jsx";
 import { list } from "../../../shared/api/services.js";
@@ -30,6 +29,7 @@ export function Marketplace() {
       {error && <p role="alert">{error}</p>}
       <Status
         state={listingsState}
+        layout="grid"
         subject="listings"
         showStale
         empty={

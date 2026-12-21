@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { CART_ROUTE } from "../../../app/routes/Routes.jsx";
 import { useAuth } from "../../auth/hooks/AuthContext.jsx";
@@ -39,6 +39,7 @@ export function MyOrders() {
       />
       <Status
         state={ordersState}
+        layout="grid"
         subject="orders"
         showStale
         empty={

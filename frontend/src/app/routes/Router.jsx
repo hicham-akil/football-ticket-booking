@@ -1,3 +1,4 @@
+import { LoadingState } from "../../shared/ui/Status.jsx";
 import React from "react";
 import { Route, Routes, Navigate, useLocation } from "react-router-dom";
 import { returnPath } from "./returnPath.js";
@@ -97,7 +98,9 @@ export function Router() {
           <Route
             path={KPI_ROUTE}
             element={
-              <React.Suspense fallback={<p>Loading…</p>}>
+              <React.Suspense
+                fallback={<LoadingState subject="report" layout="detail" />}
+              >
                 <DashboardKPI />
               </React.Suspense>
             }

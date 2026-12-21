@@ -25,11 +25,13 @@ export function Teams() {
       </p>
       <Status
         state={teams}
+        layout="compact"
         subject="teams"
         empty="No teams are available for assignment."
       />
       <Status
         state={stadiums}
+        layout="compact"
         subject="stadiums"
         empty="Add a stadium before assigning a team."
       />

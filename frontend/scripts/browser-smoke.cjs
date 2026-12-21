@@ -765,7 +765,7 @@ const account = (email, role = "SUPPORTER") => ({
     assert.equal(registrations.length, 0);
     assert.equal(
       await phone.evaluate((el) => getComputedStyle(el).borderColor),
-      "rgb(252, 165, 165)",
+      "rgb(185, 28, 28)",
     );
     assert.equal((await phone.boundingBox()).height, 44);
     assert.equal((await submit.boundingBox()).height, 44);
@@ -779,7 +779,7 @@ const account = (email, role = "SUPPORTER") => ({
       assert.equal(await phone.evaluate((el) => el.validationMessage), "");
       assert.notEqual(
         await phone.evaluate((el) => getComputedStyle(el).borderColor),
-        "rgb(252, 165, 165)",
+        "rgb(185, 28, 28)",
       );
       await submit.click();
       await p.waitForURL(root + (value ? "cart" : "matches"));
@@ -802,7 +802,11 @@ const account = (email, role = "SUPPORTER") => ({
       const cards = document.querySelector("article").parentElement;
       return {
         lang: document.documentElement.lang,
-        background: getComputedStyle(document.body).backgroundColor,
+        background: getComputedStyle(document.querySelector(".fp-canvas"))
+          .backgroundColor,
+        wash: getComputedStyle(
+          document.querySelector(".fp-canvas"),
+        ).backgroundImage.includes("linear-gradient"),
         stadium: header.backgroundImage.includes("stadium.svg"),
         columns: getComputedStyle(cards).gridTemplateColumns.split(" ").length,
         nav: getComputedStyle(document.querySelector("nav")).position,
@@ -810,10 +814,11 @@ const account = (email, role = "SUPPORTER") => ({
     });
     assert.deepEqual(layout, {
       lang: "en",
-      background: "rgb(11, 11, 11)",
+      background: "rgb(255, 255, 255)",
+      wash: true,
       stadium: true,
       columns: width <= 520 ? 1 : width <= 900 ? 2 : 4,
-      nav: width <= 900 ? "static" : "sticky",
+      nav: "static",
     });
     await p.getByRole("link", { name: "Sign in" }).click();
     await p.getByLabel("Email", { exact: true }).fill("test@example.com");

@@ -1,6 +1,5 @@
 import { cardStyle } from "../../../shared/ui/card.jsx";
 import { StadiumHeader } from "../components/StadiumHeader.jsx";
-import React from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   MATCHES_ROUTE,
@@ -53,7 +52,7 @@ function MatchScreen({ id }) {
         ← All matches
       </Link>
 
-      <Status state={matchState} subject="match details" showStale />
+      <Status state={matchState} layout="detail" subject="match details" showStale />
       {match && (
         <>
           <StadiumHeader>
@@ -72,7 +71,7 @@ function MatchScreen({ id }) {
             </Link>
           </div>
           {matchState.data && !bookingOpen(matchState.data, now) && (
-            <p className="text-legacy-invalid">Booking is not open for this match.</p>
+            <p className="text-danger">Booking is not open for this match.</p>
           )}
           {held && (
             <p>
@@ -93,6 +92,7 @@ function MatchScreen({ id }) {
               <p>Green = available · Yellow = held · Red = sold · Blue = selected</p>
               <Status
                 state={seats}
+                layout="seats"
                 subject="seats"
                 empty="No seats were found in this stand."
               />

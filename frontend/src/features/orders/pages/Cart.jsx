@@ -1,5 +1,4 @@
 import { cardStyle } from "../../../shared/ui/card.jsx";
-import React from "react";
 import { Link, generatePath } from "react-router-dom";
 import { MATCH_DETAILS_ROUTE, MY_ORDERS_ROUTE } from "../../../app/routes/Routes.jsx";
 import { money } from "../../../shared/lib/formatters.js";
@@ -80,7 +79,7 @@ export function Cart() {
             <Button onClick={() => action.run(() => pay())}>Check order status</Button>
           )}
           {uncertain && !action.busy && !notice && (
-            <p className="text-legacy-invalid">
+            <p className="text-danger">
               Outcome unknown. Check your order status before trying again.{" "}
               <Link to={MY_ORDERS_ROUTE}>My orders</Link>
             </p>

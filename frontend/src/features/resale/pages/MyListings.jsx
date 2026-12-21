@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { Link, generatePath } from "react-router-dom";
 import { RESALE_DETAILS_ROUTE } from "../../../app/routes/Routes.jsx";
 import { useAuth } from "../../auth/hooks/AuthContext.jsx";
@@ -47,6 +47,7 @@ export function MyListings() {
       />
       <Status
         state={listingsState}
+        layout="grid"
         subject="your listings"
         showStale
         empty={filter ? "No listings match this status." : "You have no listings yet."}

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { MY_LISTINGS_ROUTE } from "../../../app/routes/Routes.jsx";
 import { list } from "../../../shared/api/services.js";
@@ -37,6 +37,7 @@ export function MyTickets() {
       />
       <Status
         state={ticketsState}
+        layout="grid"
         subject="tickets"
         showStale
         empty={filter ? "No tickets match this status." : "You have no tickets yet."}

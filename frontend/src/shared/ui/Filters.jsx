@@ -57,7 +57,12 @@ export function FilterOptions({
       {unavailable && value && <Input type="hidden" name={name} value={value} />}
       {(state.error || state.refreshing) && (
         <div className="order-last w-full">
-          <Status state={state} subject={label.toLowerCase() + " options"} showStale />
+          <Status
+            state={state}
+            layout="compact"
+            subject={label.toLowerCase() + " options"}
+            showStale
+          />
         </div>
       )}
     </>

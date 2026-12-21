@@ -4,7 +4,7 @@ import {
   saveSession,
   sessionGeneration,
 } from "../../../shared/api/axios.js";
-import React, { useState } from "react";
+import { useState } from "react";
 import { useData } from "../../../shared/hooks/useData.js";
 import { Feedback, Status } from "../../../shared/ui/Status.jsx";
 import { useAction } from "../../../shared/hooks/useAction.js";
@@ -19,7 +19,7 @@ export function Profile() {
   return (
     <section className={narrowCardStyle}>
       <h1>My profile</h1>
-      <Status state={profileState} subject="your profile" showStale />
+      <Status state={profileState} layout="detail" subject="your profile" showStale />
       {(profileState.data || profileState.stale) && (
         <ProfileForm
           profile={profileState.data ?? profileState.stale}

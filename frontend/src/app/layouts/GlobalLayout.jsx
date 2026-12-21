@@ -11,9 +11,12 @@ export function GlobalLayout() {
   const { warning, user } = useAuth();
   const retry = useAction();
   return (
-    <>
+    <div className="fp-canvas min-h-screen flex flex-col">
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:p-3">
+        Skip to content
+      </a>
       <NavBar />
-      <main className="m-auto min-h-[80vh] max-w-330 px-6 pt-5.5 pb-7.5 max-[761px]:px-3 max-[761px]:pb-[18px]">
+      <main id="main-content" tabIndex={-1} className="fp-shell flex-1 min-w-0">
         {warning && (
           <p role="alert">
             {warning}{" "}
@@ -29,9 +32,9 @@ export function GlobalLayout() {
         )}
         <Outlet />
       </main>
-      <footer className="mt-[25px] bg-legacy-footer p-[25px] text-center text-legacy-footer-text">
+      <footer className="mt-auto border-t border-divider p-6 text-meta text-center text-muted-foreground">
         FootPass · Official tickets · Simulated payment
       </footer>
-    </>
+    </div>
   );
 }

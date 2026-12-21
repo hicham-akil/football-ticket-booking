@@ -1,4 +1,3 @@
-import React from "react";
 import { Link, generatePath } from "react-router-dom";
 import { MATCH_DETAILS_ROUTE } from "../../../app/routes/Routes.jsx";
 import { date, enumLabel, matchName } from "../../../shared/lib/formatters.js";

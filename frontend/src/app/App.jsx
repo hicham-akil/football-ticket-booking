@@ -1,4 +1,3 @@
-import React from "react";
 import { Router } from "./routes/Router.jsx";
 import { BookingProvider } from "../features/orders/hooks/BookingContext.jsx";
 

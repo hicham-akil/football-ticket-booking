@@ -60,7 +60,7 @@ export function ResaleForm({ ticketId, listedTicket, loading, onClose, onPublish
     return (
       <section className={cardStyle}>
         {detail.loading || detail.error ? (
-          <Status state={detail} subject="ticket details" />
+          <Status state={detail} layout="detail" subject="ticket details" />
         ) : (
           <p role="alert">
             This ticket is unavailable for resale. Choose a valid ticket.
@@ -81,7 +81,7 @@ export function ResaleForm({ ticketId, listedTicket, loading, onClose, onPublish
         Ticket #{ticket.id} · {ticket.zoneName} · {ticket.seatRow}/{ticket.seatNumber}
       </p>
       <p>Maximum price: {money(ticket.originalPrice)}</p>
-      <Status state={match} subject="match details" />
+      <Status state={match} layout="detail" subject="match details" />
       {!match.loading && !match.error && !bookingOpen(match.data, now) && (
         <p role="alert">This match is unavailable for resale.</p>
       )}

@@ -36,7 +36,9 @@ function notify(message = "") {
 try {
   const saved = JSON.parse(sessionStorage.getItem(KEY) || "null");
   if (validSession(saved)) session = saved;
-} catch {}
+} catch {
+  // Storage can be unavailable. Continue without a restored session.
+}
 
 let refreshPromise = null,
   generation = 0;
@@ -52,7 +54,9 @@ export function saveSession(value, sameLogin = false, message = "") {
     value
       ? sessionStorage.setItem(KEY, JSON.stringify(value))
       : sessionStorage.removeItem(KEY);
-  } catch {}
+  } catch {
+    // Keep the in-memory session if browser storage is unavailable.
+  }
   notify(message);
 }
 

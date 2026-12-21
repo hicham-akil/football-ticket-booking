@@ -59,7 +59,7 @@ export function ResalePurchase({ id }) {
   return (
     <>
       <Link to={MARKETPLACE_ROUTE}>← Back to resale</Link>
-      <Status state={listingState} subject="listing details" />
+      <Status state={listingState} layout="detail" subject="listing details" />
       {listingState.error && attempt && action.error && (
         <p role="status">Outcome unknown. Refresh the listing before trying again.</p>
       )}

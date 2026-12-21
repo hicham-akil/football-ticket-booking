@@ -1,5 +1,5 @@
 import { cardStyle } from "../../../shared/ui/card.jsx";
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { models } from "powerbi-client";
 import { PowerBIEmbed } from "powerbi-client-react";
 import { useAuth } from "../../auth/hooks/AuthContext.jsx";
@@ -77,12 +77,12 @@ export default function DashboardKPI() {
   }, [config]);
   return (
     <section className="[&_li]:my-[0.6rem] [&_h1]:mb-2">
-      <p className="text-gold tracking-[0.15em] font-bold text-[0.8rem]">
+      <p className="text-brand tracking-[0.15em] font-bold text-[0.8rem]">
         FOOTPASS / BUSINESS INTELLIGENCE
       </p>
       <h1>KPI dashboard</h1>
       <p>Power BI report · Ticket sales and official resale analytics</p>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-3 my-6 [&>div]:my-0 [&>div]:text-gold">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-3 my-6 [&>div]:my-0 [&>div]:text-brand">
         {metrics.map((metric) => (
           <div className={cardStyle} key={metric}>
             {metric}
@@ -100,6 +100,7 @@ export default function DashboardKPI() {
         )}
         <Status
           state={{ loading, error, refresh: () => retry((n) => n + 1) }}
+          layout="detail"
           subject="report"
         />
         {config && (

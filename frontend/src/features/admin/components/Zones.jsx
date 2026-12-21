@@ -14,6 +14,7 @@ export function Zones() {
     <>
       <Status
         state={stadiums}
+        layout="compact"
         subject="stadiums"
         empty="Add a stadium before managing zones."
       />

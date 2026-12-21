@@ -41,8 +41,7 @@
 
 /* Temporary dark surfaces for screens pending migration. */
 @layer base {
-  .legacy-ui,
-  .fp-inverse {
+  :root {
     --fp-primary: var(--color-canvas);
     --fp-on-primary: var(--color-ink);
     --legacy-fixture-fill:
@@ -58,7 +57,7 @@
       linear-gradient(90deg, #0b0b0bc9, #0b0b0b55, #0b0b0bc9),
       linear-gradient(0deg, #0b0b0b, transparent 65%), url("/stadium.svg") center/cover;
     --legacy-info-fill: linear-gradient(140deg, #191919, #101010);
-    --fp-invalid: var(--color-legacy-invalid);
+
     --fp-focus: var(--color-canvas);
   }
   :root {
@@ -66,36 +65,12 @@
     --fp-focus: var(--color-ink);
     @apply font-sans text-ink bg-canvas scroll-smooth motion-reduce:scroll-auto;
   }
-  body:has(.legacy-ui) {
-    color-scheme: dark;
-    @apply bg-[#0b0b0b] text-[#f5f7fa];
-  }
-  .legacy-ui {
-    line-height: normal;
-  }
-  .legacy-ui :where(h1, h2, h3, p, ul, ol, li, em, strong) {
-    margin-block: revert;
-    font-size: revert;
-    font-weight: revert;
-  }
-  .legacy-ui :where(a) {
-    @apply text-gold;
-  }
-  .legacy-ui :where(label) {
+  .fp-canvas :where(label) {
     @apply my-2 grid min-w-0 gap-label text-meta font-medium;
   }
-  .legacy-ui {
-    --input: var(--color-subdued);
-    --background: var(--color-action);
-    --foreground: var(--color-canvas);
-    --primary: var(--color-canvas);
-    --primary-foreground: var(--color-ink);
-    --border: var(--color-line);
-    --card: var(--color-panel);
-    --card-foreground: var(--color-canvas);
-    --muted-foreground: var(--color-legacy-muted);
+  .fp-canvas :where(p) {
+    overflow-wrap: anywhere;
   }
-  /* Opt in by surface so current pages keep their native metrics and contrast. */
   .fp-canvas {
     --fp-primary: var(--color-action);
     --fp-on-primary: var(--color-canvas);
@@ -125,6 +100,7 @@
   }
 
   .fp-inverse {
+    --fp-focus: var(--color-canvas);
     color-scheme: dark;
     @apply bg-action text-canvas;
     background-image: var(--background-image-decision);

@@ -19,7 +19,7 @@ export function PublishForm({ match, onDone }) {
   return (
     <section className={cardStyle}>
       <h3>Publish {matchName(match)}</h3>
-      <Status state={stadiums} subject="stadiums" />
+      <Status state={stadiums} layout="compact" subject="stadiums" />
       {!stadiums.loading &&
         !stadiums.error &&
         (error ? (
@@ -95,7 +95,7 @@ function StadiumPrices({ stadium, match, onDone }) {
         Assigned stadium:{" "}
         {[stadium.name, stadium.city, stadium.country].filter(Boolean).join(" · ")}
       </p>
-      <Status state={zones} subject="stadium zones" />
+      <Status state={zones} layout="compact" subject="stadium zones" />
       {!zones.loading && !zones.error && error && <p role="alert">{error}</p>}
       {ready && (
         <form noValidate onSubmit={submit}>

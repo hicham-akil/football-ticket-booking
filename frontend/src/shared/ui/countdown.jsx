@@ -1,9 +1,9 @@
 import { Clock3 } from "lucide-react";
-import React, { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import { remaining } from "../lib/rules.js";
 
 export function Countdown({ expiry, onExpire }) {
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(Date.now);
   const notified = useRef(false);
   const n = remaining(expiry, now);
   useEffect(() => {

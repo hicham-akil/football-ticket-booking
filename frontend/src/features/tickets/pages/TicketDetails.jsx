@@ -1,4 +1,3 @@
-import React from "react";
 import { Link, useParams } from "react-router-dom";
 import { MY_TICKETS_ROUTE } from "../../../app/routes/Routes.jsx";
 import { useData } from "../../../shared/hooks/useData.js";
@@ -14,7 +13,7 @@ export function TicketDetails() {
   const ticket = ticketState.data ?? ticketState.stale;
   return (
     <>
-      <Status state={ticketState} subject="ticket details" showStale />
+      <Status state={ticketState} layout="detail" subject="ticket details" showStale />
       {ticketId && ticket?.id === ticketId ? (
         <TicketCard t={ticket} stale={!ticketState.data} />
       ) : (

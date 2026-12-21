@@ -1,6 +1,6 @@
 import { StadiumHeader } from "../components/StadiumHeader.jsx";
 import { filterQuery } from "../../../shared/lib/filters.js";
-import React, { useState } from "react";
+import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { list } from "../../../shared/api/services.js";
 import { useData } from "../../../shared/hooks/useData.js";

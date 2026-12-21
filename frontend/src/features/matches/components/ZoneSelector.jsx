@@ -10,6 +10,7 @@ export function ZoneSelector({ zones, selectedZone, busy, onChange }) {
       <h2>Stands</h2>
       <Status
         state={zones}
+        layout="compact"
         subject="stands"
         empty="No stands are available for this match."
       />

@@ -66,8 +66,8 @@ export function QRVerification() {
         <div
           className={
             outcome.accepted
-              ? "rounded-xl p-[18px] border border-solid border-available bg-legacy-approved"
-              : "rounded-xl p-[18px] border border-solid border-sold bg-legacy-declined"
+              ? "rounded-xl p-4.5 border border-solid border-available bg-legacy-approved"
+              : "rounded-xl p-4.5 border border-solid border-sold bg-legacy-declined"
           }
           role={outcome.accepted ? "status" : "alert"}
         >
