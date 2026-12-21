@@ -1,7 +1,9 @@
 @layer theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
+@import "./tokens.css";
 @import "tailwindcss/utilities.css" layer(utilities) source("../");
 
+/* Compatibility colors for the existing dark pages and seat grid. */
 @theme {
   --color-gold: #e5c45b;
   --color-muted: #a4a4a4;
@@ -15,13 +17,19 @@
 
 /* Keep native heading, paragraph and form metrics without a reset. */
 @layer base {
+  :root, .fp-inverse {
+    --fp-primary: var(--color-canvas);
+    --fp-on-primary: var(--color-ink);
+    --fp-invalid: #fca5a5;
+    --fp-focus: var(--color-canvas);
+  }
   :root {
     font-family: Inter, system-ui, sans-serif;
     font-synthesis: none;
     color-scheme: dark;
     @apply bg-[#0b0b0b] text-[#f5f7fa] scroll-smooth motion-reduce:scroll-auto;
   }
-  * {
+  *, ::before, ::after {
     box-sizing: border-box;
   }
   body {
@@ -31,19 +39,77 @@
     @apply text-gold no-underline;
   }
   label {
-    @apply my-2 grid gap-1.5 text-[14px] font-semibold;
+    @apply my-2 grid min-w-0 gap-label text-meta font-medium;
   }
   input,
   textarea,
   select {
     font: inherit;
-    @apply w-full rounded-lg border border-solid border-[#454545] bg-[#101010] p-3 text-white;
+    min-height: var(--fp-control-height);
+    font-size: var(--fp-entry-size);
+    @apply min-w-0 w-full rounded-control border border-solid border-subdued bg-action px-[11px] py-1.5 text-canvas;
+    @apply placeholder:text-muted disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  :is(input, textarea, select):is(:user-invalid, [aria-invalid="true"]) {
+    border-color: var(--fp-invalid);
+    box-shadow: inset 0 0 0 1px var(--fp-invalid);
   }
   button {
     font: inherit;
   }
-  :is(button, a, input):focus-visible {
-    outline: 3px solid #df9b22;
-    outline-offset: 3px;
+
+  /* Opt in by surface so current pages keep their native metrics and contrast. */
+  .fp-canvas {
+    --fp-primary: var(--color-action);
+    --fp-on-primary: var(--color-canvas);
+    --fp-invalid: var(--color-danger);
+    --fp-focus: var(--color-action);
+    color-scheme: light;
+    @apply font-sans text-body text-ink bg-canvas;
+    background-image: var(--background-image-wash);
+    background-size: 100% var(--fp-wash-height);
+    background-repeat: no-repeat;
+  }
+  .fp-canvas :where(h1, h2, h3) {
+    @apply font-bold leading-heading tracking-heading;
+    margin: 0 0 var(--spacing-grid);
+  }
+  .fp-canvas :where(h1) { @apply text-page; }
+  .fp-canvas :where(h2) { @apply text-section; }
+  .fp-canvas :where(h3) { @apply text-subsection; }
+  .fp-canvas :where(a) { color: inherit; }
+  .fp-canvas :where(input, textarea, select) {
+    @apply bg-canvas text-ink placeholder:text-subdued;
+  }
+  .fp-inverse {
+    color-scheme: dark;
+    @apply bg-action text-canvas;
+    background-image: var(--background-image-decision);
+  }
+
+  /* Selection changes such as seat availability must be visible immediately. */
+  :where(.fp-canvas, .fp-inverse) :where(a, button, input, textarea, select):not([aria-pressed]) {
+    transition-property: color, background-color, border-color, box-shadow;
+    transition-duration: var(--fp-duration);
+    transition-timing-function: var(--ease-feedback);
+  }
+  :focus-visible {
+    outline: var(--fp-focus-width) solid var(--fp-focus);
+    outline-offset: var(--fp-focus-offset);
+  }
+  @media (forced-colors: active) {
+    :focus-visible { outline-color: Highlight; }
+  }
+}
+
+@layer components {
+  .fp-shell {
+    width: 100%;
+    max-width: var(--container-shell);
+    margin-inline: auto;
+    padding-inline: var(--fp-gutter);
+  }
+  main.fp-shell {
+    padding-block: var(--fp-main-top) var(--fp-main-bottom);
   }
 }

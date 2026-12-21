@@ -21,7 +21,7 @@ npm ci
 npm run dev
 ```
 
-Vite proxies `/api` to http://localhost:8080 or `API_PROXY_TARGET`. Docker sets the target to http://backend:8080. If you use a different API origin, configure CORS and allow the `X-Refresh-Token` header on the server or use the proxy.
+Vite proxies `/api` to http://localhost:8080 or `API_PROXY_TARGET`. The default Docker build serves the production bundle with Nginx on port 5173, forwards `/api/` to the Compose service `backend:8080` and serves the SPA entry point for browser routes. Use HTTPS at the public ingress. For containerized Vite development, build the `development` target and join the backend's Docker network. Local `npm run dev` remains available. If you use a different API origin, configure CORS and allow the `X-Refresh-Token` header on the server or use the proxy.
 
 ## Frontend structure
 
@@ -40,7 +40,7 @@ Vite proxies `/api` to http://localhost:8080 or `API_PROXY_TARGET`. Docker sets 
 - The server enforces ticket limits from 1 to 10, with a default of 4. `MatchResponse` does not expose `maxTicketsPerUser`. Cancellation and resale eligibility use kickoff time, replacing the older 48-hour and 2-hour limits.
 - Supporters can manage profiles, view orders, cancel eligible orders, access eligible QR tickets, list tickets for resale, withdraw listings, reserve tickets and resume purchases. The form caps resale prices at the original price. The server must enforce prices, ownership, limits and transaction consistency.
 - Both staff roles manage stadiums, zones and team assignments and validate QR values by scanner or manual entry. There is no integrated camera. Administrators also manage users, competitions, publication, pricing, status and synchronization.
-- The original Power BI report is in `bi/`. See [Power BI integration](bi/INTEGRATION.md). The dashboard uses no simulated KPI data.
+- The original Power BI report is in `bi/`. Embedding requires a separately configured server endpoint. The dashboard uses no simulated KPI data.
 
 The client uses UTC timestamps and the browser clock. No server clock endpoint is provided. Check uncertain outcomes against order history before retrying. The forms display server errors and validation details.
 

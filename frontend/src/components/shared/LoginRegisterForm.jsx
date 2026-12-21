@@ -1,3 +1,4 @@
+import { phonePattern } from "../../utils/formFields.js";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { useAction } from "../../hooks/useAction.js";
 import { ActionError } from "./ActionError.jsx";
@@ -21,11 +22,11 @@ export function LoginRegisterForm({ register, setRegister }) {
           <>
             <label>
               First name
-              <input name="firstName" required />
+              <input name="firstName" maxLength={60} required />
             </label>
             <label>
               Last name
-              <input name="lastName" required />
+              <input name="lastName" maxLength={60} required />
             </label>
             <label>
               Phone (optional)
@@ -33,7 +34,7 @@ export function LoginRegisterForm({ register, setRegister }) {
                 name="phone"
                 type="tel"
                 placeholder="+212612345678"
-                pattern="[+][1-9][0-9]{1,14}"
+                pattern={phonePattern}
                 onInvalid={(event) => {
                   event.currentTarget.setCustomValidity(
                     "Enter + followed by 2 to 15 digits, starting with a nonzero digit. Example: +212612345678.",
@@ -46,7 +47,7 @@ export function LoginRegisterForm({ register, setRegister }) {
         )}
         <label>
           Email
-          <input name="email" type="email" autoComplete="email" required />
+          <input name="email" maxLength={120} type="email" autoComplete="email" required />
         </label>
         <label>
           Password
@@ -59,7 +60,7 @@ export function LoginRegisterForm({ register, setRegister }) {
             required
           />
         </label>
-        <Button disabled={a.busy}>
+        <Button busy={a.busy}>
           {a.busy ? "Please wait…" : "Continue"}
         </Button>
       </form>

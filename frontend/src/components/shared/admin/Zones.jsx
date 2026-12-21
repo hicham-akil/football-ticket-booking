@@ -11,10 +11,10 @@ export function Zones() {
   
   return (
     <>
-      <Status state={stadiums} />
+      <Status state={stadiums} subject="stadiums" empty="Add a stadium before managing zones." />
       <label>
         Stadium
-        <select value={id} onChange={(e) => setId(e.target.value)}>
+        <select disabled={!list(stadiums.data).length} value={id} onChange={(e) => setId(e.target.value)}>
           <option value="">Select</option>
           {list(stadiums.data).map((s) => (
             <option key={s.id} value={s.id}>

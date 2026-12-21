@@ -1,8 +1,9 @@
+import { fieldLimit, phonePattern, resourceValues } from "../../../utils/formFields.js";
 import { cardStyle, listingStyle } from "../../ui/card.js";
 import { useState } from "react";
 import { list } from "../../../utils/services.js";
 import { useData } from "../../../hooks/useData.js";
-import { Status } from "../Status.jsx";
+import { Feedback, Status } from "../Status.jsx";
 import { useAction } from "../../../hooks/useAction.js";
 import { Pagination } from "../../ui/pagination.jsx";
 import { ActionError } from "../ActionError.jsx";
@@ -44,43 +45,55 @@ export function ResourceManager({ resource, parentId }) {
   const s = useData(resourcesPath(resource, parentId, page));
   const a = useAction();
   const [notice, setNotice] = useState("");
+  const current = editing && list(s.data).find((record) => record.id === editing.id);
+  const changed = editing && s.data && (!current || fields[resource].some(([key]) =>
+    current[key] !== editing[key],
+  ));
+  const [version, setVersion] = useState(0);
+  function edit(value) {
+    setEditing(value);
+    setVersion((n) => n + 1);
+    setNotice("");
+    a.setError("");
+  }
   async function submit(e) {
     e.preventDefault();
-    const d = Object.fromEntries(new FormData(e.currentTarget));
-    for (const [k, , type] of fields[resource]) {
-      if (type === "number") d[k] = Number(d[k]);
-      if (k === "password" && !d[k]) delete d[k];
-      if (d[k] === "") delete d[k];
-    }
+    setNotice("");
+    if (changed || !s.data) return;
     const id = editing?.id;
+    const d = resourceValues(new FormData(e.currentTarget), resource, !!id);
     a.run(async () => {
       await saveResource(resource, parentId, id, d);
       setEditing(null);
+      setVersion((n) => n + 1);
       setNotice("Changes saved.");
       s.refresh();
     });
   }
   return (
     <section className={cardStyle}>
-      <Status state={s} />
+      <Status state={s} subject={resource} showStale empty="No records on this page." />
       <ActionError action={a} />
-      {notice && <p role="status">{notice}</p>}
-      {list(s.data).map((v) => (
+      <Feedback tone="success">{notice}</Feedback>
+      {list(s.data ?? s.stale).map((v) => (
         <article className={listingStyle} key={v.id}>
           <span>
             #{v.id} · {v.name || [v.firstName, v.lastName].join(" ")}{" "}
             {v.email ? " · " + v.email : ""} {v.role ? " · " + v.role : ""}
           </span>
-          <Button disabled={a.busy} onClick={() => setEditing(v)}>
+          <Button disabled={a.busy || !s.data} onClick={() => edit(v)}>
             Edit
           </Button>
           <Button
             secondary
-            disabled={a.busy}
+            disabled={a.busy || !s.data}
             onClick={() => {
               if (confirm("Delete this item?"))
                 a.run(async () => {
+                  setNotice("");
                   await deleteResource(resource, v.id);
+                  setNotice("Record deleted.");
+                  if (editing?.id === v.id) setEditing(null);
                   s.refresh();
                 });
             }}
@@ -89,8 +102,12 @@ export function ResourceManager({ resource, parentId }) {
           </Button>
         </article>
       ))}
-      <Pagination data={s.data} page={page} setPage={setPage} />
-      <form key={editing?.id || "create"} onSubmit={submit}>
+      <Pagination data={s.data} page={page} disabled={a.busy} setPage={(next) => {
+        edit(null);
+        setPage(next);
+      }} />
+      {changed && <p role="alert">This record changed. Select Edit again to load its current values.</p>}
+      <form key={(editing?.id ?? "create") + "-" + version} onSubmit={submit} onChange={() => setNotice("")}>
         <h3>{editing ? "Edit" : "Create"}</h3>
         {fields[resource].map(
           ([name, label, type = "text", required = true, max]) => (
@@ -113,15 +130,17 @@ export function ResourceManager({ resource, parentId }) {
                   min={type === "number" ? 1 : undefined}
                   step={type === "number" ? 1 : undefined}
                   minLength={name === "password" ? 8 : undefined}
-                  maxLength={name === "password" ? 72 : max}
+                  maxLength={max ?? fieldLimit(resource, name)}
+                  pattern={name === "phone" ? phonePattern : undefined}
+                  title={name === "phone" ? "Use international format, for example +212612345678" : undefined}
                 />
               )}
             </label>
           ),
         )}
-        <Button disabled={a.busy}>Save</Button>
+        <Button disabled={a.busy || !s.data || !!changed}>Save</Button>
         {editing && (
-          <Button type="button" secondary onClick={() => setEditing(null)}>
+          <Button type="button" secondary disabled={a.busy} onClick={() => edit(null)}>
             New item
           </Button>
         )}

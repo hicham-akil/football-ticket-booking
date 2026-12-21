@@ -7,7 +7,7 @@ import {
 import { useAuth } from "../../../context/AuthContext.jsx";
 import { useData } from "../../../hooks/useData.js";
 import { useNow } from "../../../hooks/useNow.js";
-import { Status } from "../Status.jsx";
+import { Feedback, Status } from "../Status.jsx";
 import { useAction } from "../../../hooks/useAction.js";
 import { Countdown } from "../../ui/countdown.jsx";
 import { ActionError } from "../ActionError.jsx";
@@ -62,7 +62,7 @@ export function ResalePurchase({ id }) {
   return (
     <>
       <Link to={MARKETPLACE_ROUTE}>← Back to resale</Link>
-      <Status state={s} />
+      <Status state={s} subject="listing details" />
       {s.error && attempt && a.error && (
         <p role="status">Outcome unknown. Refresh the listing before trying again.</p>
       )}
@@ -70,7 +70,7 @@ export function ResalePurchase({ id }) {
         <p role="alert">Listing unavailable. Check the resale marketplace.</p>
       )}
       {sameAttempt && <ActionError action={a} />}
-      {purchased && <p role="status">Purchase confirmed. Check your tickets.</p>}
+      {purchased && <Feedback tone="success">Purchase confirmed. Check your tickets.</Feedback>}
       {declined && (
         <p role="status">Payment declined. Check your reservation.</p>
       )}

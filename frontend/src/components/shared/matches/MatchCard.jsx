@@ -4,15 +4,16 @@ import { MATCH_DETAILS_ROUTE } from "../../../routes/Routes.jsx";
 import { date, matchName } from "../../../utils/formatters.js";
 import { MatchTeams } from "./MatchTeams.jsx";
 import { bookingOpen } from "../../../utils/rules.js";
+import { cardLabelStyle, surface } from "../../ui/card.js";
 import { buttonStyle } from "../../ui/button.jsx";
 
 export function MatchCard({ match }) {
   return (
-    <article className="rounded-2xl border border-solid border-line bg-panel my-3 overflow-hidden p-[18px] [&_h2]:text-[21px] [&_h2]:leading-[1.25] [&_p]:text-muted [&_p]:text-[14px]">
+    <article className={`${surface} my-3 overflow-hidden p-[18px] [&_h2]:text-[21px] [&_h2]:leading-[1.25] [&_p]:text-muted [&_p]:text-[14px]`}>
       <div className="-mx-[18px] -mt-[18px] mb-[18px] flex h-[145px] items-center justify-center gap-[15px] text-white [background:linear-gradient(120deg,#161616bb,#5b482c66),url('/stadium.svg')_center/cover] [&_span]:text-[42px]">
         <MatchTeams match={match} />
       </div>
-      <span className="text-[12px] text-gold font-extrabold tracking-[0.7px]">
+      <span className={cardLabelStyle}>
         {match.competitionName}
       </span>
       <h2>{matchName(match)}</h2>

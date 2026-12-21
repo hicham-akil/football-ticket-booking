@@ -11,15 +11,14 @@ export function TicketDetails() {
   const { id } = useParams();
   const ticketId = resaleTicketId([id]);
   const s = useData(ticketId ? ticketPath(ticketId) : null, { poll: 5000 });
+  const ticket = s.data ?? s.stale;
   return (
     <>
-      <Status state={s} />
-      {!s.loading && !s.error && (
-        ticketId && s.data?.id === ticketId ? (
-          <TicketCard t={s.data} />
-        ) : (
-          <p role="alert">Ticket unavailable. <Link to={MY_TICKETS_ROUTE}>My tickets</Link></p>
-        )
+      <Status state={s} subject="ticket details" showStale />
+      {ticketId && ticket?.id === ticketId ? (
+        <TicketCard t={ticket} stale={!s.data} />
+      ) : !s.loading && !s.error && (
+        <p role="alert">Ticket unavailable. <Link to={MY_TICKETS_ROUTE}>My tickets</Link></p>
       )}
     </>
   );

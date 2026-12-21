@@ -1,3 +1,4 @@
+import { filterQuery } from "../../utils/filters.js";
 import React from "react";
 import { Link, useSearchParams, generatePath } from "react-router-dom";
 import { RESALE_DETAILS_ROUTE } from "../../routes/Routes.jsx";
@@ -13,12 +14,8 @@ import { buttonStyle } from "../../components/ui/button.jsx";
 
 export function Marketplace() {
   const [search, setSearch] = useSearchParams();
-  const page = Number(search.get("page") || 0);
-  const q = new URLSearchParams(search);
-  q.set("status", "ACTIVE");
-  q.set("size", "12");
-  q.set("page", page);
-  const s = useData(resalePath(q), { poll: 5000, publicOnly: true });
+  const { page, query, error } = filterQuery(search, true);
+  const s = useData(error ? null : resalePath(query), { poll: 5000, publicOnly: true });
   const matches = useData(matchesPath("published=true"), {
     all: true,
     publicOnly: true,
@@ -27,9 +24,17 @@ export function Marketplace() {
     <>
       <h1>Official resale</h1>
       <ResaleFilters search={search} setSearch={setSearch} matches={matches} />
-      <Status state={s} />
+      {error && <p role="alert">{error}</p>}
+      <Status
+        state={s}
+        subject="listings"
+        showStale
+        empty={["matchId", "minPrice", "maxPrice"].some((key) => search.get(key))
+          ? "No listings match these filters. Try another match or price range."
+          : "No tickets are listed for resale."}
+      />
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-4">
-        {list(s.data).map((v) => (
+        {list(s.data ?? s.stale).map((v) => (
           <Listing v={v} key={v.id}>
             <Link
               className={buttonStyle(false, "card")}
@@ -40,9 +45,6 @@ export function Marketplace() {
           </Listing>
         ))}
       </div>
-      {!s.loading && !s.error && !list(s.data).length && (
-        <p>No listings available.</p>
-      )}
       <Pagination
         data={s.data}
         page={page}

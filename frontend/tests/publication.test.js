@@ -59,9 +59,18 @@ test("stale, missing, duplicate and invalid price fields cannot be submitted", (
   assert.throws(() => publicationPayload(7, [north, south], form));
   form.delete("zone-22");
   assert.throws(() => publicationPayload(7, [north, south], form));
-  for (const cap of ["", "0", "1.5", "11"]) {
+  for (const cap of ["invalid", "0", "1.5", "11"]) {
     const input = prices();
     input.set("cap", cap);
     assert.throws(() => publicationPayload(7, [north, south], input));
   }
+});
+
+test("free admission and an unchanged limit omit the optional cap", () => {
+  const form = prices();
+  form.set("zone-21", "0.00");
+  form.set("cap", "");
+  assert.deepEqual(publicationPayload(7, [north, south], form), {
+    zonePrices: [{ zoneId: 21, price: 0 }, { zoneId: 22, price: 100 }],
+  });
 });

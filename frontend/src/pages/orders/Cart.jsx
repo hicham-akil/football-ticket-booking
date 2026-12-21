@@ -14,6 +14,7 @@ import { money } from "../../utils/formatters.js";
 import { useAction } from "../../hooks/useAction.js";
 import { Countdown } from "../../components/ui/countdown.jsx";
 import { ActionError } from "../../components/shared/ActionError.jsx";
+import { Feedback } from "../../components/shared/Status.jsx";
 import { remaining, orderExpiry, sumPrices } from "../../utils/rules.js";
 import { unlockSeats } from "../../utils/services/matchService.js";
 import {
@@ -133,7 +134,7 @@ export function Cart() {
   return (
     <section className={cardStyle}>
       <h1>My cart</h1>
-      {notice && <p role="status">{notice}</p>}
+      <Feedback>{notice}</Feedback>
       {booking ? (
         <>
           {secondsLeft === null ? (
@@ -189,7 +190,7 @@ export function Cart() {
                 setBooking(null);
             }}>Clear unverified cart</Button>
           )}
-          {order && a.busy && <p role="status">Checking…</p>}
+          {order && a.busy && <Feedback>Checking order status…</Feedback>}
           {order && !a.busy && (uncertain || secondsLeft === null) && (
             <Button onClick={() => a.run(() => pay())}>
               Check order status
@@ -219,7 +220,7 @@ export function Cart() {
           )}
         </>
       ) : (
-        <p>No active reservation.</p>
+        <Feedback>No active reservation.</Feedback>
       )}
       <ActionError action={a} />
       <div className="flex flex-wrap items-center gap-3">

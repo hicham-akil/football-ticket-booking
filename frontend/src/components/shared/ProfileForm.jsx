@@ -1,11 +1,14 @@
+import { phonePattern } from "../../utils/formFields.js";
 import { Button } from "../ui/button.jsx";
 
-export function ProfileForm({ profile, busy, onSave }) {
+export function ProfileForm({ profile, busy, disabled, onSave, onChange }) {
   return (
     <form
       key={profile.updatedAt}
+      onChange={onChange}
       onSubmit={(e) => {
         e.preventDefault();
+        if (disabled || busy) return;
         const d = Object.fromEntries(new FormData(e.currentTarget));
         if (!d.password) delete d.password;
         onSave(d);
@@ -13,11 +16,11 @@ export function ProfileForm({ profile, busy, onSave }) {
     >
       <label>
         First name
-        <input name="firstName" defaultValue={profile.firstName} required />
+        <input name="firstName" maxLength={60} defaultValue={profile.firstName} required />
       </label>
       <label>
         Last name
-        <input name="lastName" defaultValue={profile.lastName} required />
+        <input name="lastName" maxLength={60} defaultValue={profile.lastName} required />
       </label>
       <label>
         Email
@@ -25,7 +28,7 @@ export function ProfileForm({ profile, busy, onSave }) {
       </label>
       <label>
         Phone
-        <input name="phone" type="tel" defaultValue={profile.phone || ""} />
+        <input name="phone" type="tel" pattern={phonePattern} title="Use international format, for example +212612345678" defaultValue={profile.phone || ""} />
       </label>
       <label>
         New password (optional)
@@ -37,7 +40,7 @@ export function ProfileForm({ profile, busy, onSave }) {
           autoComplete="new-password"
         />
       </label>
-      <Button disabled={busy}>Save</Button>
+      <Button busy={busy} disabled={disabled}>Save</Button>
     </form>
   );
 }

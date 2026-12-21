@@ -7,7 +7,7 @@ import {
   reportEndpoint,
   getReport,
 } from "../../utils/services/adminService.js";
-import { Button } from "../../components/ui/button.jsx";
+import { Status } from "../../components/shared/Status.jsx";
 
 const pages = [
   "Overview",
@@ -101,15 +101,7 @@ export default function DashboardKPI() {
             integration before enabling this report.
           </p>
         )}
-        {loading && <p role="status">Loading report…</p>}
-        {error && (
-          <>
-            <p role="alert" className="text-[#fca5a5]">
-              {error}
-            </p>
-            <Button onClick={() => retry((n) => n + 1)}>Try again</Button>
-          </>
-        )}
+        <Status state={{ loading, error, refresh: () => retry((n) => n + 1) }} subject="report" />
         {config && (
           <PowerBIEmbed
             cssClassName="w-full h-[min(80vh,900px)] min-h-[480px] bg-panel [&_iframe]:size-full [&_iframe]:border-0"

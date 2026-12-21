@@ -11,7 +11,9 @@ export const ordersPath = (page, filter, payment) =>
 export const orderPath = (id) => "/orders/" + id;
 
 export const getOrder = (id) => get(orderPath(id));
+
 export const orderHistory = () => allPages("/orders");
+
 export const ownedTickets = (matchId) => allPages("/tickets/me", { params: { matchId } });
 
 export const createOrder = (data) => post("/orders", data);

@@ -1,4 +1,4 @@
-import { ticketStyle } from "../../ui/card.js";
+import { cardLabelStyle, ticketStyle } from "../../ui/card.js";
 import { Link, generatePath, useNavigate } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { MY_TICKETS_ROUTE, TICKET_DETAILS_ROUTE } from "../../../routes/Routes.jsx";
@@ -9,13 +9,13 @@ import { qrOK } from "../../../utils/rules.js";
 import { canResellTicket, validTicketId } from "../../../utils/ticketResale.js";
 import { Button } from "../../ui/button.jsx";
 
-export function TicketCard({ t }) {
+export function TicketCard({ t, stale = false }) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const now = useNow();
   return (
     <article className={ticketStyle}>
-      <span className="text-[12px] text-gold font-extrabold tracking-[0.7px]">
+      <span className={cardLabelStyle}>
         {t.status}
       </span>
       <h2>{matchName(t)}</h2>
@@ -34,14 +34,14 @@ export function TicketCard({ t }) {
           Ticket details
         </Link>
       )}
-      {qrOK(t) ? (
+      {stale ? <p>Refresh to verify this QR code.</p> : qrOK(t) ? (
         <div className="w-fit bg-white text-[#111] p-3 border border-solid border-[#ddd]">
           <QRCodeSVG value={t.qrToken} size={150} />
         </div>
       ) : (
         <p>The QR code is unavailable for this ticket status.</p>
       )}
-      {canResellTicket(t, t.id, now) && (
+      {!stale && canResellTicket(t, t.id, now) && (
         <Button onClick={() => navigate(MY_TICKETS_ROUTE + "?resell=" + t.id)}>
           Resell
         </Button>

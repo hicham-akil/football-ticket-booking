@@ -10,6 +10,7 @@ export function SignInLink({ children, className, selection }) {
     <Link
       className={className}
       to={LOGIN_ROUTE}
+      aria-current={onLogin ? "page" : undefined}
       replace={contextual}
       state={contextual ? state : null}
     >
