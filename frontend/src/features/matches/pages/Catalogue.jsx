@@ -1,3 +1,4 @@
+import { STAFF_ROLES, useAuth } from "../../auth/hooks/AuthContext.jsx";
 import { useState } from "react";
 import { Link, generatePath, useSearchParams } from "react-router-dom";
 import { MATCH_DETAILS_ROUTE } from "../../../app/routes/Routes.jsx";
@@ -22,6 +23,7 @@ const benefits = [
   ["Official resale", "List your ticket at or below its original price."],
 ];
 function DiscoveryHero({ match, loading }) {
+  const { user } = useAuth();
   return (
     <header className="mb-section grid items-center gap-8 rounded-hero bg-discovery p-6 min-[801px]:grid-cols-[1fr_minmax(340px,440px)] min-[801px]:p-12">
       <div>
@@ -45,7 +47,7 @@ function DiscoveryHero({ match, loading }) {
             className={buttonVariants({ variant: "inverse" })}
             to={generatePath(MATCH_DETAILS_ROUTE, { id: match.id })}
           >
-            Reserve now
+            {STAFF_ROLES.includes(user?.role) ? "View match" : "Reserve now"}
           </Link>
         </div>
       ) : (

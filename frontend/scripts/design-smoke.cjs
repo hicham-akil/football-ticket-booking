@@ -191,9 +191,25 @@ async function check() {
       assert.equal(await from.inputValue(), "");
       const nav = page.getByRole("navigation", { name: "Main" });
       const toggle = nav.getByRole("button", { name: "Menu" });
-      if (await toggle.isVisible()) await toggle.press("Enter");
+      if (await toggle.isVisible()) {
+        const drawer = nav.getByRole("dialog", { name: "Navigation" });
+        await toggle.press("Enter");
+        await drawer.waitFor();
+        assert(
+          await drawer.evaluate(
+            (el) => el.matches(":modal") && el.contains(document.activeElement),
+          ),
+        );
+        await page.keyboard.press("Escape");
+        await drawer.waitFor({ state: "hidden" });
+        assert(await toggle.evaluate((el) => document.activeElement === el));
+        await toggle.press("Enter");
+        await drawer.waitFor();
+        await capture("drawer");
+      }
       const resale = nav.getByRole("link", { name: "Resale", exact: true });
       await resale.press("Enter");
+      await nav.locator("dialog").waitFor({ state: "detached" });
       await nav
         .locator('a[aria-current="page"][title="Resale"]')
         .waitFor({ state: "attached" });
@@ -220,6 +236,28 @@ async function check() {
         .getByTestId("selection-summary")
         .getByText("0 seats", { exact: true })
         .waitFor();
+      for (const role of ["ADMIN", "MANAGEMENT"]) {
+        await page.goto(url + "/matches/1?demo=1&role=" + role);
+        await page.getByTestId("selection-summary").waitFor();
+        assert.equal(
+          await page.getByText(/Sign in as a supporter|Reserve seats/).count(),
+          0,
+        );
+      }
+      await page.goto(url + "/login?demo=1&role=GUEST");
+      for (const mode of ["login", "register"]) {
+        if (mode === "register")
+          await page.getByRole("button", { name: "Create an account" }).click();
+        await page.getByLabel("Email", { exact: true }).waitFor();
+        const artwork = page.locator("main aside img");
+        await artwork.evaluate((el) => el.decode());
+        assert.equal(
+          await artwork.getAttribute("src"),
+          mode === "login" ? "/auth.svg" : "/auth-register.svg",
+        );
+        assert.equal(await artwork.isVisible(), width > 800);
+        await capture(mode);
+      }
       await page.goto(url + "/ui-kit");
       assert.equal(
         await page.evaluate(() => sessionStorage.getItem("footpass.session.v2")),

@@ -211,14 +211,14 @@ function MatchScreen({ id }) {
                 >
                   Reserve seats
                 </Button>
-              ) : (
+              ) : !auth.user ? (
                 <SignInLink
                   className={buttonVariants({ variant: "inverse" })}
                   selection={{ matchId: Number(id), zone: selectedZoneId, picks }}
                 >
                   Sign in as a supporter
                 </SignInLink>
-              )}
+              ) : null}
             </SummaryCard>
           </div>
         </>

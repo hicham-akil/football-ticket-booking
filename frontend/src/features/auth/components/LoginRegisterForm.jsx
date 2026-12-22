@@ -12,6 +12,7 @@ export function LoginRegisterForm({ register, setRegister }) {
     <>
       <form
         key={register}
+        className="grid grid-cols-2 gap-3 [&>label]:m-0 [&_input]:h-touch"
         onSubmit={(e) => {
           e.preventDefault();
           const data = Object.fromEntries(new FormData(e.currentTarget));
@@ -29,7 +30,7 @@ export function LoginRegisterForm({ register, setRegister }) {
               Last name
               <Input name="lastName" maxLength={60} required />
             </label>
-            <label>
+            <label className="col-span-full">
               Phone (optional)
               <Input
                 name="phone"
@@ -46,7 +47,7 @@ export function LoginRegisterForm({ register, setRegister }) {
             </label>
           </>
         )}
-        <label>
+        <label className="col-span-full">
           Email
           <Input
             name="email"
@@ -56,7 +57,7 @@ export function LoginRegisterForm({ register, setRegister }) {
             required
           />
         </label>
-        <label>
+        <label className="col-span-full">
           Password
           <Input
             name="password"
@@ -67,12 +68,17 @@ export function LoginRegisterForm({ register, setRegister }) {
             required
           />
         </label>
-        <Button busy={action.busy} loadingLabel="Please wait…">
+        <Button
+          className="col-span-full mt-2 h-touch"
+          busy={action.busy}
+          loadingLabel="Please wait…"
+        >
           Continue
         </Button>
       </form>
       <ActionError action={action} />
       <Button
+        className="mt-2 h-touch w-full border-divider"
         secondary
         disabled={action.busy}
         onClick={() => {
