@@ -77,6 +77,20 @@ async function check() {
         "",
       );
       const combo = page.getByRole("combobox", { name: "Competition" });
+      const metrics = (el) => {
+        const style = getComputedStyle(el);
+        return [
+          style.borderColor,
+          style.borderRadius,
+          style.backgroundColor,
+          style.fontSize,
+          style.paddingLeft,
+        ];
+      };
+      assert.deepEqual(
+        await page.locator("#team").evaluate(metrics),
+        await combo.evaluate(metrics),
+      );
       const competition = () =>
         page.locator("form").evaluate((el) => new FormData(el).get("competition"));
       await combo.press("Enter");
@@ -156,6 +170,16 @@ async function check() {
           .waitFor();
         await capture("demo-" + state);
       }
+      const nav = page.getByRole("navigation", { name: "Main" });
+      const toggle = nav.getByRole("button", { name: "Menu" });
+      if (await toggle.isVisible()) await toggle.press("Enter");
+      const resale = nav.getByRole("link", { name: "Resale", exact: true });
+      await resale.press("Enter");
+      await nav
+        .locator('a[aria-current="page"][title="Resale"]')
+        .waitFor({ state: "attached" });
+      if (await toggle.isVisible())
+        await nav.locator('button[aria-expanded="false"]').waitFor();
       await page.goto(url + "/matches/1?demo=1");
       const zone = page.locator('[data-zone="2"]');
       const east = page.getByRole("button", { name: /East.*MAD/ });

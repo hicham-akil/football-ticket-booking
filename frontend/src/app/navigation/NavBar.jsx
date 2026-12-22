@@ -10,7 +10,6 @@ import { SignInLink } from "../../features/auth/components/SignInLink.jsx";
 
 export function NavBar() {
   const { user } = useAuth();
-  const location = useLocation();
   return (
     <nav
       aria-label="Main"
@@ -19,25 +18,27 @@ export function NavBar() {
       <Link to={HOME_ROUTE} className="text-wordmark font-extrabold tracking-wordmark">
         Foot<span className="text-brand">Pass</span>
       </Link>
-      <MenuPanel key={location.key + ":" + user?.role} user={user} />
+      <MenuPanel key={user?.role} user={user} />
     </nav>
   );
 }
 function MenuPanel({ user }) {
-  const [expanded, setExpanded] = useState(false);
+  const location = useLocation();
+  const [openedAt, setOpenedAt] = useState(null);
+  const expanded = openedAt === location;
   const toggle = useRef(null);
   const Icon = expanded ? X : Menu;
   return (
     <div
-      className="flex flex-wrap items-center gap-0.5 rounded-panel border border-divider bg-canvas p-1 max-[901px]:w-full"
+      className="flex flex-wrap items-center gap-1 rounded-panel border border-divider bg-canvas p-1 max-[901px]:w-full"
       onKeyDown={(event) => {
         if (event.key === "Escape" && expanded) {
-          setExpanded(false);
+          setOpenedAt(null);
           toggle.current.focus();
         }
       }}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setExpanded(false);
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpenedAt(null);
       }}
     >
       <Button
@@ -46,7 +47,7 @@ function MenuPanel({ user }) {
         variant="ghost"
         aria-controls="main-links"
         aria-expanded={expanded}
-        onClick={() => setExpanded(!expanded)}
+        onClick={() => setOpenedAt(expanded ? null : location)}
         className="hidden max-[901px]:inline-flex mr-auto"
       >
         <Icon aria-hidden="true" />
@@ -55,7 +56,7 @@ function MenuPanel({ user }) {
       <div
         id="main-links"
         className={
-          "flex flex-wrap gap-0.5 max-[901px]:order-last max-[901px]:w-full max-[901px]:grid-cols-2 " +
+          "flex flex-wrap gap-1 max-[901px]:order-last max-[901px]:w-full max-[901px]:grid-cols-2 " +
           (expanded ? "max-[901px]:grid" : "max-[901px]:hidden")
         }
       >

@@ -5,7 +5,7 @@ import { ChevronDown } from "lucide-react";
 import { cn } from "../lib/utils.js";
 
 export const controlStyle =
-  "w-full min-w-0 rounded-control border border-input bg-background px-[11px] text-foreground text-(length:--fp-entry-size) min-h-(--fp-control-height) placeholder:text-muted-foreground disabled:opacity-60 disabled:cursor-not-allowed user-invalid:border-(--fp-invalid) user-invalid:ring-2 user-invalid:ring-danger/20 aria-invalid:border-(--fp-invalid) aria-invalid:ring-2 aria-invalid:ring-danger/20";
+  "w-full min-w-0 rounded-control border border-divider hover:border-subdued disabled:hover:border-divider focus:border-ink bg-background px-[11px] text-foreground text-(length:--fp-entry-size) min-h-(--fp-control-height) placeholder:text-muted-foreground disabled:opacity-60 disabled:cursor-not-allowed user-invalid:border-(--fp-invalid)! user-invalid:ring-2 user-invalid:ring-danger/20 aria-invalid:border-(--fp-invalid)! aria-invalid:ring-2 aria-invalid:ring-danger/20";
 
 export const Input = forwardRef(function Input({ className, ...props }, ref) {
   return (
@@ -32,7 +32,7 @@ export const NativeSelect = forwardRef(function NativeSelect(
       <ChevronDown
         aria-hidden="true"
         size={16}
-        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2"
+        className="pointer-events-none absolute text-ink-soft right-3 top-1/2 -translate-y-1/2"
       />
     </span>
   );

@@ -1,3 +1,4 @@
+import { motion, useReducedMotion } from "motion/react";
 import {
   Trophy,
   ArrowLeftRight,
@@ -27,6 +28,8 @@ import {
   KPI_ROUTE,
 } from "../routes/Routes.jsx";
 
+const MenuLink = motion.create(Link);
+
 const icons = {
   Matches: Trophy,
   Resale: ArrowLeftRight,
@@ -54,6 +57,7 @@ const staffLinks = [
 ];
 
 export function NavigationLinks({ user }) {
+  const reduced = useReducedMotion();
   const { pathname } = useLocation();
   const links = [...publicLinks];
   if (user?.role === "SUPPORTER") links.push(...supporterLinks);
@@ -68,18 +72,30 @@ export function NavigationLinks({ user }) {
         ? "location"
         : undefined;
     return (
-      <Link
+      <MenuLink
+        whileTap={reduced ? undefined : { scale: 0.97 }}
+        transition={{ duration: 0.16, ease: "easeOut" }}
         key={to}
         to={to}
         aria-current={current}
         title={label}
-        className={`inline-flex items-center gap-label rounded-control px-[11px] min-h-(--fp-control-height) text-meta font-medium max-[901px]:min-h-touch ${
-          current ? "bg-soft text-ink" : "text-ink-soft hover:bg-soft hover:text-ink"
+        className={`relative isolate inline-flex items-center gap-label rounded-control px-[11px] min-h-(--fp-control-height) text-meta font-medium max-[901px]:min-h-touch ${
+          current
+            ? "text-ink"
+            : "text-ink-soft hover:bg-soft hover:text-ink motion-safe:transition-colors motion-safe:duration-200"
         }`}
       >
+        {current && (
+          <motion.span
+            aria-hidden="true"
+            layoutId={reduced ? undefined : "main-navigation-active"}
+            transition={{ duration: 0.2, ease: "easeOut" }}
+            className="pointer-events-none absolute inset-0 -z-10 rounded-control bg-soft"
+          />
+        )}
         <Icon size={16} aria-hidden="true" />
         <span className={to === PROFILE_ROUTE ? "sr-only" : undefined}>{label}</span>
-      </Link>
+      </MenuLink>
     );
   });
 }

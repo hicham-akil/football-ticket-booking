@@ -130,7 +130,7 @@ export const Select = forwardRef(function Select(
         onClick={(event) => (open ? close() : show(event.currentTarget))}
         className={cn(
           controlStyle,
-          "relative flex cursor-pointer items-center text-left pr-9 border-divider hover:border-subdued aria-expanded:border-ink",
+          "relative flex cursor-pointer items-center text-left pr-9 aria-expanded:border-ink",
           className,
         )}
       >
