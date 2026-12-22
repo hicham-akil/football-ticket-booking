@@ -510,6 +510,50 @@ const account = (email, role = "SUPPORTER") => ({
       await p.getByRole("button", { name: "Continue" }).click();
     }
 
+    // Simulate a capped public response with out-of-order pages and a failed crest.
+    const pages = [];
+    const weekRequest = (url) =>
+      url.pathname === "/api/matches" && url.searchParams.has("to");
+    await p.route(weekRequest, async (route) => {
+      const request = route.request();
+      const params = new URL(request.url()).searchParams;
+      const index = Number(params.get("page"));
+      pages.push({ params, auth: request.headers().authorization });
+      const row = {
+        ...match,
+        id: index + 1,
+        kickoffAt: future(index === 0 ? 200 : 100),
+        homeTeamCrestUrl: "/auth.svg",
+        awayTeamCrestUrl: "data:image/svg+xml,<svg/>",
+      };
+      await route.fulfill({
+        json: { data: { content: [row], last: index === 1, totalPages: 2 } },
+      });
+    });
+    await p.goto(root);
+    const weeklyRows = p.locator("#catalogue article");
+    await weeklyRows.nth(1).waitFor();
+    assert.deepEqual(
+      pages.map(({ params }) => params.get("page")),
+      ["0", "1"],
+    );
+    for (const { params, auth } of pages) {
+      assert.equal(auth, undefined);
+      assert.equal(params.get("published"), "true");
+      assert.equal(params.get("size"), "100");
+      assert.equal(
+        Date.parse(params.get("to") + "Z") - Date.parse(params.get("from") + "Z"),
+        604800000,
+      );
+    }
+    assert.equal(
+      await weeklyRows.first().getByRole("link").getAttribute("href"),
+      "/matches/2",
+    );
+    await weeklyRows.first().locator('img[src="/auth.svg"]').waitFor();
+    await weeklyRows.first().getByText("AF", { exact: true }).waitFor();
+    await p.unroute(weekRequest);
+
     // A failed attempt and a reload must keep the same history entry.
     await p.goto(root);
     await p.getByRole("link", { name: "View match" }).waitFor();

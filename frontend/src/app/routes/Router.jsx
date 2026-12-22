@@ -25,7 +25,7 @@ import { GlobalLayout } from "../layouts/GlobalLayout.jsx";
 import { STAFF_ROLES, useAuth } from "../../features/auth/hooks/AuthContext.jsx";
 import { LoginRegister } from "../../features/auth/pages/LoginRegister.jsx";
 import { Profile } from "../../features/auth/pages/Profile.jsx";
-import { Catalogue } from "../../features/matches/pages/Catalogue.jsx";
+import { Catalogue, UpcomingMatches } from "../../features/matches/pages/Catalogue.jsx";
 import { MatchDetails } from "../../features/matches/pages/MatchDetails.jsx";
 import { Cart } from "../../features/orders/pages/Cart.jsx";
 import { MyOrders } from "../../features/orders/pages/MyOrders.jsx";
@@ -77,7 +77,7 @@ export function Router() {
   return (
     <Routes>
       <Route element={<GlobalLayout />}>
-        <Route path={HOME_ROUTE} element={<Catalogue />} />
+        <Route path={HOME_ROUTE} element={<UpcomingMatches />} />
         <Route path={MATCHES_ROUTE} element={<Catalogue />} />
         <Route path={MATCH_DETAILS_ROUTE} element={<MatchDetails />} />
         <Route path={MARKETPLACE_ROUTE} element={<Marketplace />} />

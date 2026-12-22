@@ -170,6 +170,15 @@ async function check() {
           .waitFor();
         await capture("demo-" + state);
       }
+      await page.goto(url + "/?demo=1&role=GUEST&state=empty");
+      await page.getByText("No matches are scheduled for the next seven days.").waitFor();
+      await capture("week-empty");
+      await page.getByRole("link", { name: "See all matches" }).click();
+      await page.getByRole("combobox", { name: "Team" }).waitFor();
+      assert.equal(
+        await page.locator("main").evaluate((el) => getComputedStyle(el).transform),
+        "none",
+      );
       await page.goto(url + "/matches?demo=1&from=2028-02-28");
       const from = page.getByLabel("From", { exact: true });
       const openCalendar = page.getByRole("button", { name: "Choose from date" });

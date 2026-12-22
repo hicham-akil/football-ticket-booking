@@ -12,6 +12,14 @@ export function TeamCrest({ src, name, large = false }) {
         onError={() => setFailed(src)}
       />
     );
+  const words = name?.trim().split(/\s+/) ?? [];
+  const initials =
+    words.length > 1
+      ? words
+          .slice(0, 3)
+          .map((word) => word[0])
+          .join("")
+      : words[0]?.slice(0, 3);
   return (
     <span
       aria-hidden="true"
@@ -20,7 +28,7 @@ export function TeamCrest({ src, name, large = false }) {
         " grid shrink-0 place-items-center rounded-full bg-soft text-ink-soft border border-divider font-bold"
       }
     >
-      {name?.slice(0, 3).toUpperCase()}
+      {initials?.toUpperCase()}
     </span>
   );
 }

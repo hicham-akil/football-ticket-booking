@@ -1,7 +1,8 @@
 import { STAFF_ROLES, useAuth } from "../../auth/hooks/AuthContext.jsx";
 import { useState } from "react";
 import { Link, generatePath, useSearchParams } from "react-router-dom";
-import { MATCH_DETAILS_ROUTE } from "../../../app/routes/Routes.jsx";
+import { upcomingWeek, weekFixtures } from "../model/upcomingWeek.js";
+import { MATCHES_ROUTE, MATCH_DETAILS_ROUTE } from "../../../app/routes/Routes.jsx";
 import { filterQuery } from "../../../shared/lib/filters.js";
 import { date } from "../../../shared/lib/formatters.js";
 import { bookingOpen, timestamp } from "../../../shared/lib/rules.js";
@@ -22,7 +23,7 @@ const benefits = [
   ["Sandbox payment", "No real banking details required."],
   ["Official resale", "List your ticket at or below its original price."],
 ];
-function DiscoveryHero({ match, loading }) {
+function DiscoveryHero({ match, loading, weekly }) {
   const { user } = useAuth();
   return (
     <header className="mb-section grid items-center gap-8 rounded-hero bg-discovery p-6 min-[801px]:grid-cols-[1fr_minmax(340px,440px)] min-[801px]:p-12">
@@ -50,6 +51,10 @@ function DiscoveryHero({ match, loading }) {
             {STAFF_ROLES.includes(user?.role) ? "View match" : "Reserve now"}
           </Link>
         </div>
+      ) : weekly ? (
+        <Link className={buttonVariants() + " justify-self-end"} to={MATCHES_ROUTE}>
+          See all matches
+        </Link>
       ) : (
         <a className={buttonVariants() + " justify-self-end"} href="#catalogue">
           Browse matches
@@ -66,6 +71,62 @@ export function Catalogue() {
   const matchesState = useData(error ? null : matchesPath(query), { publicOnly: true });
   const teams = useData(teamsPath, { all: true, publicOnly: true });
   const competitions = useData(competitionsPath, { all: true, publicOnly: true });
+  return (
+    <Discovery
+      matchesState={matchesState}
+      filters={
+        <>
+          <MatchFilters
+            params={params}
+            setParams={setParams}
+            teams={teams}
+            competitions={competitions}
+          />
+          {error && (
+            <p role="alert" className="text-danger">
+              {error}
+            </p>
+          )}
+        </>
+      }
+      empty={
+        ["teamId", "competitionId", "from", "to"].some((key) => params.get(key))
+          ? "No matches fit these filters. Try a different team, competition or date."
+          : "No upcoming matches are available."
+      }
+      pagination={
+        <PaginationBar
+          data={matchesState.data}
+          page={page}
+          setPage={(p) => {
+            const n = new URLSearchParams(params);
+            n.set("page", p);
+            setParams(n);
+          }}
+        />
+      }
+    />
+  );
+}
+
+export function UpcomingMatches() {
+  const [range] = useState(upcomingWeek);
+  const query = new URLSearchParams({ published: "true", ...range });
+  const state = useData(matchesPath(query), { all: true, publicOnly: true });
+  const matchesState = {
+    ...state,
+    data: state.data && weekFixtures(state.data, range),
+    stale: state.stale && weekFixtures(state.stale, range),
+  };
+  return (
+    <Discovery
+      matchesState={matchesState}
+      empty="No matches are scheduled for the next seven days."
+    />
+  );
+}
+
+function Discovery({ matchesState, filters, empty, pagination }) {
   const matches = list(matchesState.data ?? matchesState.stale);
   const next = list(matchesState.data).reduce(
     (first, match) =>
@@ -78,32 +139,30 @@ export function Catalogue() {
   return (
     <>
       <DiscoveryHero
+        weekly={!filters}
         match={next}
         loading={matchesState.loading && !matchesState.refreshing}
       />
       <section id="catalogue">
-        <h2 className="sr-only">Upcoming matches</h2>
-        <MatchFilters
-          params={params}
-          setParams={setParams}
-          teams={teams}
-          competitions={competitions}
-        />
-        {error && (
-          <p role="alert" className="text-danger">
-            {error}
-          </p>
+        {filters ? (
+          <>
+            <h2 className="sr-only">Upcoming matches</h2>
+            {filters}
+          </>
+        ) : (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="m-0">Next 7 days</h2>
+            {(next || matchesState.loading) && (
+              <Link
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+                to={MATCHES_ROUTE}
+              >
+                See all matches
+              </Link>
+            )}
+          </div>
         )}
-        <Status
-          state={matchesState}
-          subject="matches"
-          showStale
-          empty={
-            ["teamId", "competitionId", "from", "to"].some((key) => params.get(key))
-              ? "No matches fit these filters. Try a different team, competition or date."
-              : "No upcoming matches are available."
-          }
-        />
+        <Status state={matchesState} subject="matches" showStale empty={empty} />
         {matches.length > 0 && (
           <div className="mb-4 divide-y divide-divider overflow-hidden rounded-panel border border-divider">
             {matches.map((match) => (
@@ -111,15 +170,7 @@ export function Catalogue() {
             ))}
           </div>
         )}
-        <PaginationBar
-          data={matchesState.data}
-          page={page}
-          setPage={(p) => {
-            const n = new URLSearchParams(params);
-            n.set("page", p);
-            setParams(n);
-          }}
-        />
+        {pagination}
       </section>
       <section
         data-testid="information-strip"
