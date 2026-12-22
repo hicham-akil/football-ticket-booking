@@ -1,3 +1,4 @@
+import { Select } from "../shared/ui/select.jsx";
 import { useState } from "react";
 import {
   ArrowRight,
@@ -110,6 +111,8 @@ function Preview() {
 }
 
 export function UiKit() {
+  const [attempt, setAttempt] = useState(0);
+  const [invalid, setInvalid] = useState(true);
   const [busy, setBusy] = useState(false);
   return (
     <div className="fp-canvas min-h-screen">
@@ -176,18 +179,41 @@ export function UiKit() {
           </Card>
           <Card>
             <h2>Form fields</h2>
-            <form className="grid gap-4" onSubmit={(event) => event.preventDefault()}>
+            <form
+              className="grid gap-4"
+              noValidate
+              onSubmit={(event) => {
+                event.preventDefault();
+                setAttempt((n) => n + 1);
+                if (invalid) event.currentTarget.elements.email.focus();
+              }}
+            >
               <Field label="Team" hint="Search by team name.">
                 <Input id="team" placeholder="Team name" />
               </Field>
               <Field label="Competition">
-                <NativeSelect name="competition">
-                  <option value="">All</option>
-                  <option>Atlas Cup</option>
-                </NativeSelect>
+                <Select
+                  name="competition"
+                  options={[
+                    { value: "", label: "All" },
+                    { value: "cup", label: "Atlas Cup" },
+                  ]}
+                />
               </Field>
-              <Field label="Email" error="Enter a valid email address.">
-                <Input type="email" defaultValue="amal" />
+              <Field
+                label="Email"
+                submitCount={attempt}
+                error={
+                  attempt > 0 && invalid ? "Enter a valid email address." : undefined
+                }
+              >
+                <Input
+                  name="email"
+                  required
+                  type="email"
+                  defaultValue="amal"
+                  onChange={(event) => setInvalid(!event.target.validity.valid)}
+                />
               </Field>
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Venue">
@@ -199,6 +225,7 @@ export function UiKit() {
                   </NativeSelect>
                 </Field>
               </div>
+              <Button type="submit">Validate</Button>
             </form>
           </Card>
         </div>

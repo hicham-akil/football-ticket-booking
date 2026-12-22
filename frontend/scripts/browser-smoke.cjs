@@ -457,6 +457,10 @@ const account = (email, role = "SUPPORTER") => ({
       }
     }
 
+    async function chooseFilter(trigger, value) {
+      await trigger.click();
+      await p.locator('[role="option"][data-value="' + value + '"]').click();
+    }
     async function followNavigation(name) {
       await openNavigation();
       await primary.getByRole("link", { name, exact: true }).click();
@@ -560,7 +564,7 @@ const account = (email, role = "SUPPORTER") => ({
     await p.getByRole("heading", { name: "My orders" }).waitFor();
     await checkNavigation("SUPPORTER", "Orders");
     await p.getByRole("status").filter({ hasText: "You have no orders yet." }).waitFor();
-    await p.getByRole("combobox", { name: "Status", exact: true }).selectOption("PAID");
+    await chooseFilter(p.getByRole("combobox", { name: "Status", exact: true }), "PAID");
     assert.equal(
       await p.locator('option[value="NOT_ATTEMPTED"]').textContent(),
       "Not attempted",
@@ -570,9 +574,10 @@ const account = (email, role = "SUPPORTER") => ({
         req.url().includes("/api/orders?") &&
         req.url().includes("paymentStatus=ACCEPTED"),
     );
-    await p
-      .getByRole("combobox", { name: "Payment", exact: true })
-      .selectOption("ACCEPTED");
+    await chooseFilter(
+      p.getByRole("combobox", { name: "Payment", exact: true }),
+      "ACCEPTED",
+    );
     const orderQuery = new URL((await filteredOrders).url()).searchParams;
     assert.equal(orderQuery.get("page"), "0");
     assert.equal(orderQuery.get("status"), "PAID");
@@ -626,7 +631,7 @@ const account = (email, role = "SUPPORTER") => ({
     await p.waitForURL(root + "matches?teamId=2&from=2026-01-01");
     failTeamOptions = false;
     await teamProblem.getByRole("button", { name: "Try again" }).click();
-    await p.locator('select[name="teamId"]:enabled').waitFor();
+    await teamField.and(p.locator(":enabled")).waitFor();
     assert.equal(await p.getByLabel("From", { exact: true }).inputValue(), "2026-01-01");
     await p.goto(root + "matches?from=2026-12-31&to=2026-01-01");
     await p.getByText("The end date must be on or after the start date.").waitFor();
@@ -657,7 +662,7 @@ const account = (email, role = "SUPPORTER") => ({
     await p
       .locator('select[name="matchId"] option[value="1"]')
       .waitFor({ state: "attached" });
-    await p.getByRole("combobox", { name: "Match", exact: true }).selectOption("1");
+    await chooseFilter(p.getByRole("combobox", { name: "Match", exact: true }), "1");
     await minimum.fill("0");
     const resaleQuery = p.waitForRequest(
       (req) => req.url().includes("/api/resale?") && req.url().includes("matchId=1"),
@@ -1016,7 +1021,7 @@ const account = (email, role = "SUPPORTER") => ({
       (req) =>
         req.url().includes("/api/tickets/me?") && req.url().includes("status=VALID"),
     );
-    await ticketFilter.selectOption("VALID");
+    await chooseFilter(ticketFilter, "VALID");
     const oldRequest = await pendingTickets;
     const cancelled = p.waitForEvent(
       "requestfailed",
@@ -1026,12 +1031,12 @@ const account = (email, role = "SUPPORTER") => ({
     assert.equal(await p.getByRole("article").count(), 0);
     const oldTickets = ticketGate;
     ticketGate = null;
-    await ticketFilter.selectOption("USED");
+    await chooseFilter(ticketFilter, "USED");
     await p.getByText("No tickets match this status.").waitFor();
     oldTickets.resolve();
     await cancelled;
     assert.equal(await p.getByRole("article").count(), 0);
-    await ticketFilter.selectOption("");
+    await chooseFilter(ticketFilter, "");
     await p.locator("article svg").first().waitFor();
     assert.equal(await p.getByRole("alert").count(), 0);
     console.log(
@@ -1059,11 +1064,11 @@ const account = (email, role = "SUPPORTER") => ({
     await price.waitFor();
     await price.fill("85");
     const offPageTicket = p.waitForResponse((r) => r.url().endsWith("/api/tickets/21"));
-    await p.getByLabel("Status").selectOption("USED");
+    await chooseFilter(p.getByLabel("Status"), "USED");
     await offPageTicket;
     await p.getByText("Ticket #21 · North · A/1").waitFor();
     assert.equal(await price.inputValue(), "85");
-    await p.getByLabel("Status").selectOption("");
+    await chooseFilter(p.getByLabel("Status"), "");
     await resell.first().waitFor();
     tickets[0].status = "CANCELLED";
     await p.evaluate(() => window.dispatchEvent(new Event("focus")));

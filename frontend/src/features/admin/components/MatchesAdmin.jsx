@@ -1,4 +1,5 @@
-import { NativeSelect } from "../../../shared/ui/controls.jsx";
+import { Select } from "../../../shared/ui/select.jsx";
+import { Field, NativeSelect } from "../../../shared/ui/controls.jsx";
 import { cardStyle } from "../../../shared/ui/card.jsx";
 import { useState } from "react";
 import { list } from "../../../shared/api/services.js";
@@ -64,21 +65,21 @@ export function MatchesAdmin() {
         </Button>
       )}
       <Feedback tone="success">{notice}</Feedback>
-      <label>
-        Publication status
-        <NativeSelect
+      <Field label="Publication status" className="mb-grid max-w-72">
+        <Select
           value={String(published)}
-          onChange={(e) => {
+          onValueChange={(next) => {
             setNotice("");
-            setPublished(e.target.value === "true");
+            setPublished(next === "true");
             setPage(0);
             setSelectedId(null);
           }}
-        >
-          <option value="false">Unpublished</option>
-          <option value="true">Published</option>
-        </NativeSelect>
-      </label>
+          options={[
+            { value: "false", label: "Unpublished" },
+            { value: "true", label: "Published" },
+          ]}
+        />
+      </Field>
       <Status
         state={matchesState}
         subject="matches"

@@ -1,4 +1,5 @@
-import { Input, NativeSelect } from "./controls.jsx";
+import { Input, Field } from "./controls.jsx";
+import { Select } from "./select.jsx";
 import { Search } from "lucide-react";
 import { Button } from "./button.jsx";
 import { filterStyle } from "./card.jsx";
@@ -21,7 +22,7 @@ export function FilterForm({ params, setParams, children, compact }) {
     <form
       className={
         compact
-          ? "mb-5 grid grid-cols-[repeat(4,minmax(0,1fr))_auto] gap-3 items-end [&_label]:m-0 max-tablet:grid-cols-2 max-tablet:[&_button]:col-span-full"
+          ? "mb-5 grid grid-cols-[repeat(4,minmax(0,1fr))_auto] gap-3 items-end [&>label]:m-0 max-tablet:grid-cols-2 max-tablet:[&>button]:col-span-full"
           : filterStyle
       }
       key={params.toString()}
@@ -44,24 +45,24 @@ export function FilterOptions({
   const unavailable = !options.length && (state.loading || !!state.error);
   return (
     <>
-      <label>
-        {label}
-        <NativeSelect
+      <Field label={label} className="flex-1 min-w-[min(100%,150px)]">
+        <Select
           key={unavailable}
           name={name}
           defaultValue={value || ""}
           disabled={unavailable}
-        >
-          <option value="">
-            {unavailable ? (state.loading ? "Loading…" : "Unavailable") : "All"}
-          </option>
-          {options.map((item) => (
-            <option key={item.id} value={item.id}>
-              {optionLabel(item)}
-            </option>
-          ))}
-        </NativeSelect>
-      </label>
+          options={[
+            {
+              value: "",
+              label: unavailable ? (state.loading ? "Loading…" : "Unavailable") : "All",
+            },
+            ...options.map((item) => ({
+              value: String(item.id),
+              label: optionLabel(item),
+            })),
+          ]}
+        />
+      </Field>
       {/* Disabled selects are omitted from FormData. Preserve an active URL filter. */}
       {unavailable && value && <Input type="hidden" name={name} value={value} />}
       {(state.error || state.refreshing) && (
@@ -80,22 +81,18 @@ export function FilterOptions({
 
 export function FilterSelect({ label, value, options, setValue, setPage }) {
   return (
-    <label>
-      {label}
-      <NativeSelect
+    <Field label={label} className="mb-3 max-w-72 flex-1 min-w-[min(100%,150px)]">
+      <Select
         value={value}
-        onChange={(event) => {
-          setValue(event.target.value);
+        onValueChange={(next) => {
+          setValue(next);
           setPage(0);
         }}
-      >
-        <option value="">All</option>
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {enumLabel(option)}
-          </option>
-        ))}
-      </NativeSelect>
-    </label>
+        options={[
+          { value: "", label: "All" },
+          ...options.map((option) => ({ value: option, label: enumLabel(option) })),
+        ]}
+      />
+    </Field>
   );
 }

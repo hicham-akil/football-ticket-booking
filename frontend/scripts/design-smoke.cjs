@@ -68,7 +68,7 @@ async function check() {
       for (const el of [
         primary,
         page.locator("#team"),
-        page.locator("select[name=competition]"),
+        page.getByRole("combobox", { name: "Competition" }),
       ]) {
         assert.equal((await el.boundingBox()).height, width <= 800 ? 44 : 38);
       }
@@ -76,6 +76,48 @@ async function check() {
         await page.locator("form").evaluate((el) => new FormData(el).get("competition")),
         "",
       );
+      const combo = page.getByRole("combobox", { name: "Competition" });
+      const competition = () =>
+        page.locator("form").evaluate((el) => new FormData(el).get("competition"));
+      await combo.press("Enter");
+      await page.getByRole("option", { name: "All", selected: true }).waitFor();
+      await combo.press("End");
+      await combo.press("Enter");
+      assert.equal(await competition(), "cup");
+      await combo.press("Home");
+      await combo.press("Escape");
+      assert.equal(await competition(), "cup");
+      await combo.press("Enter");
+      await page
+        .getByRole("option", { name: "Atlas Cup", selected: true })
+        .locator("svg")
+        .waitFor();
+      await capture("open-select");
+      await combo.press("Home");
+      await combo.press("Enter");
+      assert.equal(await competition(), "");
+      await page.getByRole("button", { name: "Validate" }).click();
+      const email = page.locator('input[name="email"]');
+      const alert = page
+        .getByRole("alert")
+        .filter({ hasText: "Enter a valid email address." });
+      await alert.waitFor();
+      assert.equal(await email.getAttribute("aria-invalid"), "true");
+      assert.equal(
+        await email.getAttribute("aria-describedby"),
+        await alert.getAttribute("id"),
+      );
+      assert(
+        await email.evaluate(
+          (el) =>
+            document.activeElement === el &&
+            getComputedStyle(el.parentElement).transform === "none",
+        ),
+      );
+      await capture("field-error");
+      await email.fill("amal@example.org");
+      await alert.waitFor({ state: "detached" });
+      assert.equal(await email.getAttribute("aria-invalid"), null);
       const original = (await primary.boundingBox()).width;
       await primary.click();
       assert(await primary.isDisabled());
