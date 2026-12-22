@@ -1,5 +1,9 @@
-import { cardStyle } from "../../../shared/ui/card.jsx";
-import { StadiumHeader } from "../components/StadiumHeader.jsx";
+import { Skeleton } from "../../../shared/ui/skeleton.jsx";
+import { Card } from "../../../shared/ui/card.jsx";
+import { useState } from "react";
+import { list } from "../../../shared/api/services.js";
+import { Steps } from "../../../shared/ui/Steps.jsx";
+import { SummaryCard } from "../../../shared/ui/SummaryCard.jsx";
 import { Link, useParams } from "react-router-dom";
 import {
   MATCHES_ROUTE,
@@ -9,16 +13,46 @@ import {
 import { SignInLink } from "../../auth/components/SignInLink.jsx";
 import { money, date, matchName } from "../../../shared/lib/formatters.js";
 import { Status } from "../../../shared/ui/Status.jsx";
-import { MatchTeams } from "../components/MatchTeams.jsx";
+import { MatchTeams } from "../../../shared/ui/MatchTeams.jsx";
 import { ActionError } from "../../../shared/ui/ActionError.jsx";
 import { bookingOpen, sumPrices } from "../../../shared/lib/rules.js";
 import { PaginationBar } from "../../../shared/ui/pagination.jsx";
 import { SeatGrid } from "../components/SeatGrid.jsx";
 import { ZoneSelector } from "../components/ZoneSelector.jsx";
-import { buttonStyle, Button } from "../../../shared/ui/button.jsx";
-import { Pitch } from "../components/Pitch.jsx";
+import { buttonStyle, buttonVariants, Button } from "../../../shared/ui/button.jsx";
+import { Stadium } from "../components/Stadium.jsx";
 import { useSeatSelection } from "../hooks/useSeatSelection.js";
 
+const workspace =
+  "grid grid-cols-[minmax(0,1fr)_var(--fp-zone-width)_var(--container-summary)] items-start gap-4 max-[1051px]:grid-cols-[minmax(0,1fr)_var(--fp-zone-width)] max-[801px]:grid-cols-1";
+
+function BookingSkeleton() {
+  return (
+    <div role="status" aria-busy="true">
+      <span className="sr-only">Loading match details…</span>
+      <div className="grid justify-items-center gap-5 py-5">
+        <Skeleton className="h-16 w-full max-w-120" />
+        <Skeleton className="h-6 w-56" />
+        <Skeleton className="h-12 w-64" />
+        <Skeleton className="h-6 w-full max-w-96" />
+      </div>
+      <div className={workspace}>
+        <Card className="min-[801px]:col-start-2 min-[801px]:row-start-1 grid gap-2">
+          <Skeleton className="h-6 w-20" />
+          {[1, 2, 3, 4].map((i) => (
+            <Skeleton key={i} className="h-17" />
+          ))}
+        </Card>
+        <Card className="grid gap-4">
+          <Skeleton className="h-6 w-40" />
+          <Skeleton className="aspect-7/5 rounded-[30%]" />
+          <Skeleton className="h-48" />
+        </Card>
+        <Skeleton className="h-64 max-[1051px]:col-span-full" />
+      </div>
+    </div>
+  );
+}
 export function MatchDetails() {
   const { id } = useParams();
   return <MatchScreen key={id} id={id} />;
@@ -46,23 +80,33 @@ function MatchScreen({ id }) {
     changeZone,
     toggleSeat,
   } = useSeatSelection(id);
+  const [highlight, setHighlight] = useState(null);
+  const stands = list(zones.data);
+  function selectZone(zoneId) {
+    if (!action.busy && zoneId !== selectedZoneId) changeZone(zoneId);
+  }
   return (
     <>
       <Link className="inline-block mb-4 font-[650]" to={MATCHES_ROUTE}>
         ← All matches
       </Link>
 
-      <Status state={matchState} layout="detail" subject="match details" showStale />
+      {matchState.loading && !matchState.refreshing && !match ? (
+        <BookingSkeleton />
+      ) : (
+        <Status state={matchState} layout="detail" subject="match details" showStale />
+      )}
       {match && (
         <>
-          <StadiumHeader>
-            <MatchTeams match={match} />
-            <h1>{matchName(match)}</h1>
-            <p>
+          <header className="text-center border-b border-divider pb-5">
+            <h1 className="max-w-180 mx-auto">
+              <MatchTeams large match={match} />
+            </h1>
+            <p className="text-control text-ink-soft">
               {date(match.kickoffAt)} · {match.stadiumName}
             </p>
-          </StadiumHeader>
-          <div className="flex flex-wrap items-center gap-3 border-b border-line pb-2.5 mb-3">
+          </header>
+          <div className="flex flex-wrap items-center justify-center gap-2 mt-5">
             <span className={buttonStyle()} aria-current="page">
               Official tickets
             </span>
@@ -70,6 +114,7 @@ function MatchScreen({ id }) {
               Official resale
             </Link>
           </div>
+          <Steps />
           {matchState.data && !bookingOpen(matchState.data, now) && (
             <p className="text-danger">Booking is not open for this match.</p>
           )}
@@ -79,17 +124,26 @@ function MatchScreen({ id }) {
               <Link to={CART_ROUTE}>Open cart</Link>
             </p>
           )}
-          <div className="grid grid-cols-[300px_minmax(0,1fr)] items-start gap-[22px] max-[761px]:grid-cols-1 max-[761px]:gap-2 [&_h2]:text-[20px] [&_h2]:mt-0">
+          <div data-testid="booking-workspace" className={workspace}>
             <ZoneSelector
               zones={zones}
+              stands={stands}
               selectedZone={selectedZoneId}
+              highlight={highlight}
+              onHighlight={setHighlight}
               busy={action.busy}
-              onChange={changeZone}
+              onChange={selectZone}
             />
-            <section className={cardStyle}>
+            <Card as="section" className="min-w-0 max-tablet:p-3">
               <h2>Choose your seats</h2>
-              <Pitch />
-              <p>Green = available · Yellow = held · Red = sold · Blue = selected</p>
+              <Stadium
+                stands={stands}
+                selectedZone={selectedZoneId}
+                highlight={highlight}
+                onHighlight={setHighlight}
+                onChange={selectZone}
+                busy={action.busy}
+              />
               <Status
                 state={seats}
                 layout="seats"
@@ -111,15 +165,34 @@ function MatchScreen({ id }) {
                   disabled={action.busy}
                 />
               )}
-              <div
-                data-testid="selection-summary"
-                className="mt-5 mb-3 p-4 grid grid-cols-[1fr_auto] gap-1.5 bg-legacy-summary border border-solid border-legacy-summary-border rounded-lg max-[761px]:text-[14px] [&_span]:font-extrabold [&_span]:text-gold [&_small]:text-legacy-muted"
-              >
+            </Card>
+            <SummaryCard>
+              <div>
+                <h2>{matchName(match)}</h2>
+                <p className="text-on-dark">
+                  {date(match.kickoffAt)} · {match.stadiumName}
+                </p>
+              </div>
+              {selected.length > 0 && (
+                <ul className="grid gap-2 border-y border-white/25 py-3">
+                  {selected.map((seat) => (
+                    <li key={seat.id} className="flex flex-wrap justify-between gap-1">
+                      <span>
+                        Row {seat.seatRow}, seat {seat.seatNumber}
+                      </span>
+                      {money(seat.price)}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <div data-testid="selection-summary" className="grid gap-1">
                 <strong>
                   {selected.length} {selected.length === 1 ? "seat" : "seats"}
                 </strong>
-                <span>{money(sumPrices(selected))}</span>
-                <small>
+                <span className="text-price font-bold tracking-price">
+                  {money(sumPrices(selected))}
+                </span>
+                <small className="text-legend text-on-dark">
                   Up to 10 seats per request. The server enforces a per-user limit of 4
                   tickets by default.
                 </small>
@@ -128,6 +201,7 @@ function MatchScreen({ id }) {
               <ActionError action={action} />
               {auth.user?.role === "SUPPORTER" ? (
                 <Button
+                  variant="inverse"
                   busy={action.busy}
                   loadingLabel="Checking…"
                   disabled={
@@ -139,12 +213,13 @@ function MatchScreen({ id }) {
                 </Button>
               ) : (
                 <SignInLink
+                  className={buttonVariants({ variant: "inverse" })}
                   selection={{ matchId: Number(id), zone: selectedZoneId, picks }}
                 >
                   Sign in as a supporter
                 </SignInLink>
               )}
-            </section>
+            </SummaryCard>
           </div>
         </>
       )}

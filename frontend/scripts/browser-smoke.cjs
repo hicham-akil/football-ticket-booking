@@ -799,7 +799,7 @@ const account = (email, role = "SUPPORTER") => ({
     await p.getByRole("link", { name: "View match" }).waitFor();
     const layout = await p.evaluate(() => {
       const header = getComputedStyle(document.querySelector("header"));
-      const cards = document.querySelector("article").parentElement;
+      const cards = document.querySelector('[data-testid="information-strip"]');
       return {
         lang: document.documentElement.lang,
         background: getComputedStyle(document.querySelector(".fp-canvas"))
@@ -807,7 +807,7 @@ const account = (email, role = "SUPPORTER") => ({
         wash: getComputedStyle(
           document.querySelector(".fp-canvas"),
         ).backgroundImage.includes("linear-gradient"),
-        stadium: header.backgroundImage.includes("stadium.svg"),
+        hero: header.backgroundImage.includes("linear-gradient"),
         columns: getComputedStyle(cards).gridTemplateColumns.split(" ").length,
         nav: getComputedStyle(document.querySelector("nav")).position,
       };
@@ -816,8 +816,8 @@ const account = (email, role = "SUPPORTER") => ({
       lang: "en",
       background: "rgb(255, 255, 255)",
       wash: true,
-      stadium: true,
-      columns: width <= 520 ? 1 : width <= 900 ? 2 : 4,
+      hero: true,
+      columns: width <= 800 ? 2 : 4,
       nav: "static",
     });
     await p.getByRole("link", { name: "Sign in" }).click();
@@ -925,12 +925,12 @@ const account = (email, role = "SUPPORTER") => ({
     const seatStyle = await seat1.evaluate((seat) => ({
       color: getComputedStyle(seat).backgroundColor,
       columns: getComputedStyle(
-        document.querySelector("aside").parentElement,
+        document.querySelector('[data-testid="booking-workspace"]'),
       ).gridTemplateColumns.split(" ").length,
     }));
     assert.deepEqual(seatStyle, {
-      color: "rgb(59, 130, 246)",
-      columns: width <= 760 ? 1 : 2,
+      color: "rgb(17, 18, 20)",
+      columns: width <= 800 ? 1 : width <= 1050 ? 2 : 3,
     });
     await reserve.click();
     await p.getByText(/Reservation declined/).waitFor();

@@ -114,6 +114,27 @@ async function check() {
           .waitFor();
         await capture("demo-" + state);
       }
+      await page.goto(url + "/matches/1?demo=1");
+      const zone = page.locator('[data-zone="2"]');
+      const east = page.getByRole("button", { name: /East.*MAD/ });
+      await zone.locator("path").nth(7).hover();
+      assert.equal(await zone.getAttribute("opacity"), "1");
+      await zone.locator("path").nth(7).click();
+      assert.equal(await east.getAttribute("aria-pressed"), "true");
+      const seat = page.getByRole("button", { name: /Row A, seat 1,/ });
+      await seat.click();
+      assert.match(
+        await page.getByTestId("selection-summary").textContent(),
+        /MAD\s*125\.00/,
+      );
+      await east.focus();
+      await page.keyboard.press("Enter");
+      assert.equal(await seat.getAttribute("aria-pressed"), "true");
+      await page.getByRole("button", { name: /North.*MAD/ }).press("Enter");
+      await page
+        .getByTestId("selection-summary")
+        .getByText("0 seats", { exact: true })
+        .waitFor();
       await page.goto(url + "/ui-kit");
       assert.equal(
         await page.evaluate(() => sessionStorage.getItem("footpass.session.v2")),

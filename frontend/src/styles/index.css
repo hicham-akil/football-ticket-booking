@@ -106,9 +106,8 @@
     background-image: var(--background-image-decision);
   }
 
-  /* Selection changes such as seat availability must be visible immediately. */
-  :where(.fp-canvas, .fp-inverse)
-    :where(a, button, input, textarea, select):not([aria-pressed]) {
+  /* Validation and seat availability changes must be visible immediately. */
+  :where(.fp-canvas, .fp-inverse) :where(a, button):not([aria-pressed]) {
     transition-property: color, background-color, border-color, box-shadow;
     transition-duration: var(--fp-duration);
     transition-timing-function: var(--ease-feedback);

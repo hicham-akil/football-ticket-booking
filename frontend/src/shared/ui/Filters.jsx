@@ -1,11 +1,12 @@
 import { Input, NativeSelect } from "./controls.jsx";
+import { Search } from "lucide-react";
 import { Button } from "./button.jsx";
 import { filterStyle } from "./card.jsx";
 import { enumLabel } from "../lib/formatters.js";
 import { list } from "../api/services.js";
 import { Status } from "./Status.jsx";
 
-export function FilterForm({ params, setParams, children }) {
+export function FilterForm({ params, setParams, children, compact }) {
   function submit(event) {
     event.preventDefault();
     const next = new URLSearchParams();
@@ -17,9 +18,17 @@ export function FilterForm({ params, setParams, children }) {
 
   // Remount uncontrolled fields when browser history changes the query.
   return (
-    <form className={filterStyle} key={params.toString()} onSubmit={submit}>
+    <form
+      className={
+        compact
+          ? "mb-5 grid grid-cols-[repeat(4,minmax(0,1fr))_auto] gap-3 items-end [&_label]:m-0 max-tablet:grid-cols-2 max-tablet:[&_button]:col-span-full"
+          : filterStyle
+      }
+      key={params.toString()}
+      onSubmit={submit}
+    >
       {children}
-      <Button type="submit">Filter</Button>
+      <Button type="submit">{compact && <Search />}Filter</Button>
     </form>
   );
 }

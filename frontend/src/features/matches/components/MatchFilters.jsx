@@ -3,7 +3,7 @@ import { FilterForm, FilterOptions } from "../../../shared/ui/Filters.jsx";
 
 export function MatchFilters({ params, setParams, teams, competitions }) {
   return (
-    <FilterForm params={params} setParams={setParams}>
+    <FilterForm compact params={params} setParams={setParams}>
       <FilterOptions
         label="Team"
         name="teamId"

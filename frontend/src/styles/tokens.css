@@ -20,6 +20,9 @@
   --color-danger-soft: #fef2f2;
 
   /* Zone identity is independent of the seat's booking status. */
+  --color-pitch: #1f6b3c;
+  --color-grass: #2f8f4e;
+  --color-grass-light: #37a05a;
   --color-zone-red: #d63a3a;
   --color-zone-yellow: #e8b23a;
   --color-zone-blue: #3b7dd8;
