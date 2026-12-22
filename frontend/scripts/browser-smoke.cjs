@@ -119,6 +119,24 @@ const account = (email, role = "SUPPORTER") => ({
     reservedUntil: null,
     paymentStatus: "NOT_ATTEMPTED",
   };
+  function listingView(row, signedIn) {
+    const { id, matchId, homeTeamName, awayTeamName, kickoffAt, status, price } = row;
+    const visible = { id, matchId, homeTeamName, awayTeamName, kickoffAt, status, price };
+    if (!signedIn) return visible;
+    const isSeller = row.sellerId === 11,
+      isBuyer = row.buyerId === 11;
+    return {
+      ...visible,
+      isSeller,
+      isBuyer,
+      canReserve: !isSeller && status === "ACTIVE",
+      canWithdraw: isSeller && status === "ACTIVE",
+      canPay: isBuyer && status === "RESERVED",
+      ...(isBuyer
+        ? { reservedUntil: row.reservedUntil, paymentStatus: row.paymentStatus }
+        : {}),
+    };
+  }
   let reserveCount = 0,
     failListingRead = false,
     holdRead = false,
@@ -141,7 +159,7 @@ const account = (email, role = "SUPPORTER") => ({
     if (/ERR_FAILED/.test(text) && url.includes("/api/teams?")) return;
     if (/ERR_FAILED/.test(text) && url.endsWith("/api/users/me")) return;
     if (/401/.test(text) && url.endsWith("/api/auth/login")) return;
-    if (/ERR_FAILED/.test(text) && /\/api\/resale\/8(\/pay)?$/.test(url)) return;
+    if (/ERR_FAILED/.test(text) && /\/api\/resale\/(viewer\/8|8\/pay)$/.test(url)) return;
     if (/ERR_FAILED/.test(text) && url.endsWith("/api/resale/9/withdraw")) return;
     if (/ERR_FAILED/.test(text) && url.endsWith("/api/tickets/validate-qr")) return;
     errors.push(text + " " + url);
@@ -213,11 +231,19 @@ const account = (email, role = "SUPPORTER") => ({
       }
       if (path === "/tickets/21") return ok(tickets[0]);
       if (path === "/tickets/22") return ok(tickets[1]);
-      if (path === "/resale/9") return ok(listing);
-      if (path === "/resale/8") {
+      if (path === "/resale/9") {
+        assert.equal(req.headers().authorization, undefined);
+        return ok(listingView(listing, false));
+      }
+      if (path === "/resale/viewer/9") {
+        assert.ok(req.headers().authorization);
+        return ok(listingView(listing, true));
+      }
+      if (path === "/resale/viewer/8") {
+        assert.ok(req.headers().authorization);
         assert.equal(method, "GET");
         if (failListingRead) return r.abort("failed");
-        const snapshot = { ...buyerListing };
+        const snapshot = listingView(buyerListing, true);
         if (holdRead) {
           holdRead = false;
           await new Promise((resolve) => {
@@ -401,8 +427,11 @@ const account = (email, role = "SUPPORTER") => ({
         };
         return ok(listing, 201);
       }
-      if (path === "/resale/me" || path === "/resale")
-        return ok(pageOf(listing ? [listing] : []));
+      if (path === "/resale/me" || path === "/resale/viewer" || path === "/resale") {
+        const signedIn = path !== "/resale";
+        assert.equal(!!req.headers().authorization, signedIn);
+        return ok(pageOf(listing ? [listingView(listing, signedIn)] : []));
+      }
       if (path === "/resale/9/withdraw") {
         assert.equal(method, "POST");
         if (++withdrawals === 1) return r.abort("failed");
@@ -909,7 +938,7 @@ const account = (email, role = "SUPPORTER") => ({
     await hold.waitFor();
     // Leave an ACTIVE read pending while the reservation commits.
     holdRead = true;
-    const pendingRead = p.waitForRequest((r) => r.url().endsWith("/api/resale/8"));
+    const pendingRead = p.waitForRequest((r) => r.url().endsWith("/api/resale/viewer/8"));
     await refreshListing();
     await pendingRead;
     await clickTwice(hold);
@@ -1165,7 +1194,7 @@ const account = (email, role = "SUPPORTER") => ({
     await signOut.click();
     await p.getByRole("article").getByRole("link", { name: "Sign in" }).click();
     const freshListing = p.waitForResponse(
-      (r) => r.url().endsWith("/api/resale/9") && r.ok(),
+      (r) => r.url().endsWith("/api/resale/viewer/9") && r.ok(),
     );
     await login();
     await p.waitForURL(root + "resale/9");

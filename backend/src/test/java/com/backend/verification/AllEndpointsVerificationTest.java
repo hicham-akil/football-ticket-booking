@@ -26,6 +26,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -346,11 +347,31 @@ class AllEndpointsVerificationTest {
                 .andReturn();
         int listingId = objectMapper.readTree(listingRes.getResponse().getContentAsString()).get("data").get("id").asInt();
 
-        mockMvc.perform(get("/api/resale"))
+        ResultActions publicPage = mockMvc.perform(get("/api/resale"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value("Resale listings retrieved successfully"))
                 .andExpect(jsonPath("$.data.content").isArray())
                 .andExpect(jsonPath("$.data.size").value(5));
+
+        assertPublic(publicPage, "$.data.content[*]");
+        assertPublic(mockMvc.perform(get("/api/resale/" + listingId)), "$.data");
+
+        mockMvc.perform(get("/api/resale/viewer")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/resale/viewer/" + listingId)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/resale/viewer").param("matchId", String.valueOf(match.getId()))
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].isSeller").value(true))
+                .andExpect(jsonPath("$.data.content[0].canWithdraw").value(true))
+                .andExpect(jsonPath("$.data.content[0].canReserve").value(false));
+        mockMvc.perform(get("/api/resale/viewer/" + listingId)
+                        .header("Authorization", "Bearer " + buyerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.isSeller").value(false))
+                .andExpect(jsonPath("$.data.isBuyer").value(false))
+                .andExpect(jsonPath("$.data.canReserve").value(true))
+                .andExpect(jsonPath("$.data.canWithdraw").value(false))
+                .andExpect(jsonPath("$.data.canPay").value(false));
 
         mockMvc.perform(get("/api/resale/" + listingId))
                 .andExpect(status().isOk())
@@ -361,6 +382,22 @@ class AllEndpointsVerificationTest {
                         .header("Authorization", "Bearer " + buyerToken))
                 .andExpect(status().isOk());
 
+        assertPublic(mockMvc.perform(get("/api/resale/" + listingId)), "$.data");
+        mockMvc.perform(get("/api/resale/viewer/" + listingId)
+                        .header("Authorization", "Bearer " + buyerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.isBuyer").value(true))
+                .andExpect(jsonPath("$.data.canPay").value(true))
+                .andExpect(jsonPath("$.data.reservedUntil").isNotEmpty())
+                .andExpect(jsonPath("$.data.paymentStatus").value("NOT_ATTEMPTED"));
+        mockMvc.perform(get("/api/resale/viewer/" + listingId)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.isBuyer").value(false))
+                .andExpect(jsonPath("$.data.canPay").value(false))
+                .andExpect(jsonPath("$.data.reservedUntil").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.data.paymentStatus").doesNotHaveJsonPath());
+
         mockMvc.perform(post("/api/resale/" + listingId + "/pay")
                         .header("Authorization", "Bearer " + buyerToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -370,11 +407,31 @@ class AllEndpointsVerificationTest {
                 .andExpect(jsonPath("$.data.status").value("SOLD"))
                 .andExpect(jsonPath("$.data.paymentStatus").value("ACCEPTED"));
 
+        assertPublic(mockMvc.perform(get("/api/resale/" + listingId)
+                .header("Authorization", "Bearer " + buyerToken)), "$.data");
+        mockMvc.perform(get("/api/resale/viewer/" + listingId)
+                        .header("Authorization", "Bearer " + buyerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.isBuyer").value(true))
+                .andExpect(jsonPath("$.data.canPay").value(false))
+                .andExpect(jsonPath("$.data.paymentStatus").value("ACCEPTED"));
+
         mockMvc.perform(get("/api/resale/me")
                         .header("Authorization", "Bearer " + buyerToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value("My resale listings retrieved successfully"))
                 .andExpect(jsonPath("$.data.size").value(5))
-                .andExpect(jsonPath("$.data.content[0].id").value(listingId));
+                .andExpect(jsonPath("$.data.content[0].id").value(listingId))
+                .andExpect(jsonPath("$.data.content[0].isBuyer").value(true))
+                .andExpect(jsonPath("$.data.content[0].canPay").value(false))
+                .andExpect(jsonPath("$.data.content[0].ticketId").value(ticketId));
+    }
+
+    private void assertPublic(ResultActions result, String path) throws Exception {
+        result.andExpect(status().isOk()).andExpect(jsonPath(path + ".price").exists());
+        for (String field : new String[]{"ticketId", "sellerId", "buyerId", "paymentStatus",
+                "paymentReference", "reservedUntil", "paidAt", "transferredAt", "qrToken"}) {
+            result.andExpect(jsonPath(path + "." + field).doesNotHaveJsonPath());
+        }
     }
 }

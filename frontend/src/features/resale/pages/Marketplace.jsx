@@ -1,3 +1,4 @@
+import { useAuth } from "../../auth/hooks/AuthContext.jsx";
 import { filterQuery } from "../../../shared/lib/filters.js";
 import { Link, useSearchParams, generatePath } from "react-router-dom";
 import { RESALE_DETAILS_ROUTE } from "../../../app/routes/Routes.jsx";
@@ -12,11 +13,12 @@ import { ResaleFilters } from "../components/ResaleFilters.jsx";
 import { buttonStyle } from "../../../shared/ui/button.jsx";
 
 export function Marketplace() {
+  const { user } = useAuth();
   const [search, setSearch] = useSearchParams();
   const { page, query, error } = filterQuery(search, true);
-  const listingsState = useData(error ? null : resalePath(query), {
+  const listingsState = useData(error ? null : resalePath(query, !!user), {
     poll: 5000,
-    publicOnly: true,
+    publicOnly: !user,
   });
   const matches = useData(matchesPath("published=true"), {
     all: true,

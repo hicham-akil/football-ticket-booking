@@ -55,16 +55,14 @@ export function MyListings() {
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-4">
         {list(listingsState.data ?? listingsState.stale).map((v) => (
           <Listing key={v.id} v={v}>
-            {listingsState.data &&
-              Number(v.sellerId) === Number(user.id) &&
-              v.status === "ACTIVE" && (
-                <>
-                  {withdrawalId === v.id && <ActionError action={action} />}
-                  <Button disabled={action.busy} onClick={() => withdraw(v.id)}>
-                    Withdraw listing
-                  </Button>
-                </>
-              )}
+            {listingsState.data && v.isSeller === true && v.canWithdraw === true && (
+              <>
+                {withdrawalId === v.id && <ActionError action={action} />}
+                <Button disabled={action.busy} onClick={() => withdraw(v.id)}>
+                  Withdraw listing
+                </Button>
+              </>
+            )}
             {listingsState.data && resaleState(v, v.id, user, now).canPay && (
               <Link to={generatePath(RESALE_DETAILS_ROUTE, { id: v.id })}>
                 Resume purchase

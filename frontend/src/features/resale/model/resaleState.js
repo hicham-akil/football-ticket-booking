@@ -6,18 +6,19 @@ export function resaleState(listing, id, user, now = Date.now()) {
     listing?.id === Number(id) &&
     user?.role === "SUPPORTER" &&
     Number.isInteger(user.id) &&
-    Number.isInteger(listing.sellerId) &&
-    listing.sellerId !== user.id;
-  const buyer = eligible && listing.buyerId === user.id;
+    listing.isSeller === false;
+  const buyer = eligible && listing.isBuyer === true;
 
   return {
     canReserve:
       eligible &&
       listing.status === "ACTIVE" &&
-      listing.buyerId == null &&
+      listing.isBuyer === false &&
+      listing.canReserve === true &&
       before(listing.kickoffAt, 0, now),
     canPay:
       buyer &&
+      listing.canPay === true &&
       listing.status === "RESERVED" &&
       ["NOT_ATTEMPTED", "DECLINED"].includes(listing.paymentStatus) &&
       remaining(listing.reservedUntil, now) > 0,

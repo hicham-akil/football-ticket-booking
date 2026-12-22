@@ -80,12 +80,36 @@ export async function installDemo(params) {
     ownerId: profile.id,
     originalPrice: 100,
   }));
-  const listings = tickets.map((ticket) => ({
-    ...ticket,
-    ticketId: ticket.id,
-    status: "ACTIVE",
-    sellerId: 42,
-    price: 90,
+  const listings = tickets.map(
+    ({
+      id,
+      matchId,
+      homeTeamName,
+      awayTeamName,
+      kickoffAt,
+      zoneName,
+      seatRow,
+      seatNumber,
+    }) => ({
+      id,
+      matchId,
+      homeTeamName,
+      awayTeamName,
+      kickoffAt,
+      zoneName,
+      seatRow,
+      seatNumber,
+      status: "ACTIVE",
+      price: 90,
+    }),
+  );
+  const viewerListings = listings.map((item) => ({
+    ...item,
+    isSeller: false,
+    isBuyer: false,
+    canReserve: true,
+    canWithdraw: false,
+    canPay: false,
   }));
   const orders = tickets.map((ticket) => ({
     ...ticket,
@@ -103,7 +127,13 @@ export async function installDemo(params) {
     "/orders": orders,
     "/tickets/me": tickets,
     "/resale": listings,
-    "/resale/me": listings.map((item) => ({ ...item, sellerId: profile.id })),
+    "/resale/viewer": viewerListings,
+    "/resale/me": viewerListings.map((item) => ({
+      ...item,
+      isSeller: true,
+      canReserve: false,
+      canWithdraw: true,
+    })),
     "/users/me": profile,
     "/users": [profile],
   };
@@ -135,6 +165,8 @@ export async function installDemo(params) {
             : matches.find((m) => m.id === matchId);
     if (resource === "stadiums" && section === "zones") value = zones;
     if (resource === "tickets" && matchId) value = tickets.find((t) => t.id === matchId);
+    if (resource === "resale" && id === "viewer" && section)
+      value = viewerListings.find((item) => item.id === Number(section));
     if (resource === "resale" && matchId) value = listings.find((l) => l.id === matchId);
     if (!value) throw new Error("No demo data for this screen.");
     if (Array.isArray(value))

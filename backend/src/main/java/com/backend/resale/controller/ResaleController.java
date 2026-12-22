@@ -4,6 +4,9 @@ import com.backend.common.response.ApiResponse;
 import com.backend.common.response.PagedResponse;
 import com.backend.order.dto.payment.PaymentRequest;
 import com.backend.resale.dto.CreateResaleListingRequest;
+import com.backend.resale.dto.PersonalListing;
+import com.backend.resale.dto.PublicListing;
+import com.backend.resale.dto.ViewerListing;
 import com.backend.resale.dto.ResaleListingResponse;
 import com.backend.resale.enums.ResaleListingStatus;
 import com.backend.resale.service.ResaleService;
@@ -26,7 +29,7 @@ public class ResaleController {
     private final ResaleService resaleService;
 
     @GetMapping
-    public ApiResponse<PagedResponse<ResaleListingResponse>> getActiveListings(
+    public ApiResponse<PagedResponse<PublicListing>> getActiveListings(
             @RequestParam(required = false) ResaleListingStatus status,
             @RequestParam(required = false) Integer matchId,
             @RequestParam(required = false) BigDecimal minPrice,
@@ -36,8 +39,26 @@ public class ResaleController {
                 resaleService.getActiveListings(status, matchId, minPrice, maxPrice, pageable));
     }
 
+    @GetMapping("/viewer")
+    public ApiResponse<PagedResponse<ViewerListing>> getViewerListings(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @RequestParam(required = false) ResaleListingStatus status,
+            @RequestParam(required = false) Integer matchId,
+            @RequestParam(required = false) BigDecimal minPrice,
+            @RequestParam(required = false) BigDecimal maxPrice,
+            @PageableDefault(size = 5) Pageable pageable) {
+        return ApiResponse.of("Resale listings retrieved successfully",
+                resaleService.getViewerListings(user, status, matchId, minPrice, maxPrice, pageable));
+    }
+
+    @GetMapping("/viewer/{id}")
+    public ApiResponse<ViewerListing> getViewerListing(
+            @PathVariable Integer id, @AuthenticationPrincipal AuthenticatedUser user) {
+        return ApiResponse.of("Resale listing retrieved successfully", resaleService.getViewerListing(id, user));
+    }
+
     @GetMapping("/me")
-    public ApiResponse<PagedResponse<ResaleListingResponse>> getMyListings(
+    public ApiResponse<PagedResponse<PersonalListing>> getMyListings(
             @AuthenticationPrincipal AuthenticatedUser user,
             @RequestParam(required = false) ResaleListingStatus status,
             @RequestParam(required = false) Integer matchId,
@@ -45,11 +66,11 @@ public class ResaleController {
             @RequestParam(required = false) BigDecimal maxPrice,
             @PageableDefault(size = 5) Pageable pageable) {
         return ApiResponse.of("My resale listings retrieved successfully",
-                resaleService.getMyListings(user.id(), status, matchId, minPrice, maxPrice, pageable));
+                resaleService.getMyListings(user, status, matchId, minPrice, maxPrice, pageable));
     }
 
     @GetMapping("/{id}")
-    public ApiResponse<ResaleListingResponse> getById(@PathVariable Integer id) {
+    public ApiResponse<PublicListing> getById(@PathVariable Integer id) {
         return ApiResponse.of("Resale listing retrieved successfully", resaleService.getById(id));
     }
 

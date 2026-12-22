@@ -6,6 +6,10 @@ import com.backend.match.enums.MatchStatus;
 import com.backend.order.dto.payment.PaymentRequest;
 import com.backend.order.enums.PaymentStatus;
 import com.backend.resale.dto.CreateResaleListingRequest;
+import com.backend.resale.dto.PersonalListing;
+import com.backend.resale.dto.PublicListing;
+import com.backend.resale.dto.ViewerListing;
+import com.backend.resale.dto.ListingActions;
 import com.backend.resale.dto.ResaleListingResponse;
 import com.backend.resale.entity.ResaleListing;
 import com.backend.resale.enums.ResaleListingStatus;
@@ -33,7 +37,9 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -50,31 +56,81 @@ public class ResaleService {
     private final ResaleMapper resaleMapper;
     private final Clock clock;
 
-    public PagedResponse<ResaleListingResponse> getActiveListings(ResaleListingStatus status,
+    public PagedResponse<PublicListing> getActiveListings(ResaleListingStatus status,
                                                                 Integer matchId,
                                                                 BigDecimal minPrice,
                                                                 BigDecimal maxPrice,
                                                                 Pageable pageable) {
         Page<ResaleListing> page = resaleListingRepository
                 .findActiveByFilters(status, matchId, minPrice, maxPrice, pageable);
-        return PagedResponse.from(page.map(resaleMapper::toResponse));
+        return PagedResponse.from(page.map(resaleMapper::toPublic));
     }
 
-    public PagedResponse<ResaleListingResponse> getMyListings(Integer userId,
+    public PagedResponse<PersonalListing> getMyListings(AuthenticatedUser user,
                                                             ResaleListingStatus status,
                                                             Integer matchId,
                                                             BigDecimal minPrice,
                                                             BigDecimal maxPrice,
                                                             Pageable pageable) {
-        return PagedResponse.from(
-                resaleListingRepository.findByUserInvolvementAndFilters(userId, status, matchId, minPrice, maxPrice, pageable)
-                        .map(resaleMapper::toResponse));
+        var page = resaleListingRepository.findByUserInvolvementAndFilters(
+                user.id(), status, matchId, minPrice, maxPrice, pageable);
+        var limits = matchesAtLimit(page, user);
+        return PagedResponse.from(page.map(listing ->
+                new PersonalListing(resaleMapper.toResponse(listing), actions(listing, user, limits))));
     }
 
-    public ResaleListingResponse getById(Integer id) {
-        ResaleListing listing = resaleListingRepository.findWithDetailsById(id)
+    public PublicListing getById(Integer id) {
+        return resaleMapper.toPublic(findListing(id));
+    }
+
+    private ResaleListing findListing(Integer id) {
+        return resaleListingRepository.findWithDetailsById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Resale listing not found"));
-        return resaleMapper.toResponse(listing);
+    }
+
+    public PagedResponse<ViewerListing> getViewerListings(AuthenticatedUser user, ResaleListingStatus status,
+                                                          Integer matchId, BigDecimal minPrice,
+                                                          BigDecimal maxPrice, Pageable pageable) {
+        var page = resaleListingRepository.findActiveByFilters(status, matchId, minPrice, maxPrice, pageable);
+        var limits = matchesAtLimit(page, user);
+        return PagedResponse.from(page.map(listing -> viewerListing(listing, user, limits)));
+    }
+
+    private Set<Integer> matchesAtLimit(Page<ResaleListing> page, AuthenticatedUser user) {
+        var ids = page.stream().map(row -> row.getTicket().getSeat().getMatch().getId())
+                .collect(Collectors.toSet());
+        return ids.isEmpty() ? Set.of() : resaleListingRepository.matchesAtLimit(ids, user.id(), LocalDateTime.now(clock));
+    }
+
+    public ViewerListing getViewerListing(Integer id, AuthenticatedUser user) {
+        var listing = findListing(id);
+        var ids = Set.of(listing.getTicket().getSeat().getMatch().getId());
+        return viewerListing(listing, user, resaleListingRepository.matchesAtLimit(ids, user.id(), LocalDateTime.now(clock)));
+    }
+
+    private ViewerListing viewerListing(ResaleListing listing, AuthenticatedUser user, Set<Integer> limits) {
+        ListingActions actions = actions(listing, user, limits);
+        return new ViewerListing(resaleMapper.toPublic(listing), actions,
+                actions.isBuyer() ? listing.getReservedUntil() : null,
+                actions.isBuyer() ? listing.getPaymentStatus() : null);
+    }
+
+    private ListingActions actions(ResaleListing listing, AuthenticatedUser user, Set<Integer> limits) {
+        boolean seller = listing.getSeller().getId().equals(user.id());
+        boolean buyer = listing.getBuyer() != null && listing.getBuyer().getId().equals(user.id());
+        LocalDateTime now = LocalDateTime.now(clock);
+        boolean available = listing.getStatus() == ResaleListingStatus.ACTIVE || expired(listing, now);
+        // Inventory limits are rechecked under lock when reserving.
+        var match = listing.getTicket().getSeat().getMatch();
+        boolean reserve = !seller && available && match.getKickoffAt().isAfter(now) && !limits.contains(match.getId());
+        boolean pay = buyer && listing.getStatus() == ResaleListingStatus.RESERVED
+                && listing.getReservedUntil() != null && listing.getReservedUntil().isAfter(now);
+        return new ListingActions(seller, buyer, reserve, pay, available && (seller || user.role() == Role.ADMIN));
+    }
+
+    private static boolean expired(ResaleListing listing, LocalDateTime now) {
+        return listing.getStatus() == ResaleListingStatus.RESERVED
+                && listing.getReservedUntil() != null && !listing.getReservedUntil().isAfter(now);
     }
 
     @Transactional
@@ -123,10 +179,7 @@ public class ResaleService {
         }
 
         LocalDateTime now = LocalDateTime.now(clock);
-        boolean expiredReservation = listing.getStatus() == ResaleListingStatus.RESERVED
-                && listing.getReservedUntil() != null
-                && !listing.getReservedUntil().isAfter(now);
-        if (listing.getStatus() != ResaleListingStatus.ACTIVE && !expiredReservation) {
+        if (listing.getStatus() != ResaleListingStatus.ACTIVE && !expired(listing, now)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Only active resale listings can be withdrawn");
         }
@@ -155,10 +208,7 @@ public class ResaleService {
         }
 
         LocalDateTime now = LocalDateTime.now(clock);
-        boolean expiredReservation = listing.getStatus() == ResaleListingStatus.RESERVED
-                && listing.getReservedUntil() != null
-                && !listing.getReservedUntil().isAfter(now);
-        if (listing.getStatus() != ResaleListingStatus.ACTIVE && !expiredReservation) {
+        if (listing.getStatus() != ResaleListingStatus.ACTIVE && !expired(listing, now)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Resale listing is not available");
         }
 

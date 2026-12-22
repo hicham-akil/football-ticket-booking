@@ -1,11 +1,22 @@
 package com.backend.resale.mapper;
 
+import com.backend.resale.dto.PublicListing;
 import com.backend.resale.dto.ResaleListingResponse;
 import com.backend.resale.entity.ResaleListing;
 import org.springframework.stereotype.Component;
 
 @Component
 public class ResaleMapper {
+
+    public PublicListing toPublic(ResaleListing listing) {
+        var seat = listing.getTicket().getSeat();
+        var match = seat.getMatch();
+        return new PublicListing(
+                listing.getId(), match.getId(), match.getHomeTeam().getName(),
+                match.getAwayTeam().getName(), match.getKickoffAt(), seat.getZone().getName(),
+                seat.getSeatRow(), seat.getSeatNumber(), listing.getPrice(),
+                listing.getStatus(), listing.getCreatedAt());
+    }
 
     public ResaleListingResponse toResponse(ResaleListing listing) {
         var ticket = listing.getTicket();
