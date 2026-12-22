@@ -25,6 +25,12 @@ public class StadiumService {
     private final StadiumMapper stadiumMapper;
 
     public PagedResponse<StadiumResponse> getAll(String name, String city, String country, Pageable pageable) {
+        for (var order : pageable.getSort()) {
+            if (!java.util.Set.of("id", "name", "city", "country", "createdAt", "updatedAt")
+                    .contains(order.getProperty())) {
+                throw new com.backend.common.exception.InvalidFieldException("sort", "Unsupported stadium sort field");
+            }
+        }
         return PagedResponse.from(stadiumRepository
                 .findByFilters(trimToNull(name), trimToNull(city), trimToNull(country), pageable)
                 .map(stadiumMapper::toResponse));

@@ -87,6 +87,41 @@ class AllEndpointsVerificationTest {
     }
 
     @Test
+    void validatesFieldsAndAllowsViteLogout() throws Exception {
+        for (String path : new String[]{"/api/stadiums", "/api/matches"}) {
+            mockMvc.perform(get(path).param("sort", "unknown,desc"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.fieldErrors.sort").isNotEmpty());
+        }
+        mockMvc.perform(get("/api/matches").param("from", "invalid"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.from").isNotEmpty());
+        mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content("{"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors._form").isNotEmpty());
+        mockMvc.perform(post("/api/admin/matches/1/publish")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"zonePrices":[{"zoneId":42,"price":-1}],"maxTicketsPerUser":11}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors['zonePrices[0].price']").isNotEmpty())
+                .andExpect(jsonPath("$.fieldErrors.zone-42").isNotEmpty())
+                .andExpect(jsonPath("$.fieldErrors.maxTicketsPerUser").isNotEmpty())
+                .andExpect(jsonPath("$.fieldErrors.cap").isNotEmpty());
+        for (String origin : new String[]{"http://localhost:5173", "http://127.0.0.1:5173"}) {
+            mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options("/api/auth/logout")
+                            .header("Origin", origin)
+                            .header("Access-Control-Request-Method", "POST")
+                            .header("Access-Control-Request-Headers", "Authorization, X-Refresh-Token"))
+                    .andExpect(status().isOk())
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                            .string("Access-Control-Allow-Headers", org.hamcrest.Matchers.containsString("X-Refresh-Token")));
+        }
+    }
+
+    @Test
     void verifyAllRemainingHttpEndpointsEndToEnd() throws Exception {
         // 1. Actuator health
         mockMvc.perform(get("/actuator/health"))
