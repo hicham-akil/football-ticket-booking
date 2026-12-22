@@ -144,6 +144,11 @@ class ListFiltersIntegrationTest {
                 .andExpect(jsonPath("$.data.totalElements").value(1))
                 .andExpect(jsonPath("$.data.content[0].id").value(pl.getId()));
 
+        mockMvc.perform(get("/api/competitions").param("name", " PREMIER ").param("sort", "name,desc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(1))
+                .andExpect(jsonPath("$.data.content[0].flagKey").value("gb-eng"));
+
         // 5. Teams: name, stadiumId
         Team home = teamRepository.save(Team.create(91001, "Filter Lions FC", "Lions", "FLN", null, s1.getName(), s1));
         Team away = teamRepository.save(Team.create(91002, "Filter Eagles FC", "Eagles", "FEG", null, s2.getName(), s2));
@@ -166,9 +171,19 @@ class ListFiltersIntegrationTest {
 
         matchAdminService.publish(m1.getId(), new PublishMatchRequest(
                 List.of(
-                        new PublishMatchRequest.ZonePrice(z1.getId(), new BigDecimal("100.00")),
+                        new PublishMatchRequest.ZonePrice(z1.getId(), new BigDecimal("110.00")),
                         new PublishMatchRequest.ZonePrice(z2.getId(), new BigDecimal("50.00"))
                 ), 4));
+
+        for (String term : new String[]{"lions", "EAGLES", "Grand Arena", "Casablanca", "Premier"}) {
+            mockMvc.perform(get("/api/matches").param("search", term).param("teamId", home.getId().toString()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.totalElements").value(1))
+                    .andExpect(jsonPath("$.data.content[0].flagKey").value("gb-eng"))
+                    .andExpect(jsonPath("$.data.content[0].fromPrice").value(50.0));
+        }
+        mockMvc.perform(get("/api/matches").param("search", "No Such Team"))
+                .andExpect(jsonPath("$.data.totalElements").value(0));
 
         DateTimeFormatter iso = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
         mockMvc.perform(get("/api/matches")

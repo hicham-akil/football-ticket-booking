@@ -1,6 +1,7 @@
 package com.backend.competition.service;
 
 import com.backend.common.response.PagedResponse;
+import com.backend.common.ListSort;
 import com.backend.competition.dto.CompetitionRequest;
 import com.backend.competition.dto.CompetitionResponse;
 import com.backend.competition.entity.Competition;
@@ -47,13 +48,14 @@ public class CompetitionService {
 
     @Cacheable(
             cacheNames = "competitions",
-            key = "'page:' + #pageable.pageNumber + ':size:' + #pageable.pageSize + ':sort:' + #pageable.sort.toString() + ':country:' + (#country ?: '') + ':code:' + (#code ?: '')"
+            key = "'page:' + #pageable.pageNumber + ':size:' + #pageable.pageSize + ':sort:' + #pageable.sort.toString() + ':country:' + (#country ?: '') + ':code:' + (#code ?: '') + ':name:' + (#name ?: '')"
     )
-    public PagedResponse<CompetitionResponse> getAll(String country, String code, Pageable pageable) {
+    public PagedResponse<CompetitionResponse> getAll(String country, String code, String name, Pageable pageable) {
+        ListSort.validate(pageable, "id", "code", "name", "country");
         String normalizedCountry = (country != null && !country.isBlank()) ? country.trim() : null;
         String normalizedCode = (code != null && !code.isBlank()) ? code.trim().toUpperCase() : null;
         return PagedResponse.from(competitionRepository
-                .findByFilters(normalizedCountry, normalizedCode, pageable)
+                .findByFilters(normalizedCountry, normalizedCode, name == null || name.isBlank() ? null : name.trim(), pageable)
                 .map(competitionMapper::toResponse));
     }
 

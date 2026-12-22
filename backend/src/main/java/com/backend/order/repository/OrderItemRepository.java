@@ -10,4 +10,7 @@ public interface OrderItemRepository extends JpaRepository<OrderItem, Integer> {
 
     @EntityGraph(attributePaths = {"seat", "seat.zone"})
     List<OrderItem> findByOrderId(Integer orderId);
+
+    @EntityGraph(attributePaths = {"seat", "seat.zone"})
+    List<OrderItem> findByOrderIdIn(List<Integer> ids);
 }

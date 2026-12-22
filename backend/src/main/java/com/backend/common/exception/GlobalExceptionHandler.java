@@ -3,6 +3,8 @@ package com.backend.common.exception;
 import com.backend.common.response.ErrorResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
+import com.backend.match.dto.match.PublishMatchRequest;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -29,6 +31,12 @@ public class GlobalExceptionHandler {
 
     private final Clock clock;
 
+    @ExceptionHandler(InvalidFieldException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidField(InvalidFieldException ex, HttpServletRequest request) {
+        return buildResponse(HttpStatus.BAD_REQUEST, "Validation failed", request,
+                Map.of(ex.field(), ex.getMessage()));
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidation(MethodArgumentNotValidException ex,
                                                           HttpServletRequest request) {
@@ -37,6 +45,20 @@ public class GlobalExceptionHandler {
             fieldErrors.putIfAbsent(error.getField(),
                     error.getDefaultMessage() != null ? error.getDefaultMessage() : "Invalid value");
         }
+        if (ex.getBindingResult().getTarget() instanceof PublishMatchRequest publish) {
+            if (fieldErrors.containsKey("maxTicketsPerUser")) {
+                fieldErrors.put("cap", fieldErrors.get("maxTicketsPerUser"));
+            }
+            if (publish.zonePrices() != null) {
+                for (int i = 0; i < publish.zonePrices().size(); i++) {
+                    var zone = publish.zonePrices().get(i);
+                    String error = fieldErrors.get("zonePrices[" + i + "].price");
+                    if (zone != null && zone.zoneId() != null && error != null) {
+                        fieldErrors.putIfAbsent("zone-" + zone.zoneId(), error);
+                    }
+                }
+            }
+        }
         return buildResponse(HttpStatus.BAD_REQUEST, "Validation failed", request, fieldErrors);
     }
 
@@ -44,8 +66,11 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleConstraintViolation(ConstraintViolationException ex,
                                                                    HttpServletRequest request) {
         Map<String, String> fieldErrors = new LinkedHashMap<>();
-        ex.getConstraintViolations().forEach(violation ->
-                fieldErrors.putIfAbsent(violation.getPropertyPath().toString(), violation.getMessage()));
+        ex.getConstraintViolations().forEach(violation -> {
+            String path = violation.getPropertyPath().toString();
+            fieldErrors.putIfAbsent(path, violation.getMessage());
+            fieldErrors.putIfAbsent(path.substring(path.lastIndexOf('.') + 1), violation.getMessage());
+        });
         return buildResponse(HttpStatus.BAD_REQUEST, "Validation failed", request, fieldErrors);
     }
 
@@ -58,14 +83,16 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex,
                                                             HttpServletRequest request) {
-        return buildResponse(HttpStatus.BAD_REQUEST, "Invalid parameter: " + ex.getName(), request, null);
+        return buildResponse(HttpStatus.BAD_REQUEST, "Invalid parameter: " + ex.getName(), request,
+                Map.of(ex.getName(), "Invalid parameter: " + ex.getName()));
     }
 
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<ErrorResponse> handleResponseStatus(ResponseStatusException ex,
                                                               HttpServletRequest request) {
         String message = ex.getReason() != null ? ex.getReason() : "Request failed";
-        return buildResponse(ex.getStatusCode(), message, request, null);
+        return buildResponse(ex.getStatusCode(), message, request,
+                message.startsWith("Unsupported sort field:") ? Map.of("sort", message) : null);
     }
 
     @ExceptionHandler(AccessDeniedException.class)
@@ -84,6 +111,10 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleUnexpected(Exception ex, HttpServletRequest request) {
+        if (ex instanceof MissingServletRequestParameterException missing) {
+            return buildResponse(HttpStatus.BAD_REQUEST, "Request failed", request,
+                    Map.of(missing.getParameterName(), "This parameter is required"));
+        }
         if (ex instanceof org.springframework.web.ErrorResponse framework) {
             return buildResponse(framework.getStatusCode(), "Request failed", request, null);
         }
@@ -94,6 +125,9 @@ public class GlobalExceptionHandler {
                                                         String message,
                                                         HttpServletRequest request,
                                                         Map<String, String> fieldErrors) {
+        if (statusCode.value() == 400 && (fieldErrors == null || fieldErrors.isEmpty())) {
+            fieldErrors = Map.of("_form", message);
+        }
         HttpStatus resolved = HttpStatus.resolve(statusCode.value());
         String error = resolved != null ? resolved.getReasonPhrase() : statusCode.toString();
 

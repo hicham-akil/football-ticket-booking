@@ -251,11 +251,25 @@ class TicketingHttpAndConcurrencyIntegrationTest {
                         .content("{\"qrToken\":\"" + qrToken + "\"}"))
                 .andExpect(status().isForbidden());
 
+        // A rejected price must not mark the ticket FOR_SALE or create a listing.
+        long before = resaleListingRepository.count();
+        mockMvc.perform(post("/api/resale")
+                        .header("Authorization", "Bearer " + user1Token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"ticketId\":" + ticketId + ",\"price\":80.01}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.price").value("Price cannot exceed the original ticket price."));
+        assertThat(resaleListingRepository.count()).isEqualTo(before);
+        mockMvc.perform(get("/api/tickets/" + ticketId)
+                        .header("Authorization", "Bearer " + user1Token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("VALID"));
+
         // Resale: create -> withdraw -> recreate -> self-reserve 409 -> user2 reserve -> declined pay
         MvcResult listingRes = mockMvc.perform(post("/api/resale")
                         .header("Authorization", "Bearer " + user1Token)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"ticketId\":" + ticketId + ",\"price\":99.00}"))
+                        .content("{\"ticketId\":" + ticketId + ",\"price\":80.00}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.message").value("Resale listing created successfully"))
                 .andExpect(jsonPath("$.data.status").value("ACTIVE"))
@@ -271,7 +285,7 @@ class TicketingHttpAndConcurrencyIntegrationTest {
         MvcResult listing2Res = mockMvc.perform(post("/api/resale")
                         .header("Authorization", "Bearer " + user1Token)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"ticketId\":" + ticketId + ",\"price\":99.00}"))
+                        .content("{\"ticketId\":" + ticketId + ",\"price\":79.99}"))
                 .andExpect(status().isCreated())
                 .andReturn();
         int listing2Id = objectMapper.readTree(listing2Res.getResponse().getContentAsString()).get("data").get("id").asInt();
@@ -414,8 +428,11 @@ class TicketingHttpAndConcurrencyIntegrationTest {
                 new PaymentRequest("cleanup-pay-1", true));
         Ticket ticket = ticketStore.findByOrderId(paid.id()).getFirst();
         ResaleListingResponse listing = resaleService.createListing(
-                user1.getId(), new CreateResaleListingRequest(ticket.getId(), new BigDecimal("60.00")));
-        resaleService.reserveListing(listing.id(), user2.getId());
+                user1.getId(), new CreateResaleListingRequest(ticket.getId(), new BigDecimal("40.00")));
+        // Simulate a listing created before the cap was introduced.
+        jdbcTemplate.update("UPDATE resale_listings SET price = 60.00 WHERE id = ?", listing.id());
+        assertThat(resaleService.reserveListing(listing.id(), user2.getId()).price())
+                .isEqualByComparingTo("60.00");
 
         jdbcTemplate.update("UPDATE resale_listings SET reserved_until = ? WHERE id = ?",
                 LocalDateTime.now().minusMinutes(5), listing.id());

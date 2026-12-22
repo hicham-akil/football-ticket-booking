@@ -37,11 +37,12 @@ public class MatchController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime to,
             @RequestParam(required = false) Boolean published,
+            @RequestParam(required = false) String search,
             @PageableDefault(size = 5) Pageable pageable,
             Authentication authentication) {
         return ApiResponse.of("Matches retrieved successfully",
                 matchService.getMatches(competition, competitionId, teamId, status, season, from, to,
-                        published, isAdmin(authentication), pageable));
+                        published, search, isAdmin(authentication), pageable));
     }
 
     @GetMapping("/{id}")

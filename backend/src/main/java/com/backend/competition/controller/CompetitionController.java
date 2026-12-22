@@ -42,8 +42,9 @@ public class CompetitionController {
     public ApiResponse<PagedResponse<CompetitionResponse>> getAll(
             @RequestParam(required = false) String country,
             @RequestParam(required = false) String code,
+            @RequestParam(required = false) String name,
             @PageableDefault(size = 5, sort = "id") Pageable pageable) {
-        return ApiResponse.of("Competitions retrieved successfully", competitionService.getAll(country, code, pageable));
+        return ApiResponse.of("Competitions retrieved successfully", competitionService.getAll(country, code, name, pageable));
     }
 
     @GetMapping("/{id}")

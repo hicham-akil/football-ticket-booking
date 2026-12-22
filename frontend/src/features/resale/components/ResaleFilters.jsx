@@ -1,3 +1,4 @@
+import { Input } from "../../../shared/ui/controls.jsx";
 import { FilterForm, FilterOptions } from "../../../shared/ui/Filters.jsx";
 import { matchName } from "../../../shared/lib/formatters.js";
 
@@ -13,7 +14,7 @@ export function ResaleFilters({ search, setSearch, matches }) {
       />
       <label>
         Minimum price (MAD)
-        <input
+        <Input
           name="minPrice"
           type="number"
           min="0"
@@ -23,7 +24,7 @@ export function ResaleFilters({ search, setSearch, matches }) {
       </label>
       <label>
         Maximum price (MAD)
-        <input
+        <Input
           name="maxPrice"
           type="number"
           min="0"

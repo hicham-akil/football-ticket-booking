@@ -1,5 +1,6 @@
+import { Input } from "../../../shared/ui/controls.jsx";
 import { useEffect, useRef } from "react";
-import { cardStyle } from "../../../shared/ui/card.js";
+import { cardStyle } from "../../../shared/ui/card.jsx";
 import { allPages, get } from "../../../shared/api/services.js";
 import { useData } from "../../../shared/hooks/useData.js";
 import { matchName } from "../../../shared/lib/formatters.js";
@@ -18,7 +19,7 @@ export function PublishForm({ match, onDone }) {
   return (
     <section className={cardStyle}>
       <h3>Publish {matchName(match)}</h3>
-      <Status state={stadiums} subject="stadiums" />
+      <Status state={stadiums} layout="compact" subject="stadiums" />
       {!stadiums.loading &&
         !stadiums.error &&
         (error ? (
@@ -94,14 +95,14 @@ function StadiumPrices({ stadium, match, onDone }) {
         Assigned stadium:{" "}
         {[stadium.name, stadium.city, stadium.country].filter(Boolean).join(" · ")}
       </p>
-      <Status state={zones} subject="stadium zones" />
+      <Status state={zones} layout="compact" subject="stadium zones" />
       {!zones.loading && !zones.error && error && <p role="alert">{error}</p>}
       {ready && (
         <form noValidate onSubmit={submit}>
           {zones.data.map((zone) => (
             <label key={JSON.stringify([zone.id, zone.name, zone.totalSeats])}>
               {zone.name} · {zone.totalSeats} seats · Price (MAD)
-              <input
+              <Input
                 name={"zone-" + zone.id}
                 type="number"
                 min="0"
@@ -114,7 +115,7 @@ function StadiumPrices({ stadium, match, onDone }) {
           ))}
           <label>
             Ticket limit per user
-            <input
+            <Input
               name="cap"
               type="number"
               min="1"
@@ -123,8 +124,8 @@ function StadiumPrices({ stadium, match, onDone }) {
               disabled={action.busy}
             />
           </label>
-          <Button busy={action.busy}>
-            {action.busy ? "Checking and publishing…" : "Publish and generate seats"}
+          <Button busy={action.busy} loadingLabel="Checking and publishing…">
+            Publish and generate seats
           </Button>
         </form>
       )}

@@ -1,6 +1,7 @@
 package com.backend.stadium.service;
 
 import com.backend.common.response.PagedResponse;
+import com.backend.common.ListSort;
 import com.backend.stadium.dto.StadiumRequest;
 import com.backend.stadium.dto.StadiumResponse;
 import com.backend.stadium.entity.Stadium;
@@ -25,6 +26,7 @@ public class StadiumService {
     private final StadiumMapper stadiumMapper;
 
     public PagedResponse<StadiumResponse> getAll(String name, String city, String country, Pageable pageable) {
+        ListSort.validate(pageable, "id", "name", "city", "country", "createdAt", "updatedAt");
         return PagedResponse.from(stadiumRepository
                 .findByFilters(trimToNull(name), trimToNull(city), trimToNull(country), pageable)
                 .map(stadiumMapper::toResponse));

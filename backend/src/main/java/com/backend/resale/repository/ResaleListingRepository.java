@@ -15,10 +15,11 @@ import org.springframework.data.repository.query.Param;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Optional;
+import java.util.Set;
 
 public interface ResaleListingRepository extends JpaRepository<ResaleListing, Integer> {
 
-    @EntityGraph(attributePaths = {"ticket", "ticket.seat", "ticket.seat.zone", "ticket.seat.match", "ticket.seat.match.homeTeam", "ticket.seat.match.awayTeam", "seller"})
+    @EntityGraph(attributePaths = {"ticket", "ticket.seat", "ticket.seat.zone", "ticket.seat.match", "ticket.seat.match.homeTeam", "ticket.seat.match.awayTeam", "ticket.seat.match.competition", "ticket.seat.match.stadium", "seller"})
     @Query("""
             SELECT r FROM ResaleListing r
             WHERE r.status = 'ACTIVE'
@@ -34,7 +35,7 @@ public interface ResaleListingRepository extends JpaRepository<ResaleListing, In
                                             @Param("maxPrice") BigDecimal maxPrice,
                                             Pageable pageable);
 
-    @EntityGraph(attributePaths = {"ticket", "ticket.seat", "ticket.seat.zone", "ticket.seat.match", "ticket.seat.match.homeTeam", "ticket.seat.match.awayTeam", "seller", "buyer"})
+    @EntityGraph(attributePaths = {"ticket", "ticket.seat", "ticket.seat.zone", "ticket.seat.match", "ticket.seat.match.homeTeam", "ticket.seat.match.awayTeam", "ticket.seat.match.competition", "ticket.seat.match.stadium", "seller", "buyer"})
     @Query("""
             SELECT r FROM ResaleListing r
             WHERE (r.seller.id = :userId OR r.buyer.id = :userId)
@@ -51,8 +52,19 @@ public interface ResaleListingRepository extends JpaRepository<ResaleListing, In
                                                         @Param("maxPrice") BigDecimal maxPrice,
                                                         Pageable pageable);
 
-    @EntityGraph(attributePaths = {"ticket", "ticket.seat", "ticket.seat.zone", "ticket.seat.match", "ticket.seat.match.homeTeam", "ticket.seat.match.awayTeam", "seller", "buyer"})
+    @EntityGraph(attributePaths = {"ticket", "ticket.seat", "ticket.seat.zone", "ticket.seat.match", "ticket.seat.match.homeTeam", "ticket.seat.match.awayTeam", "ticket.seat.match.competition", "ticket.seat.match.stadium", "seller", "buyer"})
     Optional<ResaleListing> findWithDetailsById(Integer id);
+
+    // Determine eligibility for a whole viewer page without per-listing count queries.
+    @Query("""
+            SELECT m.id FROM Match m WHERE m.id IN :ids AND
+                (SELECT COUNT(t) FROM Ticket t WHERE t.owner.id = :userId AND t.seat.match = m
+                 AND t.status IN ('VALID', 'FOR_SALE')) +
+                (SELECT COUNT(s) FROM Seat s WHERE s.match = m AND s.lockedBy.id = :userId
+                 AND s.status = 'LOCKED' AND s.lockExpiresAt > :now) >= m.maxTicketsPerUser
+            """)
+    Set<Integer> matchesAtLimit(@Param("ids") Set<Integer> ids, @Param("userId") Integer userId,
+                                @Param("now") LocalDateTime now);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @EntityGraph(attributePaths = {"ticket", "ticket.seat", "ticket.seat.match", "seller", "buyer"})

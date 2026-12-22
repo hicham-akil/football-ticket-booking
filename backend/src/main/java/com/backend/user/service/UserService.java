@@ -1,6 +1,7 @@
 package com.backend.user.service;
 
 import com.backend.common.response.PagedResponse;
+import com.backend.common.ListSort;
 import com.backend.user.dto.CreateUserRequest;
 import com.backend.user.dto.UpdateProfileRequest;
 import com.backend.user.dto.UpdateUserRequest;
@@ -52,6 +53,7 @@ public class UserService {
     }
 
     public PagedResponse<UserResponse> getAll(String name, Role role, Pageable pageable) {
+        ListSort.validate(pageable, "id", "firstName", "lastName", "email", "phone", "role", "createdAt", "updatedAt");
         String normalizedName = (name != null && !name.isBlank()) ? name.trim() : null;
         return PagedResponse.from(userRepository.findByFilters(normalizedName, role, pageable)
                 .map(userMapper::toResponse));

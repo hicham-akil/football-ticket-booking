@@ -25,7 +25,12 @@ public class TicketMapper {
                 ticket.getOriginalPrice(),
                 ticket.getStatus(),
                 ticket.getQrToken(),
-                ticket.getCreatedAt()
+                ticket.getCreatedAt(),
+                match.getHomeTeam().getCrestUrl(),
+                match.getAwayTeam().getCrestUrl(),
+                match.getCompetition().getName(),
+                match.getCompetition().getCode(),
+                match.getStadium() == null ? null : match.getStadium().getCity()
         );
     }
 }

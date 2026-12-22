@@ -1,4 +1,4 @@
-import { filterStyle } from "../../../shared/ui/card.js";
+import { filterStyle } from "../../../shared/ui/card.jsx";
 import { FilterSelect } from "../../../shared/ui/Filters.jsx";
 
 export function OrderFilters({ filter, setFilter, payment, setPayment, setPage }) {

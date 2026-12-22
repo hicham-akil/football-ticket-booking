@@ -31,6 +31,18 @@ test("filters keep the existing page sizes, parameters and enum values", () => {
   assert.equal(seatsPath(4, 9), "/matches/4/seats?zoneId=9");
 });
 
+test("admin search uses the resource parameter and encodes user input", () => {
+  assert.equal(
+    resourcesPath("competitions", null, 1, " Premier League "),
+    "/competitions?size=10&page=1&name=Premier+League",
+  );
+  assert.equal(
+    resourcesPath("matches", null, 0, "City & Park"),
+    "/matches?size=10&page=0&search=City+%26+Park",
+  );
+  assert.equal(resourcesPath("matches", null, 2, " "), "/matches?size=10&page=2");
+});
+
 test("public pagination unwraps each page and keeps filters", async (t) => {
   const previous = publicApi.defaults.adapter;
   t.after(() => {

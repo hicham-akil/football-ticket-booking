@@ -9,6 +9,7 @@ public record TeamResponse(
         String crestUrl,
         String venueName,
         Integer stadiumId,
-        String stadiumName
+        String stadiumName,
+        String flagKey
 ) {
 }

@@ -35,7 +35,11 @@ export const seatAvailable = (s, now = Date.now()) =>
   (s.status === "LOCKED" && remaining(s.lockExpiresAt, now) === 0);
 
 export function orderExpiry(o) {
-  const expiry = new Date(timestamp(o?.orderedAt) + 15 * 60000);
+  const deadline =
+    o?.expiresAt === undefined
+      ? timestamp(o?.orderedAt) + 15 * 60000
+      : timestamp(o.expiresAt);
+  const expiry = new Date(deadline);
   return Number.isFinite(expiry.getTime()) ? expiry.toISOString() : null;
 }
 

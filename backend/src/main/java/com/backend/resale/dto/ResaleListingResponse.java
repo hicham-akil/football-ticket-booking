@@ -24,6 +24,13 @@ public record ResaleListingResponse(
         PaymentStatus paymentStatus,
         LocalDateTime paidAt,
         LocalDateTime transferredAt,
-        LocalDateTime createdAt
+        LocalDateTime createdAt,
+        String homeTeamCrestUrl,
+        String awayTeamCrestUrl,
+        String competitionName,
+        String competitionCode,
+        String stadiumCity,
+        String stadiumName,
+        BigDecimal originalPrice
 ) {
 }

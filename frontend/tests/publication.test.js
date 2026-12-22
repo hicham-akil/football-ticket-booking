@@ -12,6 +12,13 @@ const other = { ...stadium, id: 8, city: "Tangier" };
 const north = { id: 21, stadiumId: 7, name: "North", totalSeats: 50 };
 const south = { ...north, id: 22, name: "South" };
 
+test("stadium ID takes precedence and never falls back to a different venue", () => {
+  const current = { ...match, stadiumId: 8 };
+  assert.equal(assignedStadium(current, [stadium, other]).stadium, other);
+  assert.ok(assignedStadium(current, [stadium]).error);
+  assert.ok(assignedStadium({ ...match, stadiumId: null }, [stadium]).error);
+});
+
 function prices() {
   const form = new FormData();
   form.set("zone-21", "75.50");

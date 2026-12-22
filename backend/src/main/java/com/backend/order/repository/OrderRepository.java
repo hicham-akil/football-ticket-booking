@@ -18,10 +18,10 @@ import java.util.Optional;
 
 public interface OrderRepository extends JpaRepository<Order, Integer> {
 
-    @EntityGraph(attributePaths = {"match", "match.homeTeam", "match.awayTeam"})
+    @EntityGraph(attributePaths = {"match", "match.homeTeam", "match.awayTeam", "match.competition", "match.stadium"})
     Page<Order> findByUserIdOrderByOrderedAtDesc(Integer userId, Pageable pageable);
 
-    @EntityGraph(attributePaths = {"match", "match.homeTeam", "match.awayTeam"})
+    @EntityGraph(attributePaths = {"match", "match.homeTeam", "match.awayTeam", "match.competition", "match.stadium"})
     @Query("""
             SELECT o FROM Order o
             WHERE o.user.id = :userId
@@ -34,7 +34,7 @@ public interface OrderRepository extends JpaRepository<Order, Integer> {
                                        @Param("paymentStatus") PaymentStatus paymentStatus,
                                        Pageable pageable);
 
-    @EntityGraph(attributePaths = {"user", "match", "match.homeTeam", "match.awayTeam"})
+    @EntityGraph(attributePaths = {"user", "match", "match.homeTeam", "match.awayTeam", "match.competition", "match.stadium"})
     Optional<Order> findWithDetailsById(Integer id);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

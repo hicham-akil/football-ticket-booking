@@ -20,6 +20,8 @@ import java.time.LocalDateTime;
 @Table(name = "orders")
 public class Order {
 
+    public static final java.time.Duration PENDING_TTL = java.time.Duration.ofMinutes(15);
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;

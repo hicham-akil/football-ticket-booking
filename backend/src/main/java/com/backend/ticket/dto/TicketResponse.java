@@ -20,6 +20,11 @@ public record TicketResponse(
         BigDecimal originalPrice,
         TicketStatus status,
         String qrToken,
-        LocalDateTime createdAt
+        LocalDateTime createdAt,
+        String homeTeamCrestUrl,
+        String awayTeamCrestUrl,
+        String competitionName,
+        String competitionCode,
+        String stadiumCity
 ) {
 }

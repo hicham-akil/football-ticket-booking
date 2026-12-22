@@ -1,4 +1,4 @@
-import { cardStyle } from "../../shared/ui/card.js";
+import { cardStyle } from "../../shared/ui/card.jsx";
 
 export function Unauthorized() {
   return (

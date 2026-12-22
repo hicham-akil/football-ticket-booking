@@ -1,8 +1,9 @@
-import React, { useState, useEffect, useRef } from "react";
+import { Clock3 } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
 import { remaining } from "../lib/rules.js";
 
 export function Countdown({ expiry, onExpire }) {
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(Date.now);
   const notified = useRef(false);
   const n = remaining(expiry, now);
   useEffect(() => {
@@ -20,9 +21,10 @@ export function Countdown({ expiry, onExpire }) {
   }, [n, onExpire]);
   return (
     <div
-      className="flex justify-between items-center rounded-[10px] bg-[#332014] text-[#ffb078] border border-solid border-[#f97316] p-[18px] max-[651px]:text-[14px] [&_strong]:text-[28px] [&_strong]:tabular-nums"
-      role="status"
+      className="flex gap-2 justify-between items-center rounded-control bg-soft text-ink p-3 text-control [&_strong]:text-section [&_strong]:tabular-nums"
+      role="timer"
     >
+      <Clock3 size={16} aria-hidden="true" />
       {n ? "Time left" : "Reservation expired"}{" "}
       <strong>
         {String(Math.floor(n / 60)).padStart(2, "0")}:{String(n % 60).padStart(2, "0")}

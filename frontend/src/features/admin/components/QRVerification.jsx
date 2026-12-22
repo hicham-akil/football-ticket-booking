@@ -1,4 +1,5 @@
-import { cardStyle } from "../../../shared/ui/card.js";
+import { Input } from "../../../shared/ui/controls.jsx";
+import { cardStyle } from "../../../shared/ui/card.jsx";
 import { useState } from "react";
 import { useAction } from "../../../shared/hooks/useAction.js";
 import { checkInOutcome } from "../model/checkIn.js";
@@ -44,7 +45,7 @@ export function QRVerification() {
       >
         <label>
           Ticket QR code (scan or type)
-          <input
+          <Input
             required
             aria-describedby="check-in-warning"
             disabled={action.busy}
@@ -57,16 +58,16 @@ export function QRVerification() {
             autoComplete="off"
           />
         </label>
-        <Button busy={action.busy} disabled={!token.trim()}>
-          {action.busy ? "Checking in…" : "Check in and mark as used"}
+        <Button busy={action.busy} disabled={!token.trim()} loadingLabel="Checking in…">
+          Check in and mark as used
         </Button>
       </form>
       {outcome && (
         <div
           className={
             outcome.accepted
-              ? "rounded-xl p-[18px] border border-solid border-available bg-[#123321]"
-              : "rounded-xl p-[18px] border border-solid border-sold bg-[#3d1919]"
+              ? "rounded-xl p-4.5 border border-solid border-available bg-legacy-approved"
+              : "rounded-xl p-4.5 border border-solid border-sold bg-legacy-declined"
           }
           role={outcome.accepted ? "status" : "alert"}
         >

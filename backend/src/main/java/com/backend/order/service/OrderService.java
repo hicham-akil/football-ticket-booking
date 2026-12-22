@@ -34,7 +34,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -47,7 +46,6 @@ import java.util.UUID;
 @Transactional(readOnly = true)
 public class OrderService {
 
-    private static final Duration PENDING_ORDER_TTL = Duration.ofMinutes(15);
 
     private final OrderRepository orderRepository;
     private final OrderItemRepository orderItemRepository;
@@ -102,7 +100,7 @@ public class OrderService {
         orderItemRepository.saveAll(items);
 
         // Refresh lock window to match pending order TTL
-        LocalDateTime lockExpiry = now.plus(PENDING_ORDER_TTL);
+        LocalDateTime lockExpiry = now.plus(Order.PENDING_TTL);
         seats.forEach(seat -> seat.lock(user, lockExpiry));
         seatRepository.saveAll(seats);
 
@@ -116,8 +114,12 @@ public class OrderService {
                                                   OrderStatus status,
                                                   PaymentStatus paymentStatus,
                                                   Pageable pageable) {
-        return PagedResponse.from(orderRepository.findByUserIdAndFilters(userId, status, paymentStatus, pageable)
-                .map(order -> orderMapper.toResponse(order, orderItemRepository.findByOrderId(order.getId()))));
+        var orders = orderRepository.findByUserIdAndFilters(userId, status, paymentStatus, pageable);
+        var ids = orders.stream().map(Order::getId).toList();
+        var items = ids.isEmpty() ? List.<OrderItem>of() : orderItemRepository.findByOrderIdIn(ids);
+        var grouped = items.stream().collect(java.util.stream.Collectors.groupingBy(item -> item.getOrder().getId()));
+        return PagedResponse.from(orders.map(order ->
+                orderMapper.toResponse(order, grouped.getOrDefault(order.getId(), List.of()))));
     }
 
     public OrderResponse getById(Integer orderId, AuthenticatedUser currentUser) {
@@ -251,7 +253,7 @@ public class OrderService {
     @Transactional
     public void cancelExpiredPendingOrders() {
         LocalDateTime now = LocalDateTime.now(clock);
-        LocalDateTime cutoff = now.minus(PENDING_ORDER_TTL);
+        LocalDateTime cutoff = now.minus(Order.PENDING_TTL);
         List<Order> expired = orderRepository.findExpiredPendingOrders(OrderStatus.PENDING, cutoff);
         for (Order order : expired) {
             order.setStatus(OrderStatus.CANCELLED);

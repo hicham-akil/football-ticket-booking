@@ -1,10 +1,13 @@
+import { Input, Field } from "./controls.jsx";
+import { Select } from "./select.jsx";
+import { ListFilter } from "lucide-react";
 import { Button } from "./button.jsx";
-import { filterStyle } from "./card.js";
+import { filterStyle } from "./card.jsx";
 import { enumLabel } from "../lib/formatters.js";
 import { list } from "../api/services.js";
 import { Status } from "./Status.jsx";
 
-export function FilterForm({ params, setParams, children }) {
+export function FilterForm({ params, setParams, children, compact }) {
   function submit(event) {
     event.preventDefault();
     const next = new URLSearchParams();
@@ -16,9 +19,25 @@ export function FilterForm({ params, setParams, children }) {
 
   // Remount uncontrolled fields when browser history changes the query.
   return (
-    <form className={filterStyle} key={params.toString()} onSubmit={submit}>
+    <form
+      className={
+        compact
+          ? "mb-5 grid grid-cols-[repeat(4,minmax(0,1fr))_auto] gap-3 items-end [&>label]:m-0 max-tablet:grid-cols-2 max-tablet:[&>button]:col-span-full max-tablet:[&>button]:justify-self-end"
+          : filterStyle
+      }
+      key={params.toString()}
+      onSubmit={submit}
+    >
       {children}
-      <Button type="submit">Filter</Button>
+      <Button
+        type="submit"
+        size="icon"
+        aria-label="Filter"
+        title="Filter"
+        className="ml-auto"
+      >
+        <ListFilter aria-hidden="true" />
+      </Button>
     </form>
   );
 }
@@ -34,29 +53,34 @@ export function FilterOptions({
   const unavailable = !options.length && (state.loading || !!state.error);
   return (
     <>
-      <label>
-        {label}
-        <select
+      <Field label={label} className="flex-1 min-w-[min(100%,150px)]">
+        <Select
           key={unavailable}
           name={name}
           defaultValue={value || ""}
           disabled={unavailable}
-        >
-          <option value="">
-            {unavailable ? (state.loading ? "Loading…" : "Unavailable") : "All"}
-          </option>
-          {options.map((item) => (
-            <option key={item.id} value={item.id}>
-              {optionLabel(item)}
-            </option>
-          ))}
-        </select>
-      </label>
+          options={[
+            {
+              value: "",
+              label: unavailable ? (state.loading ? "Loading…" : "Unavailable") : "All",
+            },
+            ...options.map((item) => ({
+              value: String(item.id),
+              label: optionLabel(item),
+            })),
+          ]}
+        />
+      </Field>
       {/* Disabled selects are omitted from FormData. Preserve an active URL filter. */}
-      {unavailable && value && <input type="hidden" name={name} value={value} />}
+      {unavailable && value && <Input type="hidden" name={name} value={value} />}
       {(state.error || state.refreshing) && (
         <div className="order-last w-full">
-          <Status state={state} subject={label.toLowerCase() + " options"} showStale />
+          <Status
+            state={state}
+            layout="compact"
+            subject={label.toLowerCase() + " options"}
+            showStale
+          />
         </div>
       )}
     </>
@@ -65,22 +89,18 @@ export function FilterOptions({
 
 export function FilterSelect({ label, value, options, setValue, setPage }) {
   return (
-    <label>
-      {label}
-      <select
+    <Field label={label} className="mb-3 max-w-72 flex-1 min-w-[min(100%,150px)]">
+      <Select
         value={value}
-        onChange={(event) => {
-          setValue(event.target.value);
+        onValueChange={(next) => {
+          setValue(next);
           setPage(0);
         }}
-      >
-        <option value="">All</option>
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {enumLabel(option)}
-          </option>
-        ))}
-      </select>
-    </label>
+        options={[
+          { value: "", label: "All" },
+          ...options.map((option) => ({ value: option, label: enumLabel(option) })),
+        ]}
+      />
+    </Field>
   );
 }

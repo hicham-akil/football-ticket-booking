@@ -119,6 +119,24 @@ const account = (email, role = "SUPPORTER") => ({
     reservedUntil: null,
     paymentStatus: "NOT_ATTEMPTED",
   };
+  function listingView(row, signedIn) {
+    const { id, matchId, homeTeamName, awayTeamName, kickoffAt, status, price } = row;
+    const visible = { id, matchId, homeTeamName, awayTeamName, kickoffAt, status, price };
+    if (!signedIn) return visible;
+    const isSeller = row.sellerId === 11,
+      isBuyer = row.buyerId === 11;
+    return {
+      ...visible,
+      isSeller,
+      isBuyer,
+      canReserve: !isSeller && status === "ACTIVE",
+      canWithdraw: isSeller && status === "ACTIVE",
+      canPay: isBuyer && status === "RESERVED",
+      ...(isBuyer
+        ? { reservedUntil: row.reservedUntil, paymentStatus: row.paymentStatus }
+        : {}),
+    };
+  }
   let reserveCount = 0,
     failListingRead = false,
     holdRead = false,
@@ -141,7 +159,7 @@ const account = (email, role = "SUPPORTER") => ({
     if (/ERR_FAILED/.test(text) && url.includes("/api/teams?")) return;
     if (/ERR_FAILED/.test(text) && url.endsWith("/api/users/me")) return;
     if (/401/.test(text) && url.endsWith("/api/auth/login")) return;
-    if (/ERR_FAILED/.test(text) && /\/api\/resale\/8(\/pay)?$/.test(url)) return;
+    if (/ERR_FAILED/.test(text) && /\/api\/resale\/(viewer\/8|8\/pay)$/.test(url)) return;
     if (/ERR_FAILED/.test(text) && url.endsWith("/api/resale/9/withdraw")) return;
     if (/ERR_FAILED/.test(text) && url.endsWith("/api/tickets/validate-qr")) return;
     errors.push(text + " " + url);
@@ -213,11 +231,19 @@ const account = (email, role = "SUPPORTER") => ({
       }
       if (path === "/tickets/21") return ok(tickets[0]);
       if (path === "/tickets/22") return ok(tickets[1]);
-      if (path === "/resale/9") return ok(listing);
-      if (path === "/resale/8") {
+      if (path === "/resale/9") {
+        assert.equal(req.headers().authorization, undefined);
+        return ok(listingView(listing, false));
+      }
+      if (path === "/resale/viewer/9") {
+        assert.ok(req.headers().authorization);
+        return ok(listingView(listing, true));
+      }
+      if (path === "/resale/viewer/8") {
+        assert.ok(req.headers().authorization);
         assert.equal(method, "GET");
         if (failListingRead) return r.abort("failed");
-        const snapshot = { ...buyerListing };
+        const snapshot = listingView(buyerListing, true);
         if (holdRead) {
           holdRead = false;
           await new Promise((resolve) => {
@@ -401,8 +427,11 @@ const account = (email, role = "SUPPORTER") => ({
         };
         return ok(listing, 201);
       }
-      if (path === "/resale/me" || path === "/resale")
-        return ok(pageOf(listing ? [listing] : []));
+      if (path === "/resale/me" || path === "/resale/viewer" || path === "/resale") {
+        const signedIn = path !== "/resale";
+        assert.equal(!!req.headers().authorization, signedIn);
+        return ok(pageOf(listing ? [listingView(listing, signedIn)] : []));
+      }
       if (path === "/resale/9/withdraw") {
         assert.equal(method, "POST");
         if (++withdrawals === 1) return r.abort("failed");
@@ -457,6 +486,10 @@ const account = (email, role = "SUPPORTER") => ({
       }
     }
 
+    async function chooseFilter(trigger, value) {
+      await trigger.click();
+      await p.locator('[role="option"][data-value="' + value + '"]').click();
+    }
     async function followNavigation(name) {
       await openNavigation();
       await primary.getByRole("link", { name, exact: true }).click();
@@ -505,6 +538,50 @@ const account = (email, role = "SUPPORTER") => ({
       await p.getByLabel("Password", { exact: true }).fill("Example123!");
       await p.getByRole("button", { name: "Continue" }).click();
     }
+
+    // Simulate a capped public response with out-of-order pages and a failed crest.
+    const pages = [];
+    const weekRequest = (url) =>
+      url.pathname === "/api/matches" && url.searchParams.has("to");
+    await p.route(weekRequest, async (route) => {
+      const request = route.request();
+      const params = new URL(request.url()).searchParams;
+      const index = Number(params.get("page"));
+      pages.push({ params, auth: request.headers().authorization });
+      const row = {
+        ...match,
+        id: index + 1,
+        kickoffAt: future(index === 0 ? 200 : 100),
+        homeTeamCrestUrl: "/auth.svg",
+        awayTeamCrestUrl: "data:image/svg+xml,<svg/>",
+      };
+      await route.fulfill({
+        json: { data: { content: [row], last: index === 1, totalPages: 2 } },
+      });
+    });
+    await p.goto(root);
+    const weeklyRows = p.locator("#catalogue article");
+    await weeklyRows.nth(1).waitFor();
+    assert.deepEqual(
+      pages.map(({ params }) => params.get("page")),
+      ["0", "1"],
+    );
+    for (const { params, auth } of pages) {
+      assert.equal(auth, undefined);
+      assert.equal(params.get("published"), "true");
+      assert.equal(params.get("size"), "100");
+      assert.equal(
+        Date.parse(params.get("to") + "Z") - Date.parse(params.get("from") + "Z"),
+        604800000,
+      );
+    }
+    assert.equal(
+      await weeklyRows.first().getByRole("link").getAttribute("href"),
+      "/matches/2",
+    );
+    await weeklyRows.first().locator('img[src="/auth.svg"]').waitFor();
+    await weeklyRows.first().getByText("AF", { exact: true }).waitFor();
+    await p.unroute(weekRequest);
 
     // A failed attempt and a reload must keep the same history entry.
     await p.goto(root);
@@ -560,7 +637,7 @@ const account = (email, role = "SUPPORTER") => ({
     await p.getByRole("heading", { name: "My orders" }).waitFor();
     await checkNavigation("SUPPORTER", "Orders");
     await p.getByRole("status").filter({ hasText: "You have no orders yet." }).waitFor();
-    await p.getByRole("combobox", { name: "Status", exact: true }).selectOption("PAID");
+    await chooseFilter(p.getByRole("combobox", { name: "Status", exact: true }), "PAID");
     assert.equal(
       await p.locator('option[value="NOT_ATTEMPTED"]').textContent(),
       "Not attempted",
@@ -570,9 +647,10 @@ const account = (email, role = "SUPPORTER") => ({
         req.url().includes("/api/orders?") &&
         req.url().includes("paymentStatus=ACCEPTED"),
     );
-    await p
-      .getByRole("combobox", { name: "Payment", exact: true })
-      .selectOption("ACCEPTED");
+    await chooseFilter(
+      p.getByRole("combobox", { name: "Payment", exact: true }),
+      "ACCEPTED",
+    );
     const orderQuery = new URL((await filteredOrders).url()).searchParams;
     assert.equal(orderQuery.get("page"), "0");
     assert.equal(orderQuery.get("status"), "PAID");
@@ -626,7 +704,7 @@ const account = (email, role = "SUPPORTER") => ({
     await p.waitForURL(root + "matches?teamId=2&from=2026-01-01");
     failTeamOptions = false;
     await teamProblem.getByRole("button", { name: "Try again" }).click();
-    await p.locator('select[name="teamId"]:enabled').waitFor();
+    await teamField.and(p.locator(":enabled")).waitFor();
     assert.equal(await p.getByLabel("From", { exact: true }).inputValue(), "2026-01-01");
     await p.goto(root + "matches?from=2026-12-31&to=2026-01-01");
     await p.getByText("The end date must be on or after the start date.").waitFor();
@@ -657,7 +735,7 @@ const account = (email, role = "SUPPORTER") => ({
     await p
       .locator('select[name="matchId"] option[value="1"]')
       .waitFor({ state: "attached" });
-    await p.getByRole("combobox", { name: "Match", exact: true }).selectOption("1");
+    await chooseFilter(p.getByRole("combobox", { name: "Match", exact: true }), "1");
     await minimum.fill("0");
     const resaleQuery = p.waitForRequest(
       (req) => req.url().includes("/api/resale?") && req.url().includes("matchId=1"),
@@ -708,7 +786,7 @@ const account = (email, role = "SUPPORTER") => ({
 
     await p.goto(root + "cart");
     await p.waitForURL(root + "login");
-    await p.getByRole("button", { name: "Create an account" }).click();
+    await p.getByRole("link", { name: "Create an account" }).click();
     await p.getByLabel("First name").waitFor();
     const phone = p.getByLabel("Phone (optional)");
     const submit = p.getByRole("button", { name: "Continue" });
@@ -765,21 +843,21 @@ const account = (email, role = "SUPPORTER") => ({
     assert.equal(registrations.length, 0);
     assert.equal(
       await phone.evaluate((el) => getComputedStyle(el).borderColor),
-      "rgb(252, 165, 165)",
+      "rgb(185, 28, 28)",
     );
     assert.equal((await phone.boundingBox()).height, 44);
     assert.equal((await submit.boundingBox()).height, 44);
     // Correct the invalid entry, then repeat registration without a phone.
     for (const value of ["+212612345678", ""]) {
       if (!value) {
-        await p.getByRole("button", { name: "Create an account" }).click();
+        await p.getByRole("link", { name: "Create an account" }).click();
         await fillRegistration();
       }
       await phone.fill(value);
       assert.equal(await phone.evaluate((el) => el.validationMessage), "");
       assert.notEqual(
         await phone.evaluate((el) => getComputedStyle(el).borderColor),
-        "rgb(252, 165, 165)",
+        "rgb(185, 28, 28)",
       );
       await submit.click();
       await p.waitForURL(root + (value ? "cart" : "matches"));
@@ -799,21 +877,26 @@ const account = (email, role = "SUPPORTER") => ({
     await p.getByRole("link", { name: "View match" }).waitFor();
     const layout = await p.evaluate(() => {
       const header = getComputedStyle(document.querySelector("header"));
-      const cards = document.querySelector("article").parentElement;
+      const cards = document.querySelector('[data-testid="information-strip"]');
       return {
         lang: document.documentElement.lang,
-        background: getComputedStyle(document.body).backgroundColor,
-        stadium: header.backgroundImage.includes("stadium.svg"),
+        background: getComputedStyle(document.querySelector(".fp-canvas"))
+          .backgroundColor,
+        wash: getComputedStyle(
+          document.querySelector(".fp-canvas"),
+        ).backgroundImage.includes("linear-gradient"),
+        hero: header.backgroundImage.includes("linear-gradient"),
         columns: getComputedStyle(cards).gridTemplateColumns.split(" ").length,
         nav: getComputedStyle(document.querySelector("nav")).position,
       };
     });
     assert.deepEqual(layout, {
       lang: "en",
-      background: "rgb(11, 11, 11)",
-      stadium: true,
-      columns: width <= 520 ? 1 : width <= 900 ? 2 : 4,
-      nav: width <= 900 ? "static" : "sticky",
+      background: "rgb(255, 255, 255)",
+      wash: true,
+      hero: true,
+      columns: width <= 800 ? 2 : 4,
+      nav: "static",
     });
     await p.getByRole("link", { name: "Sign in" }).click();
     await p.getByLabel("Email", { exact: true }).fill("test@example.com");
@@ -855,7 +938,7 @@ const account = (email, role = "SUPPORTER") => ({
     await hold.waitFor();
     // Leave an ACTIVE read pending while the reservation commits.
     holdRead = true;
-    const pendingRead = p.waitForRequest((r) => r.url().endsWith("/api/resale/8"));
+    const pendingRead = p.waitForRequest((r) => r.url().endsWith("/api/resale/viewer/8"));
     await refreshListing();
     await pendingRead;
     await clickTwice(hold);
@@ -920,12 +1003,12 @@ const account = (email, role = "SUPPORTER") => ({
     const seatStyle = await seat1.evaluate((seat) => ({
       color: getComputedStyle(seat).backgroundColor,
       columns: getComputedStyle(
-        document.querySelector("aside").parentElement,
+        document.querySelector('[data-testid="booking-workspace"]'),
       ).gridTemplateColumns.split(" ").length,
     }));
     assert.deepEqual(seatStyle, {
-      color: "rgb(59, 130, 246)",
-      columns: width <= 760 ? 1 : 2,
+      color: "rgb(17, 18, 20)",
+      columns: width <= 800 ? 1 : width <= 1050 ? 2 : 3,
     });
     await reserve.click();
     await p.getByText(/Reservation declined/).waitFor();
@@ -1011,7 +1094,7 @@ const account = (email, role = "SUPPORTER") => ({
       (req) =>
         req.url().includes("/api/tickets/me?") && req.url().includes("status=VALID"),
     );
-    await ticketFilter.selectOption("VALID");
+    await chooseFilter(ticketFilter, "VALID");
     const oldRequest = await pendingTickets;
     const cancelled = p.waitForEvent(
       "requestfailed",
@@ -1021,12 +1104,12 @@ const account = (email, role = "SUPPORTER") => ({
     assert.equal(await p.getByRole("article").count(), 0);
     const oldTickets = ticketGate;
     ticketGate = null;
-    await ticketFilter.selectOption("USED");
+    await chooseFilter(ticketFilter, "USED");
     await p.getByText("No tickets match this status.").waitFor();
     oldTickets.resolve();
     await cancelled;
     assert.equal(await p.getByRole("article").count(), 0);
-    await ticketFilter.selectOption("");
+    await chooseFilter(ticketFilter, "");
     await p.locator("article svg").first().waitFor();
     assert.equal(await p.getByRole("alert").count(), 0);
     console.log(
@@ -1054,11 +1137,11 @@ const account = (email, role = "SUPPORTER") => ({
     await price.waitFor();
     await price.fill("85");
     const offPageTicket = p.waitForResponse((r) => r.url().endsWith("/api/tickets/21"));
-    await p.getByLabel("Status").selectOption("USED");
+    await chooseFilter(p.getByLabel("Status"), "USED");
     await offPageTicket;
     await p.getByText("Ticket #21 · North · A/1").waitFor();
     assert.equal(await price.inputValue(), "85");
-    await p.getByLabel("Status").selectOption("");
+    await chooseFilter(p.getByLabel("Status"), "");
     await resell.first().waitFor();
     tickets[0].status = "CANCELLED";
     await p.evaluate(() => window.dispatchEvent(new Event("focus")));
@@ -1111,7 +1194,7 @@ const account = (email, role = "SUPPORTER") => ({
     await signOut.click();
     await p.getByRole("article").getByRole("link", { name: "Sign in" }).click();
     const freshListing = p.waitForResponse(
-      (r) => r.url().endsWith("/api/resale/9") && r.ok(),
+      (r) => r.url().endsWith("/api/resale/viewer/9") && r.ok(),
     );
     await login();
     await p.waitForURL(root + "resale/9");

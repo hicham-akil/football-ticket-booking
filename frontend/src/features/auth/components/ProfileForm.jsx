@@ -1,3 +1,4 @@
+import { Input } from "../../../shared/ui/controls.jsx";
 import { phonePattern } from "../../../shared/lib/formFields.js";
 import { Button } from "../../../shared/ui/button.jsx";
 
@@ -16,7 +17,7 @@ export function ProfileForm({ profile, busy, disabled, onSave, onChange }) {
     >
       <label>
         First name
-        <input
+        <Input
           name="firstName"
           maxLength={60}
           defaultValue={profile.firstName}
@@ -25,15 +26,15 @@ export function ProfileForm({ profile, busy, disabled, onSave, onChange }) {
       </label>
       <label>
         Last name
-        <input name="lastName" maxLength={60} defaultValue={profile.lastName} required />
+        <Input name="lastName" maxLength={60} defaultValue={profile.lastName} required />
       </label>
       <label>
         Email
-        <input value={profile.email} readOnly />
+        <Input value={profile.email} readOnly />
       </label>
       <label>
         Phone
-        <input
+        <Input
           name="phone"
           type="tel"
           pattern={phonePattern}
@@ -43,7 +44,7 @@ export function ProfileForm({ profile, busy, disabled, onSave, onChange }) {
       </label>
       <label>
         New password (optional)
-        <input
+        <Input
           type="password"
           name="password"
           minLength={8}

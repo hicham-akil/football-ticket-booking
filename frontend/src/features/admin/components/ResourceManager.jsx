@@ -1,16 +1,17 @@
+import { Input, NativeSelect } from "../../../shared/ui/controls.jsx";
 import { enumLabel } from "../../../shared/lib/formatters.js";
 import {
   fieldLimit,
   phonePattern,
   resourceValues,
 } from "../../../shared/lib/formFields.js";
-import { cardStyle, listingStyle } from "../../../shared/ui/card.js";
+import { cardStyle, listingStyle } from "../../../shared/ui/card.jsx";
 import { useState } from "react";
 import { list } from "../../../shared/api/services.js";
 import { useData } from "../../../shared/hooks/useData.js";
 import { Feedback, Status } from "../../../shared/ui/Status.jsx";
 import { useAction } from "../../../shared/hooks/useAction.js";
-import { Pagination } from "../../../shared/ui/pagination.jsx";
+import { PaginationBar } from "../../../shared/ui/pagination.jsx";
 import { ActionError } from "../../../shared/ui/ActionError.jsx";
 import { resourcesPath, saveResource, deleteResource } from "../api/adminService.js";
 import { Button } from "../../../shared/ui/button.jsx";
@@ -110,7 +111,7 @@ export function ResourceManager({ resource, parentId }) {
           </Button>
         </article>
       ))}
-      <Pagination
+      <PaginationBar
         data={resourcesState.data}
         page={page}
         disabled={action.busy}
@@ -134,15 +135,15 @@ export function ResourceManager({ resource, parentId }) {
           <label key={name}>
             {label}
             {Array.isArray(type) ? (
-              <select name={name} defaultValue={editing?.[name] || type[0]}>
+              <NativeSelect name={name} defaultValue={editing?.[name] || type[0]}>
                 {type.map((v) => (
                   <option key={v} value={v}>
                     {enumLabel(v)}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             ) : (
-              <input
+              <Input
                 name={name}
                 type={type}
                 required={required && !(editing && name === "password")}

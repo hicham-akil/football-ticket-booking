@@ -8,6 +8,7 @@ public record StadiumResponse(
         String city,
         String country,
         LocalDateTime createdAt,
-        LocalDateTime updatedAt
+        LocalDateTime updatedAt,
+        String flagKey
 ) {
 }

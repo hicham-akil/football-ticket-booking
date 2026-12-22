@@ -1,54 +1,122 @@
+import { CircleAlert, CheckCircle2, Info, Inbox, RotateCw } from "lucide-react";
 import { Button } from "./button.jsx";
-
+import { Skeleton } from "./skeleton.jsx";
+const tones = {
+  info: [Info, "bg-soft text-ink-soft"],
+  success: [CheckCircle2, "bg-success-soft text-success"],
+  error: [CircleAlert, "bg-danger-soft text-danger"],
+};
 export function Feedback({ children, tone = "info" }) {
   if (!children) return null;
-  const color =
-    tone === "error"
-      ? "text-danger bg-danger-soft"
-      : tone === "success"
-        ? "text-success bg-success-soft"
-        : "text-secondary bg-soft";
+  const [Icon, color] = tones[tone] ?? tones.info;
   return (
     <div
       role={tone === "error" ? "alert" : "status"}
-      className={`${color} my-grid rounded-control px-4 py-3 text-control [overflow-wrap:anywhere] [--fp-primary:var(--color-action)] [--fp-focus:var(--color-action)]`}
+      className={
+        color +
+        " my-grid flex items-start gap-2 rounded-control px-4 py-3 text-control wrap-anywhere"
+      }
     >
+      <Icon size={17} className="mt-0.5 shrink-0" aria-hidden="true" />
+      <div className="min-w-0">{children}</div>
+    </div>
+  );
+}
+export function EmptyState({ children }) {
+  return (
+    <div
+      role="status"
+      className="my-grid grid justify-items-center gap-3 rounded-panel border border-divider bg-canvas p-8 text-center text-control text-ink-soft"
+    >
+      <Inbox aria-hidden="true" />
       {children}
     </div>
   );
 }
-
+export function ErrorState({ children, onRetry }) {
+  return (
+    <Feedback tone="error">
+      <div className="flex flex-wrap items-center gap-grid">
+        <span>{children}</span>
+        {onRetry && (
+          <Button type="button" variant="outline" onClick={onRetry}>
+            <RotateCw />
+            Try again
+          </Button>
+        )}
+      </div>
+    </Feedback>
+  );
+}
 function emptyList(data) {
   const rows = Array.isArray(data) ? data : data?.content;
-  return Array.isArray(rows) && rows.length === 0;
+  return Array.isArray(rows) && !rows.length;
 }
-
-export function Status({ state, subject = "data", showStale = false, empty }) {
+export function LoadingState({ subject, layout = "rows" }) {
+  const grid = layout === "grid",
+    detail = layout === "detail",
+    seats = layout === "seats",
+    compact = layout === "compact";
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      className={
+        "grid gap-3 my-3 " +
+        (grid
+          ? "sm:grid-cols-2 lg:grid-cols-3"
+          : seats
+            ? "grid-cols-6 sm:grid-cols-12"
+            : "")
+      }
+    >
+      <span className="sr-only">Loading {subject}…</span>
+      {Array.from(
+        { length: seats ? 48 : detail || compact ? 1 : grid ? 3 : 5 },
+        (_, index) =>
+          seats || compact ? (
+            <Skeleton key={index} className="h-(--fp-control-height)" />
+          ) : (
+            <div
+              key={index}
+              className={
+                "flex gap-4 items-center rounded-panel border border-divider bg-canvas p-4 " +
+                (detail || grid ? "flex-col justify-center" : "max-tablet:flex-col")
+              }
+            >
+              <Skeleton className={detail ? "size-16" : "size-10 shrink-0"} />
+              <div className="grid w-full gap-2">
+                <Skeleton className="h-4 w-3/4" />
+                <Skeleton className="h-3 w-1/2" />
+              </div>
+              {(detail || grid) && (
+                <Skeleton className={detail ? "h-56 w-full" : "h-32 w-32"} />
+              )}
+              <Skeleton className="h-(--fp-control-height) w-32 shrink-0" />
+            </div>
+          ),
+      )}
+    </div>
+  );
+}
+export function Status({ state, subject = "data", showStale = false, empty, layout }) {
   const older = showStale && state.stale != null && !emptyList(state.stale);
   if (state.loading) {
-    return (
-      <Feedback>
-        {state.refreshing ? "Refreshing" : "Loading"} {subject}…
-        {older && " Showing older results until the refresh completes."}
-      </Feedback>
-    );
+    if (state.refreshing || older)
+      return (
+        <Feedback>
+          {state.refreshing ? "Refreshing" : "Loading"} {subject}…
+          {older && " Showing older results until the refresh completes."}
+        </Feedback>
+      );
+    return <LoadingState subject={subject} layout={layout} />;
   }
-  if (state.error) {
+  if (state.error)
     return (
-      <Feedback tone="error">
-        <div className="flex flex-wrap items-center gap-grid">
-          <span>
-            Could not load {subject}. {state.error}
-            {older && " Showing older results. Refresh to verify the latest status."}
-          </span>
-          {state.retryable !== false && state.refresh && (
-            <Button type="button" secondary onClick={state.refresh}>
-              Try again
-            </Button>
-          )}
-        </div>
-      </Feedback>
+      <ErrorState onRetry={state.retryable !== false ? state.refresh : undefined}>
+        Could not load {subject}. {state.error}
+        {older && " Showing older results. Refresh to verify the latest status."}
+      </ErrorState>
     );
-  }
-  return empty && emptyList(state.data) ? <Feedback>{empty}</Feedback> : null;
+  return empty && emptyList(state.data) ? <EmptyState>{empty}</EmptyState> : null;
 }

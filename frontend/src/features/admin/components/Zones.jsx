@@ -1,3 +1,5 @@
+import { Select } from "../../../shared/ui/select.jsx";
+import { Field } from "../../../shared/ui/controls.jsx";
 import { useState } from "react";
 import { list } from "../../../shared/api/services.js";
 import { useData } from "../../../shared/hooks/useData.js";
@@ -13,24 +15,24 @@ export function Zones() {
     <>
       <Status
         state={stadiums}
+        layout="compact"
         subject="stadiums"
         empty="Add a stadium before managing zones."
       />
-      <label>
-        Stadium
-        <select
+      <Field label="Stadium" className="mb-grid">
+        <Select
           disabled={!list(stadiums.data).length}
           value={id}
-          onChange={(e) => setId(e.target.value)}
-        >
-          <option value="">Select</option>
-          {list(stadiums.data).map((stadium) => (
-            <option key={stadium.id} value={stadium.id}>
-              {stadium.name} · {stadium.city}
-            </option>
-          ))}
-        </select>
-      </label>
+          onValueChange={setId}
+          options={[
+            { value: "", label: "Select" },
+            ...list(stadiums.data).map((stadium) => ({
+              value: String(stadium.id),
+              label: stadium.name + " · " + stadium.city,
+            })),
+          ]}
+        />
+      </Field>
       {id && <ResourceManager key={id} resource="zones" parentId={id} />}
     </>
   );

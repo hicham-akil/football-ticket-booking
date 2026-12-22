@@ -75,6 +75,21 @@ public interface SeatRepository extends JpaRepository<Seat, Integer> {
                                                            @Param("now") LocalDateTime now,
                                                            Pageable pageable);
 
+    @Query("""
+            SELECT s.match.id AS matchId, MIN(s.price) AS fromPrice, COUNT(s) AS availableSeats
+            FROM Seat s
+            WHERE s.match.id IN :ids
+              AND (s.status = 'AVAILABLE' OR (s.status = 'LOCKED' AND s.lockExpiresAt <= :now))
+            GROUP BY s.match.id
+            """)
+    List<Inventory> inventory(@Param("ids") Collection<Integer> ids, @Param("now") LocalDateTime now);
+
+    interface Inventory {
+        Integer getMatchId();
+        BigDecimal getFromPrice();
+        long getAvailableSeats();
+    }
+
     interface ZoneAvailabilityProjection {
         Integer getZoneId();
         String getZoneName();

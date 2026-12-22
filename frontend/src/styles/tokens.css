@@ -4,11 +4,11 @@
   --color-soft: #f4f4f5;
   --color-divider: #e4e4e7;
   --color-ink: #09090b;
-  /* Use secondary on tinted surfaces. Subdued is for white panels. */
-  --color-secondary: #52525b;
+  /* Use ink-soft on tinted surfaces. Subdued is for white panels. */
+  --color-ink-soft: #52525b;
   --color-subdued: #71717a;
   --color-action: #111214;
-  --color-accent: #b45309;
+  --color-brand: #b45309;
   --color-highlight: #ffd9a3;
   --color-on-dark: #dbe4e8;
 
@@ -20,6 +20,9 @@
   --color-danger-soft: #fef2f2;
 
   /* Zone identity is independent of the seat's booking status. */
+  --color-pitch: #1f6b3c;
+  --color-grass: #2f8f4e;
+  --color-grass-light: #37a05a;
   --color-zone-red: #d63a3a;
   --color-zone-yellow: #e8b23a;
   --color-zone-blue: #3b7dd8;

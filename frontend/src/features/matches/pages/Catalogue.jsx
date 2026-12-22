@@ -1,16 +1,68 @@
-import { StadiumHeader } from "../components/StadiumHeader.jsx";
+import { STAFF_ROLES, useAuth } from "../../auth/hooks/AuthContext.jsx";
+import { useState } from "react";
+import { Link, generatePath, useSearchParams } from "react-router-dom";
+import { upcomingWeek, weekFixtures } from "../model/upcomingWeek.js";
+import { MATCHES_ROUTE, MATCH_DETAILS_ROUTE } from "../../../app/routes/Routes.jsx";
 import { filterQuery } from "../../../shared/lib/filters.js";
-import React, { useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { date } from "../../../shared/lib/formatters.js";
+import { bookingOpen, timestamp } from "../../../shared/lib/rules.js";
 import { list } from "../../../shared/api/services.js";
 import { useData } from "../../../shared/hooks/useData.js";
 import { Status } from "../../../shared/ui/Status.jsx";
-import { Pagination } from "../../../shared/ui/pagination.jsx";
+import { Skeleton } from "../../../shared/ui/skeleton.jsx";
+import { PaginationBar } from "../../../shared/ui/pagination.jsx";
+import { MatchTeams } from "../../../shared/ui/MatchTeams.jsx";
 import { teamsPath, competitionsPath, matchesPath } from "../api/matchService.js";
-import { MatchCard } from "../components/MatchCard.jsx";
+import { FixtureRow } from "../components/FixtureRow.jsx";
 import { MatchFilters } from "../components/MatchFilters.jsx";
-import { buttonStyle } from "../../../shared/ui/button.jsx";
+import { buttonVariants } from "../../../shared/ui/button.jsx";
 
+const benefits = [
+  ["Personalized tickets", "Find your tickets and QR codes in one place."],
+  ["Temporary seat hold", "You have 10 minutes to confirm your seats."],
+  ["Sandbox payment", "No real banking details required."],
+  ["Official resale", "List your ticket at or below its original price."],
+];
+function DiscoveryHero({ match, loading, weekly }) {
+  const { user } = useAuth();
+  return (
+    <header className="mb-section grid items-center gap-8 rounded-hero bg-discovery p-6 min-[801px]:grid-cols-[1fr_minmax(340px,440px)] min-[801px]:p-12">
+      <div>
+        <h1 className="text-hero">Choose a match</h1>
+        <p className="text-ink-soft">
+          Book your seats and access your tickets on FootPass.
+        </p>
+      </div>
+      {loading ? (
+        <Skeleton className="h-49 bg-canvas/60" />
+      ) : match ? (
+        <div className="fp-inverse grid justify-items-center gap-3 rounded-panel p-5 text-center">
+          <span className="text-legend font-semibold text-highlight">
+            Next match{match.competitionName && " · " + match.competitionName}
+          </span>
+          <MatchTeams match={match} />
+          <p className="text-meta text-on-dark">
+            {date(match.kickoffAt)} · {match.stadiumName}
+          </p>
+          <Link
+            className={buttonVariants({ variant: "inverse" })}
+            to={generatePath(MATCH_DETAILS_ROUTE, { id: match.id })}
+          >
+            {STAFF_ROLES.includes(user?.role) ? "View match" : "Reserve now"}
+          </Link>
+        </div>
+      ) : weekly ? (
+        <Link className={buttonVariants() + " justify-self-end"} to={MATCHES_ROUTE}>
+          See all matches
+        </Link>
+      ) : (
+        <a className={buttonVariants() + " justify-self-end"} href="#catalogue">
+          Browse matches
+        </a>
+      )}
+    </header>
+  );
+}
 export function Catalogue() {
   const [params, setParams] = useSearchParams();
   const [defaultFrom] = useState(() => new Date().toISOString().slice(0, 19));
@@ -18,73 +70,32 @@ export function Catalogue() {
   if (!query.has("from")) query.set("from", defaultFrom);
   const matchesState = useData(error ? null : matchesPath(query), { publicOnly: true });
   const teams = useData(teamsPath, { all: true, publicOnly: true });
-  const competitions = useData(competitionsPath, {
-    all: true,
-    publicOnly: true,
-  });
+  const competitions = useData(competitionsPath, { all: true, publicOnly: true });
   return (
-    <>
-      <StadiumHeader catalogue>
-        <div className="w-full max-w-[680px]">
-          <h1>
-            EXPERIENCE THE BIGGEST
-            <br />
-            <em>MATCHES</em>
-            <br />
-            LIVE.
-          </h1>
-          <p>Book your seats and access your tickets on FootPass.</p>
-          <a className={buttonStyle()} href="#catalogue">
-            Browse matches
-          </a>
-        </div>
-      </StadiumHeader>
-      <section className="my-10">
-        <div className="mt-[18px] grid grid-cols-4 gap-4 max-[901px]:grid-cols-2 max-[521px]:grid-cols-1">
-          {[
-            ["✓", "Personalized tickets", "Find your tickets and QR codes in one place."],
-            ["◷", "Temporary seat hold", "You have 10 minutes to confirm your seats."],
-            ["◇", "Sandbox payment", "No real banking details required."],
-            ["↔", "Official resale", "List your ticket at or below its original price."],
-          ].map(([icon, title, desc]) => (
-            <article
-              key={title}
-              className="relative min-h-[205px] rounded-[18px] border border-solid border-line bg-[linear-gradient(140deg,#191919,#101010)] p-6 [&_p]:text-muted [&_p]:leading-[1.6]"
-            >
-              <span className="grid size-12 place-items-center rounded-[14px] border border-solid border-[#76612c] bg-[#3a311b] text-[24px] text-gold">
-                {icon}
-              </span>
-              <h3>{title}</h3>
-              <p>{desc}</p>
-            </article>
-          ))}
-        </div>
-      </section>
-      <section id="catalogue" className="scroll-mt-[110px]">
-        <h2>Upcoming matches</h2>
-        <MatchFilters
-          params={params}
-          setParams={setParams}
-          teams={teams}
-          competitions={competitions}
-        />
-        {error && <p role="alert">{error}</p>}
-        <Status
-          state={matchesState}
-          subject="matches"
-          showStale
-          empty={
-            ["teamId", "competitionId", "from", "to"].some((key) => params.get(key))
-              ? "No matches fit these filters. Try a different team, competition or date."
-              : "No upcoming matches are available."
-          }
-        />
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-4">
-          {list(matchesState.data ?? matchesState.stale).map((match) => (
-            <MatchCard key={match.id} match={match} />
-          ))}
-        </div>
-        <Pagination
+    <Discovery
+      matchesState={matchesState}
+      filters={
+        <>
+          <MatchFilters
+            params={params}
+            setParams={setParams}
+            teams={teams}
+            competitions={competitions}
+          />
+          {error && (
+            <p role="alert" className="text-danger">
+              {error}
+            </p>
+          )}
+        </>
+      }
+      empty={
+        ["teamId", "competitionId", "from", "to"].some((key) => params.get(key))
+          ? "No matches fit these filters. Try a different team, competition or date."
+          : "No upcoming matches are available."
+      }
+      pagination={
+        <PaginationBar
           data={matchesState.data}
           page={page}
           setPage={(p) => {
@@ -93,6 +104,84 @@ export function Catalogue() {
             setParams(n);
           }}
         />
+      }
+    />
+  );
+}
+
+export function UpcomingMatches() {
+  const [range] = useState(upcomingWeek);
+  const query = new URLSearchParams({ published: "true", ...range });
+  const state = useData(matchesPath(query), { all: true, publicOnly: true });
+  const matchesState = {
+    ...state,
+    data: state.data && weekFixtures(state.data, range),
+    stale: state.stale && weekFixtures(state.stale, range),
+  };
+  return (
+    <Discovery
+      matchesState={matchesState}
+      empty="No matches are scheduled for the next seven days."
+    />
+  );
+}
+
+function Discovery({ matchesState, filters, empty, pagination }) {
+  const matches = list(matchesState.data ?? matchesState.stale);
+  const next = list(matchesState.data).reduce(
+    (first, match) =>
+      bookingOpen(match) &&
+      (!first || timestamp(match.kickoffAt) < timestamp(first.kickoffAt))
+        ? match
+        : first,
+    null,
+  );
+  return (
+    <>
+      <DiscoveryHero
+        weekly={!filters}
+        match={next}
+        loading={matchesState.loading && !matchesState.refreshing}
+      />
+      <section id="catalogue">
+        {filters ? (
+          <>
+            <h2 className="sr-only">Upcoming matches</h2>
+            {filters}
+          </>
+        ) : (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="m-0">Next 7 days</h2>
+            {(next || matchesState.loading) && (
+              <Link
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+                to={MATCHES_ROUTE}
+              >
+                See all matches
+              </Link>
+            )}
+          </div>
+        )}
+        <Status state={matchesState} subject="matches" showStale empty={empty} />
+        {matches.length > 0 && (
+          <div className="mb-4 divide-y divide-divider overflow-hidden rounded-panel border border-divider">
+            {matches.map((match) => (
+              <FixtureRow key={match.id} match={match} featured={match.id === next?.id} />
+            ))}
+          </div>
+        )}
+        {pagination}
+      </section>
+      <section
+        data-testid="information-strip"
+        className="mt-12 grid grid-cols-4 divide-x divide-divider border-y border-divider max-[801px]:grid-cols-2"
+      >
+        {benefits.map(([title, description]) => (
+          <article className="px-5 py-6 max-tablet:p-3" key={title}>
+            <h3 className="text-control">{title}</h3>
+            <p className="text-meta text-ink-soft">{description}</p>
+          </article>
+        ))}
       </section>
     </>
   );

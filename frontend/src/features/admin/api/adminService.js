@@ -7,8 +7,12 @@ export const stadiumZonesPath = (id) => stadiumsPath + "/" + id + "/zones";
 const resourcePath = (resource, parentId) =>
   resource === "zones" ? stadiumZonesPath(parentId) : "/" + resource;
 
-export const resourcesPath = (resource, parentId, page) =>
-  resourcePath(resource, parentId) + "?size=10&page=" + page;
+export function resourcesPath(resource, parentId, page, search = "") {
+  const params = new URLSearchParams({ size: 10, page });
+  if (search.trim())
+    params.set(resource === "matches" ? "search" : "name", search.trim());
+  return resourcePath(resource, parentId) + "?" + params;
+}
 
 export function saveResource(resource, parentId, id, data) {
   if (!id) return post(resourcePath(resource, parentId), data);

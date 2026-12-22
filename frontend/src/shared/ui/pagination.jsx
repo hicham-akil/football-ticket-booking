@@ -1,7 +1,8 @@
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import React from "react";
 import { Button } from "./button.jsx";
 
-export function Pagination({ data, page, setPage, disabled = false }) {
+export function PaginationBar({ data, page, setPage, disabled = false }) {
   React.useEffect(() => {
     if (!disabled && data && page > 0 && page >= data.totalPages)
       setPage(Math.max(0, data.totalPages - 1));
@@ -13,10 +14,12 @@ export function Pagination({ data, page, setPage, disabled = false }) {
     >
       <Button
         type="button"
-        secondary
+        variant="ghost"
+        size="sm"
         disabled={disabled || page === 0}
         onClick={() => setPage(page - 1)}
       >
+        <ChevronLeft aria-hidden="true" />
         Previous
       </Button>
       <span aria-live="polite" aria-atomic="true" className="tabular-nums">
@@ -25,11 +28,13 @@ export function Pagination({ data, page, setPage, disabled = false }) {
       </span>
       <Button
         type="button"
-        secondary
+        variant="ghost"
+        size="sm"
         disabled={disabled || data?.last !== false}
         onClick={() => setPage(page + 1)}
       >
         Next
+        <ChevronRight aria-hidden="true" />
       </Button>
     </nav>
   );

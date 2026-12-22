@@ -1,11 +1,13 @@
-import { cardStyle } from "../../../shared/ui/card.js";
+import { Select } from "../../../shared/ui/select.jsx";
+import { Field, NativeSelect } from "../../../shared/ui/controls.jsx";
+import { cardStyle } from "../../../shared/ui/card.jsx";
 import { useState } from "react";
 import { list } from "../../../shared/api/services.js";
 import { useData } from "../../../shared/hooks/useData.js";
 import { date, enumLabel, matchName } from "../../../shared/lib/formatters.js";
 import { Feedback, Status } from "../../../shared/ui/Status.jsx";
 import { useAction } from "../../../shared/hooks/useAction.js";
-import { Pagination } from "../../../shared/ui/pagination.jsx";
+import { PaginationBar } from "../../../shared/ui/pagination.jsx";
 import { ActionError } from "../../../shared/ui/ActionError.jsx";
 import { matchesPath } from "../../matches/api/matchService.js";
 import { unpublishMatch, updateMatchStatus, syncMatches } from "../api/adminService.js";
@@ -63,21 +65,21 @@ export function MatchesAdmin() {
         </Button>
       )}
       <Feedback tone="success">{notice}</Feedback>
-      <label>
-        Publication status
-        <select
+      <Field label="Publication status" className="mb-grid max-w-72">
+        <Select
           value={String(published)}
-          onChange={(e) => {
+          onValueChange={(next) => {
             setNotice("");
-            setPublished(e.target.value === "true");
+            setPublished(next === "true");
             setPage(0);
             setSelectedId(null);
           }}
-        >
-          <option value="false">Unpublished</option>
-          <option value="true">Published</option>
-        </select>
-      </label>
+          options={[
+            { value: "false", label: "Unpublished" },
+            { value: "true", label: "Published" },
+          ]}
+        />
+      </Field>
       <Status
         state={matchesState}
         subject="matches"
@@ -107,7 +109,7 @@ export function MatchesAdmin() {
           >
             <label>
               Status
-              <select
+              <NativeSelect
                 name="status"
                 defaultValue={match.status}
                 disabled={action.busy || !matchesState.data}
@@ -117,7 +119,7 @@ export function MatchesAdmin() {
                     {enumLabel(x)}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </label>
             <Button disabled={action.busy || !matchesState.data}>Update</Button>
           </form>
@@ -150,7 +152,7 @@ export function MatchesAdmin() {
           )}
         </article>
       ))}
-      <Pagination data={matchesState.data} page={page} setPage={setPage} />
+      <PaginationBar data={matchesState.data} page={page} setPage={setPage} />
       {selected && (
         <PublishForm
           key={selected.id}

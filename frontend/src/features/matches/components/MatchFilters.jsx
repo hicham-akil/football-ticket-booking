@@ -1,8 +1,9 @@
+import { DateInput } from "./DateInput.jsx";
 import { FilterForm, FilterOptions } from "../../../shared/ui/Filters.jsx";
 
 export function MatchFilters({ params, setParams, teams, competitions }) {
   return (
-    <FilterForm params={params} setParams={setParams}>
+    <FilterForm compact params={params} setParams={setParams}>
       <FilterOptions
         label="Team"
         name="teamId"
@@ -15,22 +16,16 @@ export function MatchFilters({ params, setParams, teams, competitions }) {
         value={params.get("competitionId")}
         state={competitions}
       />
-      <label>
-        From
-        <input
-          type="date"
-          name="from"
-          defaultValue={params.get("from")?.slice(0, 10) || ""}
-        />
-      </label>
-      <label>
-        To
-        <input
-          type="date"
-          name="to"
-          defaultValue={params.get("to")?.slice(0, 10) || ""}
-        />
-      </label>
+      <DateInput
+        name="from"
+        label="From"
+        defaultValue={params.get("from")?.slice(0, 10) || ""}
+      />
+      <DateInput
+        name="to"
+        label="To"
+        defaultValue={params.get("to")?.slice(0, 10) || ""}
+      />
     </FilterForm>
   );
 }

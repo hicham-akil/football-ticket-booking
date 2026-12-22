@@ -6,8 +6,10 @@ const now = Date.parse("2026-12-21T10:00:00Z");
 const buyer = { id: 11, role: "SUPPORTER" };
 const held = {
   id: 8,
-  sellerId: 12,
-  buyerId: 11,
+  isSeller: false,
+  isBuyer: true,
+  canPay: true,
+  canReserve: false,
   status: "RESERVED",
   paymentStatus: "NOT_ATTEMPTED",
   reservedUntil: now + 60000,
@@ -17,10 +19,15 @@ const state = (changes) => resaleState({ ...held, ...changes }, "8", buyer, now)
 
 test("each new listing replaces the previous buyer's payment eligibility", () => {
   assert.equal(state({}).canPay, true);
-  assert.equal(state({ buyerId: 13 }).canPay, false);
-  assert.equal(state({ buyerId: null }).canPay, false);
+  assert.equal(state({ isBuyer: false }).canPay, false);
+  assert.equal(state({ isBuyer: undefined }).canPay, false);
   assert.equal(state({ status: "WITHDRAWN" }).canPay, false);
-  const released = state({ status: "ACTIVE", buyerId: null, reservedUntil: null });
+  const released = state({
+    status: "ACTIVE",
+    isBuyer: false,
+    canReserve: true,
+    reservedUntil: null,
+  });
   assert.equal(released.canReserve, true);
   assert.equal(released.canPay, false);
 });
@@ -38,7 +45,7 @@ test("only a sold listing for this buyer confirms a purchase", () => {
   const sold = { status: "SOLD", paymentStatus: "ACCEPTED", reservedUntil: null };
   assert.equal(state(sold).purchased, true);
   assert.equal(state(sold).canPay, false);
-  assert.equal(state({ ...sold, buyerId: 13 }).purchased, false);
+  assert.equal(state({ ...sold, isBuyer: false }).purchased, false);
   assert.equal(state({ paymentStatus: "ACCEPTED" }).canPay, false);
   assert.equal(state({ paymentStatus: "DECLINED" }).canPay, true);
 });
@@ -49,9 +56,23 @@ test("failed refresh, mismatched ID and unauthorized viewers expose no actions",
     state({ id: 9 }),
     resaleState(held, "8", null, now),
     resaleState(held, "8", { ...buyer, role: "ADMIN" }, now),
-    state({ sellerId: buyer.id, status: "ACTIVE", buyerId: null }),
-    state({ kickoffAt: now, status: "ACTIVE", buyerId: null }),
+    state({ isSeller: true, status: "ACTIVE", isBuyer: false, canReserve: true }),
+    state({ kickoffAt: now, status: "ACTIVE", isBuyer: false, canReserve: true }),
   ]) {
     assert.equal(result.canReserve || result.canPay || result.purchased, false);
   }
+});
+
+test("viewer permissions are required even with stale participant IDs", () => {
+  assert.equal(state({ buyerId: 11, isBuyer: false }).canPay, false);
+  assert.equal(state({ canPay: false }).canPay, false);
+  assert.equal(
+    state({ status: "ACTIVE", isBuyer: false, canReserve: false }).canReserve,
+    false,
+  );
+  assert.equal(
+    state({ status: "ACTIVE", isBuyer: false, isSeller: undefined, canReserve: true })
+      .canReserve,
+    false,
+  );
 });

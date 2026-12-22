@@ -41,6 +41,7 @@ public class TicketStore {
                         JOIN FETCH s.match m
                         JOIN FETCH m.homeTeam
                         JOIN FETCH m.awayTeam
+                        JOIN FETCH m.competition
                         LEFT JOIN FETCH m.stadium
                         WHERE t.id = :id
                         """, Ticket.class)
@@ -72,6 +73,7 @@ public class TicketStore {
                         JOIN FETCH s.match m
                         JOIN FETCH m.homeTeam
                         JOIN FETCH m.awayTeam
+                        JOIN FETCH m.competition
                         WHERE t.qrToken = :qrToken
                         """, Ticket.class)
                 .setParameter("qrToken", qrToken)
@@ -106,6 +108,7 @@ public class TicketStore {
                         JOIN FETCH s.match m
                         JOIN FETCH m.homeTeam
                         JOIN FETCH m.awayTeam
+                        JOIN FETCH m.competition
                         LEFT JOIN FETCH m.stadium
                         WHERE t.owner.id = :ownerId
                           AND (:status IS NULL OR t.status = :status)

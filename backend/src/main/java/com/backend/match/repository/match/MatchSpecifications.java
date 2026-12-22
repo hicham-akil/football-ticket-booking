@@ -21,6 +21,20 @@ public final class MatchSpecifications {
                 root.get("status").in(MatchStatus.SCHEDULED, MatchStatus.TIMED));
     }
 
+    public static Specification<Match> search(String text) {
+        String pattern = "%" + text.toLowerCase(java.util.Locale.ROOT)
+                .replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
+        return (root, query, cb) -> {
+            var stadium = root.join("stadium", jakarta.persistence.criteria.JoinType.LEFT);
+            return cb.or(
+                    cb.like(cb.lower(root.get("homeTeam").get("name")), pattern, '!'),
+                    cb.like(cb.lower(root.get("awayTeam").get("name")), pattern, '!'),
+                    cb.like(cb.lower(root.get("competition").get("name")), pattern, '!'),
+                    cb.like(cb.lower(stadium.get("name")), pattern, '!'),
+                    cb.like(cb.lower(stadium.get("city")), pattern, '!'));
+        };
+    }
+
     public static Specification<Match> published(boolean published) {
         return (root, query, cb) -> cb.equal(root.get("published"), published);
     }

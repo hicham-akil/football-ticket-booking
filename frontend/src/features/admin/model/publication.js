@@ -4,8 +4,16 @@ const normalize = (value) =>
   typeof value === "string" ? value.trim().toLowerCase() : "";
 const validId = (id) => Number.isInteger(id) && id > 0;
 
-// MatchResponse exposes venue metadata but no stadium ID. Never guess between venues.
 export function assignedStadium(match, stadiums) {
+  if (match?.stadiumId !== undefined) {
+    if (!validId(match.stadiumId))
+      return { error: "This match has no assigned stadium." };
+    const stadium = stadiums?.find((venue) => venue?.id === match.stadiumId);
+    return stadium
+      ? { stadium }
+      : { error: "The assigned stadium could not be verified." };
+  }
+  // Older match responses only identify the venue by name and location.
   const name = normalize(match?.stadiumName);
   const city = normalize(match?.stadiumCity);
   const country = normalize(match?.stadiumCountry);

@@ -1,11 +1,11 @@
+import { useAuth } from "../../auth/hooks/AuthContext.jsx";
 import { filterQuery } from "../../../shared/lib/filters.js";
-import React from "react";
 import { Link, useSearchParams, generatePath } from "react-router-dom";
 import { RESALE_DETAILS_ROUTE } from "../../../app/routes/Routes.jsx";
 import { list } from "../../../shared/api/services.js";
 import { useData } from "../../../shared/hooks/useData.js";
 import { Status } from "../../../shared/ui/Status.jsx";
-import { Pagination } from "../../../shared/ui/pagination.jsx";
+import { PaginationBar } from "../../../shared/ui/pagination.jsx";
 import { matchesPath } from "../../matches/api/matchService.js";
 import { resalePath } from "../api/resaleService.js";
 import { Listing } from "../components/Listing.jsx";
@@ -13,11 +13,12 @@ import { ResaleFilters } from "../components/ResaleFilters.jsx";
 import { buttonStyle } from "../../../shared/ui/button.jsx";
 
 export function Marketplace() {
+  const { user } = useAuth();
   const [search, setSearch] = useSearchParams();
   const { page, query, error } = filterQuery(search, true);
-  const listingsState = useData(error ? null : resalePath(query), {
+  const listingsState = useData(error ? null : resalePath(query, !!user), {
     poll: 5000,
-    publicOnly: true,
+    publicOnly: !user,
   });
   const matches = useData(matchesPath("published=true"), {
     all: true,
@@ -30,6 +31,7 @@ export function Marketplace() {
       {error && <p role="alert">{error}</p>}
       <Status
         state={listingsState}
+        layout="grid"
         subject="listings"
         showStale
         empty={
@@ -50,7 +52,7 @@ export function Marketplace() {
           </Listing>
         ))}
       </div>
-      <Pagination
+      <PaginationBar
         data={listingsState.data}
         page={page}
         setPage={(p) => {

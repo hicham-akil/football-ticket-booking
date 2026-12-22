@@ -1,16 +1,19 @@
+import { Link, useLocation } from "react-router-dom";
+import { Input } from "../../../shared/ui/controls.jsx";
 import { phonePattern } from "../../../shared/lib/formFields.js";
 import { useAuth } from "../hooks/AuthContext.jsx";
 import { useAction } from "../../../shared/hooks/useAction.js";
 import { ActionError } from "../../../shared/ui/ActionError.jsx";
 import { Button } from "../../../shared/ui/button.jsx";
 
-export function LoginRegisterForm({ register, setRegister }) {
+export function LoginRegisterForm({ register }) {
+  const { pathname, search, state } = useLocation();
   const action = useAction(),
     auth = useAuth();
   return (
     <>
       <form
-        key={register}
+        className="grid grid-cols-2 gap-2.5 [&>label]:m-0 [&_input]:h-touch"
         onSubmit={(e) => {
           e.preventDefault();
           const data = Object.fromEntries(new FormData(e.currentTarget));
@@ -22,15 +25,15 @@ export function LoginRegisterForm({ register, setRegister }) {
           <>
             <label>
               First name
-              <input name="firstName" maxLength={60} required />
+              <Input name="firstName" maxLength={60} required />
             </label>
             <label>
               Last name
-              <input name="lastName" maxLength={60} required />
+              <Input name="lastName" maxLength={60} required />
             </label>
-            <label>
+            <label className="col-span-full">
               Phone (optional)
-              <input
+              <Input
                 name="phone"
                 type="tel"
                 placeholder="+212612345678"
@@ -45,9 +48,9 @@ export function LoginRegisterForm({ register, setRegister }) {
             </label>
           </>
         )}
-        <label>
+        <label className="col-span-full">
           Email
-          <input
+          <Input
             name="email"
             maxLength={120}
             type="email"
@@ -55,9 +58,9 @@ export function LoginRegisterForm({ register, setRegister }) {
             required
           />
         </label>
-        <label>
+        <label className="col-span-full">
           Password
-          <input
+          <Input
             name="password"
             type="password"
             autoComplete={register ? "new-password" : "current-password"}
@@ -66,19 +69,29 @@ export function LoginRegisterForm({ register, setRegister }) {
             required
           />
         </label>
-        <Button busy={action.busy}>{action.busy ? "Please wait…" : "Continue"}</Button>
+        <Button
+          className="col-span-full mt-2 h-touch"
+          busy={action.busy}
+          loadingLabel="Please wait…"
+        >
+          Continue
+        </Button>
       </form>
       <ActionError action={action} />
-      <Button
-        secondary
-        disabled={action.busy}
-        onClick={() => {
-          action.setError("");
-          setRegister(!register);
-        }}
-      >
-        {register ? "Already have an account?" : "Create an account"}
-      </Button>
+      <div className="mt-3 text-center text-control">
+        <Link
+          to={{ pathname, search, hash: register ? "" : "#register" }}
+          replace
+          state={state}
+          aria-disabled={action.busy || undefined}
+          onClick={(event) => {
+            if (action.busy) event.preventDefault();
+          }}
+          className="inline-block rounded-sm font-medium underline underline-offset-4 decoration-subdued hover:decoration-ink aria-disabled:opacity-50"
+        >
+          {register ? "Already have an account?" : "Create an account"}
+        </Link>
+      </div>
     </>
   );
 }

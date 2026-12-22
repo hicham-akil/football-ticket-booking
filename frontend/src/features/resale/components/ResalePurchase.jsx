@@ -10,14 +10,22 @@ import { Countdown } from "../../../shared/ui/countdown.jsx";
 import { ActionError } from "../../../shared/ui/ActionError.jsx";
 import { paymentReference } from "../../../shared/lib/rules.js";
 import { resaleState } from "../model/resaleState.js";
-import { listingPath, reserveListing, payForListing } from "../api/resaleService.js";
+import {
+  listingPath,
+  viewerListingPath,
+  reserveListing,
+  payForListing,
+} from "../api/resaleService.js";
 import { Listing } from "./Listing.jsx";
 import { SignInLink } from "../../auth/components/SignInLink.jsx";
 import { Button } from "../../../shared/ui/button.jsx";
 
 export function ResalePurchase({ id }) {
-  const listingState = useData(listingPath(id), { poll: 5000, publicOnly: true }),
-    { user } = useAuth(),
+  const { user } = useAuth();
+  const listingState = useData(user ? viewerListingPath(id) : listingPath(id), {
+      poll: 5000,
+      publicOnly: !user,
+    }),
     now = useNow(),
     action = useAction();
   const v = listingState.data?.id === Number(id) ? listingState.data : null;
@@ -59,7 +67,7 @@ export function ResalePurchase({ id }) {
   return (
     <>
       <Link to={MARKETPLACE_ROUTE}>← Back to resale</Link>
-      <Status state={listingState} subject="listing details" />
+      <Status state={listingState} layout="detail" subject="listing details" />
       {listingState.error && attempt && action.error && (
         <p role="status">Outcome unknown. Refresh the listing before trying again.</p>
       )}

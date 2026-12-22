@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { CART_ROUTE } from "../../../app/routes/Routes.jsx";
 import { useAuth } from "../../auth/hooks/AuthContext.jsx";
@@ -8,7 +8,7 @@ import { useData } from "../../../shared/hooks/useData.js";
 import { useNow } from "../../../shared/hooks/useNow.js";
 import { Feedback, Status } from "../../../shared/ui/Status.jsx";
 import { useAction } from "../../../shared/hooks/useAction.js";
-import { Pagination } from "../../../shared/ui/pagination.jsx";
+import { PaginationBar } from "../../../shared/ui/pagination.jsx";
 import { ActionError } from "../../../shared/ui/ActionError.jsx";
 import { resumeOrder } from "../model/bookingState.js";
 import { verifyCancellation } from "../model/orderSafety.js";
@@ -39,6 +39,7 @@ export function MyOrders() {
       />
       <Status
         state={ordersState}
+        layout="grid"
         subject="orders"
         showStale
         empty={
@@ -98,7 +99,7 @@ export function MyOrders() {
           }}
         />
       ))}
-      <Pagination data={ordersState.data} page={page} setPage={setPage} />
+      <PaginationBar data={ordersState.data} page={page} setPage={setPage} />
     </>
   );
 }

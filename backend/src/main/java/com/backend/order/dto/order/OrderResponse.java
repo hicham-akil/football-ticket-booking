@@ -22,6 +22,13 @@ public record OrderResponse(
         LocalDateTime paidAt,
         LocalDateTime cancelledAt,
         LocalDateTime refundedAt,
-        List<OrderItemResponse> items
+        List<OrderItemResponse> items,
+        String homeTeamCrestUrl,
+        String awayTeamCrestUrl,
+        String competitionName,
+        String competitionCode,
+        String stadiumCity,
+        String stadiumName,
+        LocalDateTime expiresAt
 ) {
 }

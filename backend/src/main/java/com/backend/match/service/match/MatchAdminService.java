@@ -130,7 +130,9 @@ public class MatchAdminService {
         match.setStatus(request.status());
         Match updated = matchRepository.saveAndFlush(match);
         log.info("Match status updated: id={}, status={}", matchId, request.status());
-        return matchMapper.toResponse(updated);
+        var now = LocalDateTime.now(clock);
+        var inventory = seatRepository.inventory(List.of(matchId), now).stream().findFirst().orElse(null);
+        return matchMapper.toResponse(updated, inventory, now);
     }
 
     private Map<Integer, BigDecimal> toPriceMap(List<PublishMatchRequest.ZonePrice> zonePrices) {

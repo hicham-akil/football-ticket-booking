@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
+import { createContext, useContext, useState, useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import { currentSession, sessionWarning } from "../../../shared/api/axios.js";
 import { logout, login, register } from "../api/authService.js";

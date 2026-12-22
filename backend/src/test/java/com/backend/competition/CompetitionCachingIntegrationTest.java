@@ -35,12 +35,17 @@ class CompetitionCachingIntegrationTest {
     void getAllAndGetByIdSerializeAndDeserializeCleanlyWithRedis() {
         PageRequest pageable = PageRequest.of(0, 10);
 
-        PagedResponse<CompetitionResponse> first = competitionService.getAll(null, null, pageable);
-        PagedResponse<CompetitionResponse> second = competitionService.getAll(null, null, pageable);
+        PagedResponse<CompetitionResponse> first = competitionService.getAll(null, null, null, pageable);
+        PagedResponse<CompetitionResponse> second = competitionService.getAll(null, null, null, pageable);
 
         assertThat(first.content()).isNotEmpty();
         assertThat(second.content()).hasSize(first.content().size());
         assertThat(second.content().getFirst()).isInstanceOf(CompetitionResponse.class);
+
+        assertThat(competitionService.getAll(null, null, "premier", pageable).content())
+                .extracting(CompetitionResponse::code).containsExactly("PL");
+        assertThat(competitionService.getAll(null, null, "bundes", pageable).content())
+                .extracting(CompetitionResponse::code).containsExactly("BL1");
 
         Integer id = first.content().getFirst().id();
         CompetitionResponse byIdFirst = competitionService.getById(id);
@@ -54,8 +59,8 @@ class CompetitionCachingIntegrationTest {
                 new CompetitionRequest("TEST", "Test League", "Testland"));
         try {
             assertThat(competitionRepository.count()).isEqualTo(first.totalElements() + 1);
-            assertThat(cache.get("page:0:size:10:sort:UNSORTED:country::code:")).isNull();
-            PagedResponse<CompetitionResponse> afterCreate = competitionService.getAll(null, null, pageable);
+            assertThat(cache.get("page:0:size:10:sort:UNSORTED:country::code::name:")).isNull();
+            PagedResponse<CompetitionResponse> afterCreate = competitionService.getAll(null, null, null, pageable);
             assertThat(afterCreate.totalElements()).isEqualTo(first.totalElements() + 1);
         } finally {
             competitionService.delete(created.id());

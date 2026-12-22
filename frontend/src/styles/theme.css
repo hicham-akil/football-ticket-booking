@@ -1,0 +1,62 @@
+/* Geist variable, distributed under the SIL Open Font License in fonts/LICENSE. */
+@font-face {
+  font-family: Geist;
+  src: url("./fonts/files/geist-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2122;
+}
+@font-face {
+  font-family: Geist;
+  src: url("./fonts/files/geist-latin-ext-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+1E00-1EFF;
+}
+@layer theme {
+  :root {
+    --background: var(--color-canvas);
+    --foreground: var(--color-ink);
+    --card: var(--color-canvas);
+    --card-foreground: var(--color-ink);
+    --popover: var(--color-canvas);
+    --popover-foreground: var(--color-ink);
+    --primary: var(--color-action);
+    --primary-foreground: var(--color-canvas);
+    --secondary: var(--color-soft);
+    --secondary-foreground: var(--color-ink);
+    --muted: var(--color-soft);
+    --muted-foreground: var(--color-subdued);
+    --accent: var(--color-soft);
+    --accent-foreground: var(--color-ink);
+    --destructive: var(--color-danger);
+    --destructive-foreground: var(--color-canvas);
+    --border: var(--color-divider);
+    --input: var(--color-subdued);
+    --ring: var(--color-ink);
+    --radius: var(--radius-control);
+    --fp-invalid: var(--color-danger);
+  }
+}
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-card: var(--radius-panel);
+}
