@@ -166,7 +166,7 @@ class ListFiltersIntegrationTest {
 
         matchAdminService.publish(m1.getId(), new PublishMatchRequest(
                 List.of(
-                        new PublishMatchRequest.ZonePrice(z1.getId(), new BigDecimal("100.00")),
+                        new PublishMatchRequest.ZonePrice(z1.getId(), new BigDecimal("110.00")),
                         new PublishMatchRequest.ZonePrice(z2.getId(), new BigDecimal("50.00"))
                 ), 4));
 

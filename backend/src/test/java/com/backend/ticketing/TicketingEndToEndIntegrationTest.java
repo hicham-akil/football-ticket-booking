@@ -179,7 +179,7 @@ class TicketingEndToEndIntegrationTest {
 
         // 6. Resale: List -> Reserve -> Pay -> QR rotation
         ResaleListingResponse listing = resaleService.createListing(
-                sellerUser.getId(), new CreateResaleListingRequest(ticketToResell.id(), new BigDecimal("150.00")));
+                sellerUser.getId(), new CreateResaleListingRequest(ticketToResell.id(), new BigDecimal("120.00")));
         assertThat(listing.status()).isEqualTo(ResaleListingStatus.ACTIVE);
 
         ResaleListingResponse reserved = resaleService.reserveListing(listing.id(), buyerUser.getId());

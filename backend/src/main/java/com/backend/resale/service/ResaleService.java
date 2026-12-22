@@ -1,5 +1,6 @@
 package com.backend.resale.service;
 
+import com.backend.common.exception.InvalidFieldException;
 import com.backend.common.response.PagedResponse;
 import com.backend.match.enums.MatchStatus;
 import com.backend.order.dto.payment.PaymentRequest;
@@ -95,6 +96,10 @@ public class ResaleService {
         }
         if (!match.getKickoffAt().isAfter(LocalDateTime.now(clock))) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Cannot resell tickets after kickoff");
+        }
+
+        if (request.price().compareTo(ticket.getOriginalPrice()) > 0) {
+            throw new InvalidFieldException("price", "Price cannot exceed the original ticket price.");
         }
 
         ticket.setStatus(TicketStatus.FOR_SALE);

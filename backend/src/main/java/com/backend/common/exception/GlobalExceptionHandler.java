@@ -29,6 +29,12 @@ public class GlobalExceptionHandler {
 
     private final Clock clock;
 
+    @ExceptionHandler(InvalidFieldException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidField(InvalidFieldException ex, HttpServletRequest request) {
+        return buildResponse(HttpStatus.BAD_REQUEST, "Validation failed", request,
+                Map.of(ex.field(), ex.getMessage()));
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidation(MethodArgumentNotValidException ex,
                                                           HttpServletRequest request) {

@@ -340,7 +340,7 @@ class AllEndpointsVerificationTest {
         MvcResult listingRes = mockMvc.perform(post("/api/resale")
                         .header("Authorization", "Bearer " + sellerToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"ticketId\":" + ticketId + ",\"price\":85.00}"))
+                        .content("{\"ticketId\":" + ticketId + ",\"price\":75.00}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.message").value("Resale listing created successfully"))
                 .andReturn();
