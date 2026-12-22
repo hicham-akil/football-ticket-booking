@@ -15,7 +15,15 @@ public class ResaleMapper {
                 listing.getId(), match.getId(), match.getHomeTeam().getName(),
                 match.getAwayTeam().getName(), match.getKickoffAt(), seat.getZone().getName(),
                 seat.getSeatRow(), seat.getSeatNumber(), listing.getPrice(),
-                listing.getStatus(), listing.getCreatedAt());
+                listing.getStatus(), listing.getCreatedAt(),
+                match.getHomeTeam().getCrestUrl(),
+                match.getAwayTeam().getCrestUrl(),
+                match.getCompetition().getName(),
+                match.getCompetition().getCode(),
+                match.getStadium() == null ? null : match.getStadium().getCity(),
+                match.getStadium() == null ? null : match.getStadium().getName(),
+                listing.getTicket().getOriginalPrice()
+        );
     }
 
     public ResaleListingResponse toResponse(ResaleListing listing) {
@@ -40,7 +48,14 @@ public class ResaleMapper {
                 listing.getPaymentStatus(),
                 listing.getPaidAt(),
                 listing.getTransferredAt(),
-                listing.getCreatedAt()
+                listing.getCreatedAt(),
+                match.getHomeTeam().getCrestUrl(),
+                match.getAwayTeam().getCrestUrl(),
+                match.getCompetition().getName(),
+                match.getCompetition().getCode(),
+                match.getStadium() == null ? null : match.getStadium().getCity(),
+                match.getStadium() == null ? null : match.getStadium().getName(),
+                listing.getTicket().getOriginalPrice()
         );
     }
 }

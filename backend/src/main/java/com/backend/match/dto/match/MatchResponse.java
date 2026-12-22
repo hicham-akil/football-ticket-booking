@@ -21,6 +21,11 @@ public record MatchResponse(
         String stadiumCountry,
         LocalDateTime kickoffAt,
         MatchStatus status,
-        boolean published
+        boolean published,
+        Integer stadiumId,
+        int maxTicketsPerUser,
+        boolean bookable,
+        java.math.BigDecimal fromPrice,
+        long availableSeats
 ) {
 }

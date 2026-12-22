@@ -17,5 +17,12 @@ public record PublicListing(
         Integer seatNumber,
         BigDecimal price,
         ResaleListingStatus status,
-        LocalDateTime createdAt
+        LocalDateTime createdAt,
+        String homeTeamCrestUrl,
+        String awayTeamCrestUrl,
+        String competitionName,
+        String competitionCode,
+        String stadiumCity,
+        String stadiumName,
+        BigDecimal originalPrice
 ) {}

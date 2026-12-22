@@ -19,7 +19,7 @@ import java.util.Set;
 
 public interface ResaleListingRepository extends JpaRepository<ResaleListing, Integer> {
 
-    @EntityGraph(attributePaths = {"ticket", "ticket.seat", "ticket.seat.zone", "ticket.seat.match", "ticket.seat.match.homeTeam", "ticket.seat.match.awayTeam", "seller"})
+    @EntityGraph(attributePaths = {"ticket", "ticket.seat", "ticket.seat.zone", "ticket.seat.match", "ticket.seat.match.homeTeam", "ticket.seat.match.awayTeam", "ticket.seat.match.competition", "ticket.seat.match.stadium", "seller"})
     @Query("""
             SELECT r FROM ResaleListing r
             WHERE r.status = 'ACTIVE'
@@ -35,7 +35,7 @@ public interface ResaleListingRepository extends JpaRepository<ResaleListing, In
                                             @Param("maxPrice") BigDecimal maxPrice,
                                             Pageable pageable);
 
-    @EntityGraph(attributePaths = {"ticket", "ticket.seat", "ticket.seat.zone", "ticket.seat.match", "ticket.seat.match.homeTeam", "ticket.seat.match.awayTeam", "seller", "buyer"})
+    @EntityGraph(attributePaths = {"ticket", "ticket.seat", "ticket.seat.zone", "ticket.seat.match", "ticket.seat.match.homeTeam", "ticket.seat.match.awayTeam", "ticket.seat.match.competition", "ticket.seat.match.stadium", "seller", "buyer"})
     @Query("""
             SELECT r FROM ResaleListing r
             WHERE (r.seller.id = :userId OR r.buyer.id = :userId)
@@ -52,7 +52,7 @@ public interface ResaleListingRepository extends JpaRepository<ResaleListing, In
                                                         @Param("maxPrice") BigDecimal maxPrice,
                                                         Pageable pageable);
 
-    @EntityGraph(attributePaths = {"ticket", "ticket.seat", "ticket.seat.zone", "ticket.seat.match", "ticket.seat.match.homeTeam", "ticket.seat.match.awayTeam", "seller", "buyer"})
+    @EntityGraph(attributePaths = {"ticket", "ticket.seat", "ticket.seat.zone", "ticket.seat.match", "ticket.seat.match.homeTeam", "ticket.seat.match.awayTeam", "ticket.seat.match.competition", "ticket.seat.match.stadium", "seller", "buyer"})
     Optional<ResaleListing> findWithDetailsById(Integer id);
 
     // Determine eligibility for a whole viewer page without per-listing count queries.

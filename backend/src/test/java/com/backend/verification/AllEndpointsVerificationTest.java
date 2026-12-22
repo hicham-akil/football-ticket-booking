@@ -291,6 +291,14 @@ class AllEndpointsVerificationTest {
                         .content("{\"zonePrices\":[{\"zoneId\":" + z2.getId() + ",\"price\":75.00}]}"))
                 .andExpect(status().isOk());
 
+        mockMvc.perform(get("/api/matches").param("teamId", home.getId().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].stadiumId").value(s2.getId()))
+                .andExpect(jsonPath("$.data.content[0].maxTicketsPerUser").value(4))
+                .andExpect(jsonPath("$.data.content[0].bookable").value(true))
+                .andExpect(jsonPath("$.data.content[0].fromPrice").value(75.0))
+                .andExpect(jsonPath("$.data.content[0].availableSeats").value(2));
+
         MvcResult seatsRes = mockMvc.perform(get("/api/matches/" + match.getId() + "/seats"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value("Seats retrieved successfully"))
@@ -307,12 +315,18 @@ class AllEndpointsVerificationTest {
                         .content("{\"seatIds\":[" + seat1 + "," + seat2 + "]}"))
                 .andExpect(status().isOk());
 
+        mockMvc.perform(get("/api/matches/" + match.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.availableSeats").value(0))
+                .andExpect(jsonPath("$.data.fromPrice").doesNotExist());
+
         MvcResult order1Res = mockMvc.perform(post("/api/orders")
                         .header("Authorization", "Bearer " + sellerToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"matchId\":" + match.getId() + ",\"seatIds\":[" + seat1 + "]}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.message").value("Order created successfully"))
+                .andExpect(jsonPath("$.data.expiresAt").isNotEmpty())
                 .andReturn();
         int order1Id = objectMapper.readTree(order1Res.getResponse().getContentAsString()).get("data").get("id").asInt();
 
@@ -320,6 +334,10 @@ class AllEndpointsVerificationTest {
                         .header("Authorization", "Bearer " + sellerToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value("Orders retrieved successfully"))
+                .andExpect(jsonPath("$.data.content[0].items[0].seatId").isNotEmpty())
+                .andExpect(jsonPath("$.data.content[0].expiresAt").isNotEmpty())
+                .andExpect(jsonPath("$.data.content[0].competitionCode").isNotEmpty())
+                .andExpect(jsonPath("$.data.content[0].stadiumCity").isNotEmpty())
                 .andExpect(jsonPath("$.data.content").isArray())
                 .andExpect(jsonPath("$.data.size").value(5));
 
@@ -357,6 +375,14 @@ class AllEndpointsVerificationTest {
                         .content("{\"paymentReference\":\"verify-o2-pay\",\"accepted\":true}"))
                 .andExpect(status().isOk());
 
+        mockMvc.perform(get("/api/orders").header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(2))
+                .andExpect(jsonPath("$.data.content[*].items[*].seatId")
+                        .value(org.hamcrest.Matchers.containsInAnyOrder(seat1, seat2)))
+                .andExpect(jsonPath("$.data.content[0].expiresAt").doesNotExist())
+                .andExpect(jsonPath("$.data.content[1].expiresAt").doesNotExist());
+
         MvcResult myTicketsRes = mockMvc.perform(get("/api/tickets/me")
                         .header("Authorization", "Bearer " + sellerToken))
                 .andExpect(status().isOk())
@@ -370,6 +396,8 @@ class AllEndpointsVerificationTest {
                         .header("Authorization", "Bearer " + sellerToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value("Ticket retrieved successfully"))
+                .andExpect(jsonPath("$.data.competitionName").isNotEmpty())
+                .andExpect(jsonPath("$.data.stadiumCity").isNotEmpty())
                 .andExpect(jsonPath("$.data.id").value(ticketId));
 
         // Resale: create -> public GET /api/resale & GET /api/resale/{id} -> reserve -> pay (accepted) -> GET /api/resale/me
@@ -411,6 +439,10 @@ class AllEndpointsVerificationTest {
         mockMvc.perform(get("/api/resale/" + listingId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value("Resale listing retrieved successfully"))
+                .andExpect(jsonPath("$.data.competitionName").isNotEmpty())
+                .andExpect(jsonPath("$.data.stadiumCity").isNotEmpty())
+                .andExpect(jsonPath("$.data.originalPrice").value(75.0))
+                .andExpect(jsonPath("$.data.stadiumName").isNotEmpty())
                 .andExpect(jsonPath("$.data.id").value(listingId));
 
         mockMvc.perform(post("/api/resale/" + listingId + "/reserve")

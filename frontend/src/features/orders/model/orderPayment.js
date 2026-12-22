@@ -8,6 +8,7 @@ const orderState = z.object({
   status: z.enum(["PENDING", "PAID", "CANCELLED"]),
   paymentStatus: z.enum(["NOT_ATTEMPTED", "DECLINED", "ACCEPTED", "REFUNDED"]),
   orderedAt: z.string().nullish(),
+  expiresAt: z.string().nullish(),
 });
 
 const uncertain = { outcome: "uncertain" };

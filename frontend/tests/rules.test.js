@@ -22,6 +22,16 @@ test("fifteen-minute order", () =>
     orderExpiry({ orderedAt: "2026-12-20T15:00:00" }),
     "2026-12-20T15:15:00.000Z",
   ));
+test("server order deadlines take priority, including unknown deadlines", () => {
+  const orderedAt = "2026-12-20T15:00:00";
+  assert.equal(
+    orderExpiry({ orderedAt, expiresAt: "2026-12-20T15:09:00" }),
+    "2026-12-20T15:09:00.000Z",
+  );
+  for (const expiresAt of [null, "invalid"]) {
+    assert.equal(orderExpiry({ orderedAt, expiresAt }), null);
+  }
+});
 test("order without orderedAt", () => assert.equal(orderExpiry({}), null));
 test("order with null orderedAt", () =>
   assert.equal(orderExpiry({ orderedAt: null }), null));

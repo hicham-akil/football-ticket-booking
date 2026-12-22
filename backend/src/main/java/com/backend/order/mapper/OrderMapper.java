@@ -6,10 +6,31 @@ import com.backend.order.entity.Order;
 import com.backend.order.entity.OrderItem;
 import org.springframework.stereotype.Component;
 
+import com.backend.order.enums.OrderStatus;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Component
 public class OrderMapper {
+
+    private LocalDateTime deadline(Order order, List<OrderItem> items) {
+        if (order.getStatus() != OrderStatus.PENDING || items.isEmpty()) {
+            return null;
+        }
+        var deadline = order.getOrderedAt() == null ? null : order.getOrderedAt().plus(Order.PENDING_TTL);
+        for (OrderItem item : items) {
+            var seat = item.getSeat();
+            var expiry = seat.getLockExpiresAt();
+            if (expiry == null || seat.getLockedBy() == null
+                    || !seat.getLockedBy().getId().equals(order.getUser().getId())) {
+                return null;
+            }
+            if (deadline == null || expiry.isBefore(deadline)) {
+                deadline = expiry;
+            }
+        }
+        return deadline;
+    }
 
     public OrderResponse toResponse(Order order, List<OrderItem> items) {
         List<OrderItemResponse> itemResponses = items.stream()
@@ -24,6 +45,7 @@ public class OrderMapper {
                 ))
                 .toList();
 
+        var match = order.getMatch();
         return new OrderResponse(
                 order.getId(),
                 order.getUser().getId(),
@@ -39,7 +61,14 @@ public class OrderMapper {
                 order.getPaidAt(),
                 order.getCancelledAt(),
                 order.getRefundedAt(),
-                itemResponses
+                itemResponses,
+                match.getHomeTeam().getCrestUrl(),
+                match.getAwayTeam().getCrestUrl(),
+                match.getCompetition().getName(),
+                match.getCompetition().getCode(),
+                match.getStadium() == null ? null : match.getStadium().getCity(),
+                match.getStadium() == null ? null : match.getStadium().getName(),
+                deadline(order, items)
         );
     }
 }
