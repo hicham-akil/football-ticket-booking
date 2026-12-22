@@ -247,7 +247,7 @@ async function check() {
       await page.goto(url + "/login?demo=1&role=GUEST");
       for (const mode of ["login", "register"]) {
         if (mode === "register")
-          await page.getByRole("button", { name: "Create an account" }).click();
+          await page.getByRole("link", { name: "Create an account" }).click();
         await page.getByLabel("Email", { exact: true }).waitFor();
         const artwork = page.locator("main aside img");
         await artwork.evaluate((el) => el.decode());

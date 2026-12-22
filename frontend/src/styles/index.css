@@ -67,6 +67,34 @@
     overflow-y: scroll;
     @apply font-sans text-ink bg-canvas scroll-smooth motion-reduce:scroll-auto;
   }
+  /* Keep standard properties auto in WebKit/Blink so the 6px rules apply. */
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+    }
+  }
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--muted);
+  }
+  ::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
   .fp-canvas :where(label) {
     @apply my-2 grid min-w-0 gap-label text-meta font-medium;
   }

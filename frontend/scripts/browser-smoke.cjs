@@ -713,7 +713,7 @@ const account = (email, role = "SUPPORTER") => ({
 
     await p.goto(root + "cart");
     await p.waitForURL(root + "login");
-    await p.getByRole("button", { name: "Create an account" }).click();
+    await p.getByRole("link", { name: "Create an account" }).click();
     await p.getByLabel("First name").waitFor();
     const phone = p.getByLabel("Phone (optional)");
     const submit = p.getByRole("button", { name: "Continue" });
@@ -777,7 +777,7 @@ const account = (email, role = "SUPPORTER") => ({
     // Correct the invalid entry, then repeat registration without a phone.
     for (const value of ["+212612345678", ""]) {
       if (!value) {
-        await p.getByRole("button", { name: "Create an account" }).click();
+        await p.getByRole("link", { name: "Create an account" }).click();
         await fillRegistration();
       }
       await phone.fill(value);

@@ -1,3 +1,4 @@
+import { Link, useLocation } from "react-router-dom";
 import { Input } from "../../../shared/ui/controls.jsx";
 import { phonePattern } from "../../../shared/lib/formFields.js";
 import { useAuth } from "../hooks/AuthContext.jsx";
@@ -5,14 +6,14 @@ import { useAction } from "../../../shared/hooks/useAction.js";
 import { ActionError } from "../../../shared/ui/ActionError.jsx";
 import { Button } from "../../../shared/ui/button.jsx";
 
-export function LoginRegisterForm({ register, setRegister }) {
+export function LoginRegisterForm({ register }) {
+  const { pathname, search, state } = useLocation();
   const action = useAction(),
     auth = useAuth();
   return (
     <>
       <form
-        key={register}
-        className="grid grid-cols-2 gap-3 [&>label]:m-0 [&_input]:h-touch"
+        className="grid grid-cols-2 gap-2.5 [&>label]:m-0 [&_input]:h-touch"
         onSubmit={(e) => {
           e.preventDefault();
           const data = Object.fromEntries(new FormData(e.currentTarget));
@@ -77,17 +78,20 @@ export function LoginRegisterForm({ register, setRegister }) {
         </Button>
       </form>
       <ActionError action={action} />
-      <Button
-        className="mt-2 h-touch w-full border-divider"
-        secondary
-        disabled={action.busy}
-        onClick={() => {
-          action.setError("");
-          setRegister(!register);
-        }}
-      >
-        {register ? "Already have an account?" : "Create an account"}
-      </Button>
+      <div className="mt-3 text-center text-control">
+        <Link
+          to={{ pathname, search, hash: register ? "" : "#register" }}
+          replace
+          state={state}
+          aria-disabled={action.busy || undefined}
+          onClick={(event) => {
+            if (action.busy) event.preventDefault();
+          }}
+          className="inline-block rounded-sm font-medium underline underline-offset-4 decoration-subdued hover:decoration-ink aria-disabled:opacity-50"
+        >
+          {register ? "Already have an account?" : "Create an account"}
+        </Link>
+      </div>
     </>
   );
 }
