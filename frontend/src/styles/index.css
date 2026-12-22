@@ -63,6 +63,8 @@
   :root {
     font-synthesis: none;
     --fp-focus: var(--color-ink);
+    /* Keep the navigation aligned when moving between short and long pages. */
+    overflow-y: scroll;
     @apply font-sans text-ink bg-canvas scroll-smooth motion-reduce:scroll-auto;
   }
   .fp-canvas :where(label) {

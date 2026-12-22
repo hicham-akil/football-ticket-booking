@@ -5,7 +5,7 @@ import { ChevronDown } from "lucide-react";
 import { cn } from "../lib/utils.js";
 
 export const controlStyle =
-  "w-full min-w-0 rounded-control border border-divider hover:border-subdued disabled:hover:border-divider focus:border-ink bg-background px-[11px] text-foreground text-(length:--fp-entry-size) min-h-(--fp-control-height) placeholder:text-muted-foreground disabled:opacity-60 disabled:cursor-not-allowed user-invalid:border-(--fp-invalid)! user-invalid:ring-2 user-invalid:ring-danger/20 aria-invalid:border-(--fp-invalid)! aria-invalid:ring-2 aria-invalid:ring-danger/20";
+  "w-full min-w-0 rounded-control border border-divider hover:border-subdued disabled:hover:border-divider focus:border-ink focus-visible:outline-hidden focus-visible:bg-soft bg-background px-[11px] text-foreground text-(length:--fp-entry-size) min-h-(--fp-control-height) placeholder:text-muted-foreground disabled:opacity-60 disabled:cursor-not-allowed user-invalid:border-(--fp-invalid)! aria-invalid:border-(--fp-invalid)!";
 
 export const Input = forwardRef(function Input({ className, ...props }, ref) {
   return (

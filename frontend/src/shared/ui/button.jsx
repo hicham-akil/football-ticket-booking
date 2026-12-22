@@ -4,18 +4,18 @@ import { cva } from "class-variance-authority";
 import { cn } from "../lib/utils.js";
 
 export const buttonVariants = cva(
-  "relative inline-flex items-center justify-center gap-2 rounded-control font-semibold text-control cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 aria-busy:cursor-progress [&_svg]:size-4 shrink-0",
+  "relative inline-flex motion-safe:transition-[color,background-color,border-color,opacity,scale] motion-safe:duration-150 motion-safe:not-disabled:active:scale-95 items-center justify-center gap-2 rounded-control font-semibold text-control cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 aria-busy:cursor-progress [&_svg]:size-4 shrink-0",
   {
     variants: {
       variant: {
-        primary: "bg-primary text-primary-foreground enabled:hover:opacity-85",
+        primary: "bg-primary text-primary-foreground not-disabled:hover:opacity-85",
         outline:
-          "border border-input bg-transparent text-foreground enabled:hover:bg-accent enabled:hover:text-accent-foreground",
+          "border border-input bg-transparent text-foreground not-disabled:hover:bg-accent not-disabled:hover:text-accent-foreground",
         ghost:
-          "text-foreground enabled:hover:bg-accent enabled:hover:text-accent-foreground",
+          "text-foreground not-disabled:hover:bg-accent not-disabled:hover:text-accent-foreground",
         destructive:
-          "bg-destructive text-destructive-foreground enabled:hover:opacity-85",
-        inverse: "bg-canvas text-ink enabled:hover:bg-soft",
+          "bg-destructive text-destructive-foreground not-disabled:hover:opacity-85",
+        inverse: "bg-canvas text-ink not-disabled:hover:bg-soft",
       },
       size: {
         default: "min-h-(--fp-control-height) px-4",

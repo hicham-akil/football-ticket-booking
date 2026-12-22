@@ -170,6 +170,25 @@ async function check() {
           .waitFor();
         await capture("demo-" + state);
       }
+      await page.goto(url + "/matches?demo=1&from=2028-02-28");
+      const from = page.getByLabel("From", { exact: true });
+      const openCalendar = page.getByRole("button", { name: "Choose from date" });
+      await openCalendar.press("Enter");
+      await page.keyboard.press("ArrowRight");
+      await page.keyboard.press("Enter");
+      assert.equal(await from.inputValue(), "2028-02-29");
+      assert.equal(
+        await from.evaluate((el) => new FormData(el.form).get("from")),
+        "2028-02-29",
+      );
+      await openCalendar.press("Enter");
+      await page.getByRole("button", { name: "Next month" }).click();
+      await capture("calendar");
+      await page.keyboard.press("Escape");
+      assert.equal(await from.inputValue(), "2028-02-29");
+      await openCalendar.press("Enter");
+      await page.getByRole("button", { name: "Clear", exact: true }).click();
+      assert.equal(await from.inputValue(), "");
       const nav = page.getByRole("navigation", { name: "Main" });
       const toggle = nav.getByRole("button", { name: "Menu" });
       if (await toggle.isVisible()) await toggle.press("Enter");

@@ -1,6 +1,6 @@
 import { Input, Field } from "./controls.jsx";
 import { Select } from "./select.jsx";
-import { Search } from "lucide-react";
+import { ListFilter } from "lucide-react";
 import { Button } from "./button.jsx";
 import { filterStyle } from "./card.jsx";
 import { enumLabel } from "../lib/formatters.js";
@@ -22,14 +22,22 @@ export function FilterForm({ params, setParams, children, compact }) {
     <form
       className={
         compact
-          ? "mb-5 grid grid-cols-[repeat(4,minmax(0,1fr))_auto] gap-3 items-end [&>label]:m-0 max-tablet:grid-cols-2 max-tablet:[&>button]:col-span-full"
+          ? "mb-5 grid grid-cols-[repeat(4,minmax(0,1fr))_auto] gap-3 items-end [&>label]:m-0 max-tablet:grid-cols-2 max-tablet:[&>button]:col-span-full max-tablet:[&>button]:justify-self-end"
           : filterStyle
       }
       key={params.toString()}
       onSubmit={submit}
     >
       {children}
-      <Button type="submit">{compact && <Search />}Filter</Button>
+      <Button
+        type="submit"
+        size="icon"
+        aria-label="Filter"
+        title="Filter"
+        className="ml-auto"
+      >
+        <ListFilter aria-hidden="true" />
+      </Button>
     </form>
   );
 }

@@ -49,7 +49,7 @@ function DiscoveryHero({ match, loading }) {
           </Link>
         </div>
       ) : (
-        <a className={buttonVariants() + " justify-self-start"} href="#catalogue">
+        <a className={buttonVariants() + " justify-self-end"} href="#catalogue">
           Browse matches
         </a>
       )}
