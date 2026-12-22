@@ -79,7 +79,7 @@ export function NavigationLinks({ user }) {
         to={to}
         aria-current={current}
         title={label}
-        className={`relative isolate inline-flex items-center gap-label rounded-control px-[11px] min-h-(--fp-control-height) text-meta font-medium max-[901px]:min-h-touch ${
+        className={`relative isolate inline-flex items-center gap-label rounded-control px-2.75 min-h-(--fp-control-height) text-meta font-medium max-[901px]:min-h-touch ${
           current
             ? "text-ink"
             : "text-ink-soft hover:bg-soft hover:text-ink motion-safe:transition-colors motion-safe:duration-200"
