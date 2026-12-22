@@ -1,6 +1,7 @@
 package com.backend.match.service.team;
 
 import com.backend.common.response.PagedResponse;
+import com.backend.common.ListSort;
 import com.backend.match.dto.team.TeamResponse;
 import com.backend.match.dto.team.UpdateTeamStadiumRequest;
 import com.backend.match.entity.Team;
@@ -27,6 +28,7 @@ public class TeamService {
     private final TeamMapper teamMapper;
 
     public PagedResponse<TeamResponse> getAll(String name, Integer stadiumId, Pageable pageable) {
+        ListSort.validate(pageable, "id", "name", "apiId", "shortName", "tla", "crestUrl", "venueName", "stadium.id", "stadium.name", "createdAt", "updatedAt");
         String normalizedName = (name != null && !name.isBlank()) ? name.trim() : null;
         return PagedResponse.from(teamRepository
                 .findByFilters(normalizedName, stadiumId, pageable)

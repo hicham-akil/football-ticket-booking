@@ -34,7 +34,8 @@ public class MatchMapper {
                 match.isPublished() && match.getKickoffAt().isAfter(now)
                         && (match.getStatus() == MatchStatus.SCHEDULED || match.getStatus() == MatchStatus.TIMED),
                 inventory == null ? null : inventory.getFromPrice(),
-                inventory == null ? 0 : inventory.getAvailableSeats()
+                inventory == null ? 0 : inventory.getAvailableSeats(),
+                com.backend.common.CountryFlags.key(match.getCompetition().getCountry())
         );
     }
 }

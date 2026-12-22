@@ -1,6 +1,7 @@
 package com.backend.stadium.service;
 
 import com.backend.common.response.PagedResponse;
+import com.backend.common.ListSort;
 import com.backend.stadium.dto.StadiumRequest;
 import com.backend.stadium.dto.StadiumResponse;
 import com.backend.stadium.entity.Stadium;
@@ -25,12 +26,7 @@ public class StadiumService {
     private final StadiumMapper stadiumMapper;
 
     public PagedResponse<StadiumResponse> getAll(String name, String city, String country, Pageable pageable) {
-        for (var order : pageable.getSort()) {
-            if (!java.util.Set.of("id", "name", "city", "country", "createdAt", "updatedAt")
-                    .contains(order.getProperty())) {
-                throw new com.backend.common.exception.InvalidFieldException("sort", "Unsupported stadium sort field");
-            }
-        }
+        ListSort.validate(pageable, "id", "name", "city", "country", "createdAt", "updatedAt");
         return PagedResponse.from(stadiumRepository
                 .findByFilters(trimToNull(name), trimToNull(city), trimToNull(country), pageable)
                 .map(stadiumMapper::toResponse));

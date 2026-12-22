@@ -17,7 +17,8 @@ public class TeamMapper {
                 team.getCrestUrl(),
                 team.getVenueName(),
                 team.getStadium() != null ? team.getStadium().getId() : null,
-                team.getStadium() != null ? team.getStadium().getName() : null
+                team.getStadium() != null ? team.getStadium().getName() : null,
+                com.backend.common.CountryFlags.key(team.getStadium() == null ? null : team.getStadium().getCountry())
         );
     }
 }

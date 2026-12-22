@@ -88,8 +88,9 @@ class AllEndpointsVerificationTest {
 
     @Test
     void validatesFieldsAndAllowsViteLogout() throws Exception {
-        for (String path : new String[]{"/api/stadiums", "/api/matches"}) {
-            mockMvc.perform(get(path).param("sort", "unknown,desc"))
+        for (String path : new String[]{"/api/stadiums", "/api/matches", "/api/teams", "/api/zones",
+                "/api/competitions", "/api/users"}) {
+            mockMvc.perform(get(path).header("Authorization", "Bearer " + adminToken).param("sort", "unknown,desc"))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.fieldErrors.sort").isNotEmpty());
         }

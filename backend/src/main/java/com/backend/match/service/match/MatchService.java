@@ -47,6 +47,7 @@ public class MatchService {
                                                    LocalDateTime from,
                                                    LocalDateTime to,
                                                    Boolean published,
+                                                   String search,
                                                    boolean admin,
                                                    Pageable pageable) {
         var now = LocalDateTime.now(clock);
@@ -54,6 +55,9 @@ public class MatchService {
                 ? MatchSpecifications.all()
                 : MatchSpecifications.publicCatalog(now);
 
+        if (search != null && !search.isBlank()) {
+            spec = spec.and(MatchSpecifications.search(search.trim()));
+        }
         if (admin && published != null) {
             spec = spec.and(MatchSpecifications.published(published));
         }

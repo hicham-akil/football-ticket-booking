@@ -14,7 +14,8 @@ public class StadiumMapper {
                 stadium.getCity(),
                 stadium.getCountry(),
                 stadium.getCreatedAt(),
-                stadium.getUpdatedAt()
+                stadium.getUpdatedAt(),
+                com.backend.common.CountryFlags.key(stadium.getCountry())
         );
     }
 }

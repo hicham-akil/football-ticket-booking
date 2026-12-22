@@ -27,7 +27,8 @@ public class CompetitionMapper {
                 competition.getId(),
                 competition.getCode(),
                 competition.getName(),
-                competition.getCountry()
+                competition.getCountry(),
+                com.backend.common.CountryFlags.key(competition.getCountry())
         );
     }
 }

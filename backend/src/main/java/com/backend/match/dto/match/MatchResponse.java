@@ -26,6 +26,7 @@ public record MatchResponse(
         int maxTicketsPerUser,
         boolean bookable,
         java.math.BigDecimal fromPrice,
-        long availableSeats
+        long availableSeats,
+        String flagKey
 ) {
 }

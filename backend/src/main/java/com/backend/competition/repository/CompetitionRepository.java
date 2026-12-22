@@ -23,9 +23,11 @@ public interface CompetitionRepository
     @Query("""
             SELECT c FROM Competition c
             WHERE (:country IS NULL OR LOWER(c.country) LIKE LOWER(CONCAT('%', :country, '%')))
+              AND (:name IS NULL OR LOWER(c.name) LIKE LOWER(CONCAT('%', :name, '%')))
               AND (:code IS NULL OR LOWER(c.code) = LOWER(:code))
             """)
     Page<Competition> findByFilters(@Param("country") String country,
                                     @Param("code") String code,
+                                    @Param("name") String name,
                                     Pageable pageable);
 }

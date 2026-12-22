@@ -2,6 +2,7 @@
 package com.backend.zone.service;
 
 import com.backend.common.response.PagedResponse;
+import com.backend.common.ListSort;
 import com.backend.seat.repository.SeatRepository;
 import com.backend.stadium.entity.Stadium;
 import com.backend.stadium.repository.StadiumRepository;
@@ -65,6 +66,7 @@ public class ZoneService {
 
     // GET ALL ZONES (OPTIONAL STADIUM & NAME FILTERS)
     public PagedResponse<ZoneResponse> getZones(Integer stadiumId, String name, Pageable pageable) {
+        ListSort.validate(pageable, "id", "name", "rowCount", "seatsPerRow", "stadium.id", "stadium.name");
         String normalizedName = (name != null && !name.isBlank()) ? name.trim() : null;
         return PagedResponse.from(zoneRepository
                 .findByFilters(stadiumId, normalizedName, pageable)
@@ -73,6 +75,7 @@ public class ZoneService {
 
     // GET ALL ZONES OF A STADIUM
     public PagedResponse<ZoneResponse> getZonesByStadium(Integer stadiumId, String name, Pageable pageable) {
+        ListSort.validate(pageable, "id", "name", "rowCount", "seatsPerRow", "stadium.id", "stadium.name");
 
         if (!stadiumRepository.existsById(stadiumId)) {
             throw new ResponseStatusException(

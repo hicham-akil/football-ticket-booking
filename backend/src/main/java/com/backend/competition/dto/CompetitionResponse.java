@@ -4,5 +4,6 @@ public record CompetitionResponse(
         Integer id,
         String code,
         String name,
-        String country
+        String country,
+        String flagKey
 ) {}
