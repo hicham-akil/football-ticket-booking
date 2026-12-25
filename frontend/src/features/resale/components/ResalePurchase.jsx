@@ -1,4 +1,13 @@
 import { useState } from "react";
+import {
+  CalendarDays,
+  Check,
+  ChevronLeft,
+  Clock3,
+  MapPin,
+  Rows3,
+  UserRound,
+} from "lucide-react";
 import { Link } from "react-router-dom";
 import { MARKETPLACE_ROUTE, MY_TICKETS_ROUTE } from "../../../app/routes/Routes.jsx";
 import { useAuth } from "../../auth/hooks/AuthContext.jsx";
@@ -6,8 +15,14 @@ import { useData } from "../../../shared/hooks/useData.js";
 import { useNow } from "../../../shared/hooks/useNow.js";
 import { Feedback, Status } from "../../../shared/ui/Status.jsx";
 import { useAction } from "../../../shared/hooks/useAction.js";
+import { useFlash } from "../../../shared/hooks/FlashContext.jsx";
 import { Countdown } from "../../../shared/ui/countdown.jsx";
 import { ActionError } from "../../../shared/ui/ActionError.jsx";
+import { Card } from "../../../shared/ui/card.jsx";
+import { StatusBadge } from "../../../shared/ui/badge.jsx";
+import { SummaryCard } from "../../../shared/ui/SummaryCard.jsx";
+import { TeamCrest } from "../../../shared/ui/TeamCrest.jsx";
+import { date, money } from "../../../shared/lib/formatters.js";
 import { paymentReference } from "../../../shared/lib/rules.js";
 import { resaleState } from "../model/resaleState.js";
 import {
@@ -16,9 +31,8 @@ import {
   reserveListing,
   payForListing,
 } from "../api/resaleService.js";
-import { Listing } from "./Listing.jsx";
 import { SignInLink } from "../../auth/components/SignInLink.jsx";
-import { Button } from "../../../shared/ui/button.jsx";
+import { Button, buttonVariants } from "../../../shared/ui/button.jsx";
 
 export function ResalePurchase({ id }) {
   const { user } = useAuth();
@@ -27,7 +41,8 @@ export function ResalePurchase({ id }) {
       publicOnly: !user,
     }),
     now = useNow(),
-    action = useAction();
+    action = useAction(),
+    flash = useFlash();
   const v = listingState.data?.id === Number(id) ? listingState.data : null;
   const { canReserve, canPay, purchased } = resaleState(v, id, user, now);
   // Scope feedback to the attempted reservation, never cache a listing snapshot.
@@ -54,8 +69,11 @@ export function ResalePurchase({ id }) {
             paymentReference: paymentReference(),
             accepted,
           });
+          if (accepted) flash.success("Resale ticket purchased!");
+          else flash.error("Resale payment was declined.");
         } else {
           await reserveListing(id);
+          flash.success("Listing reserved for 10 minutes.");
         }
       } finally {
         // Invalidate any in-flight poll, including after a lost write response.
@@ -65,47 +83,154 @@ export function ResalePurchase({ id }) {
   }
 
   return (
-    <>
-      <Link to={MARKETPLACE_ROUTE}>← Back to resale</Link>
+    <section>
+      <Link
+        className={buttonVariants({ variant: "outline", size: "sm" }) + " mb-5"}
+        to={MARKETPLACE_ROUTE}
+      >
+        <ChevronLeft aria-hidden="true" />
+        Back to resale
+      </Link>
       <Status state={listingState} layout="detail" subject="listing details" />
       {listingState.error && attempt && action.error && (
-        <p role="status">Outcome unknown. Refresh the listing before trying again.</p>
+        <p role="status" className="text-meta text-warning">
+          Outcome unknown. Refresh the listing before trying again.
+        </p>
       )}
       {!listingState.loading && !listingState.error && !v && (
-        <p role="alert">Listing unavailable. Check the resale marketplace.</p>
+        <p role="alert" className="text-meta text-danger">
+          Listing unavailable. Check the resale marketplace.
+        </p>
       )}
       {sameAttempt && <ActionError action={action} />}
       {purchased && (
         <Feedback tone="success">Purchase confirmed. Check your tickets.</Feedback>
       )}
-      {declined && <p role="status">Payment declined. Check your reservation.</p>}
+      {declined && (
+        <Feedback tone="error">Payment declined. Check your reservation.</Feedback>
+      )}
       {v && (
-        <Listing v={v}>
-          <>
+        <article className="grid items-start gap-5 min-[1051px]:grid-cols-[minmax(0,1fr)_var(--container-detail)]">
+          <Card className="grid gap-6 p-7">
+            <div className="flex justify-center">
+              <StatusBadge status={v.status} />
+            </div>
+            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4 text-center">
+              <div className="grid justify-items-center gap-2">
+                <TeamCrest large src={v.homeTeamCrestUrl} name={v.homeTeamName} />
+                <strong className="text-section font-bold [overflow-wrap:anywhere]">
+                  {v.homeTeamName}
+                </strong>
+              </div>
+              <span className="text-meta font-medium text-ink-soft">vs</span>
+              <div className="grid justify-items-center gap-2">
+                <TeamCrest large src={v.awayTeamCrestUrl} name={v.awayTeamName} />
+                <strong className="text-section font-bold [overflow-wrap:anywhere]">
+                  {v.awayTeamName}
+                </strong>
+              </div>
+            </div>
+            <dl className="grid grid-cols-2 divide-y divide-divider overflow-hidden rounded-panel border border-divider sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+              <div className="grid gap-1 p-3">
+                <dt className="flex items-center gap-1.5 text-legend text-muted-foreground">
+                  <CalendarDays size={13} aria-hidden="true" />
+                  Kickoff
+                </dt>
+                <dd className="text-meta font-semibold">{date(v.kickoffAt)}</dd>
+              </div>
+              <div className="grid gap-1 p-3">
+                <dt className="flex items-center gap-1.5 text-legend text-muted-foreground">
+                  <MapPin size={13} aria-hidden="true" />
+                  Stand
+                </dt>
+                <dd className="text-meta font-semibold">{v.zoneName}</dd>
+              </div>
+              <div className="grid gap-1 p-3">
+                <dt className="flex items-center gap-1.5 text-legend text-muted-foreground">
+                  <Rows3 size={13} aria-hidden="true" />
+                  Row
+                </dt>
+                <dd className="text-meta font-semibold">{v.seatRow}</dd>
+              </div>
+              <div className="grid gap-1 p-3">
+                <dt className="flex items-center gap-1.5 text-legend text-muted-foreground">
+                  <UserRound size={13} aria-hidden="true" />
+                  Seat
+                </dt>
+                <dd className="text-meta font-semibold">{v.seatNumber}</dd>
+              </div>
+            </dl>
+            <ul className="grid gap-1.5 text-meta text-muted-foreground">
+              <li className="flex items-center gap-2">
+                <Check size={14} aria-hidden="true" className="shrink-0 text-ink-soft" />
+                Price capped at original ticket price
+              </li>
+              <li className="flex items-center gap-2">
+                <Clock3 size={14} aria-hidden="true" className="shrink-0 text-ink-soft" />
+                Seat held for 10 minutes during checkout
+              </li>
+              <li className="flex items-center gap-2">
+                <Check size={14} aria-hidden="true" className="shrink-0 text-ink-soft" />
+                Simulated payment, no real card details
+              </li>
+            </ul>
+          </Card>
+
+          <SummaryCard>
+            <div className="grid gap-1">
+              <span className="text-legend font-medium text-on-dark">Ticket price</span>
+              <strong className="text-page font-extrabold tracking-price tabular-nums">
+                {money(v.price)}
+              </strong>
+            </div>
             {canReserve && (
-              <Button disabled={action.busy} onClick={() => submit()}>
+              <Button
+                variant="inverse"
+                className="w-full"
+                disabled={action.busy}
+                onClick={() => submit()}
+              >
                 Reserve for 10 minutes
               </Button>
             )}
             {canPay && (
-              <>
+              <div className="grid gap-2">
                 <Countdown
                   expiry={v.reservedUntil}
                   onExpire={action.busy ? undefined : listingState.refresh}
                 />
-                <Button disabled={action.busy} onClick={() => submit(true)}>
+                <Button
+                  variant="inverse"
+                  className="w-full"
+                  disabled={action.busy}
+                  onClick={() => submit(true)}
+                >
                   Simulate approved payment
                 </Button>
-                <Button secondary disabled={action.busy} onClick={() => submit(false)}>
+                <Button
+                  variant="outline"
+                  className="w-full border-white/25 text-canvas hover:bg-white/10 hover:text-canvas"
+                  disabled={action.busy}
+                  onClick={() => submit(false)}
+                >
                   Simulate declined payment
                 </Button>
-              </>
+              </div>
             )}
-            {!user && <SignInLink>Sign in</SignInLink>}
-            <Link to={MY_TICKETS_ROUTE}>My tickets</Link>
-          </>
-        </Listing>
+            {!user && (
+              <SignInLink className={buttonVariants({ variant: "inverse" }) + " w-full"}>
+                Sign in
+              </SignInLink>
+            )}
+            <Link
+              className="text-center text-meta font-semibold text-canvas hover:text-highlight"
+              to={MY_TICKETS_ROUTE}
+            >
+              My tickets
+            </Link>
+          </SummaryCard>
+        </article>
       )}
-    </>
+    </section>
   );
 }

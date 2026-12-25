@@ -12,6 +12,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpStatus;
+import com.backend.security.principal.AuthenticatedUser;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -50,6 +51,7 @@ public class JwtService {
                 .id(UUID.randomUUID().toString())
                 .subject(user.getEmail())
                 .claim("userId", user.getId())
+                .claim("version", user.getSessionVersion())
                 .claim("role", user.getRole().name())
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(expiresAt))
@@ -67,10 +69,19 @@ public class JwtService {
     }
 
     public boolean isTokenValid(Claims claims, UserDetails userDetails) {
-        return !isTokenRevoked(claims)
+        Integer version = claims.get("version", Integer.class);
+        return userDetails instanceof AuthenticatedUser principal
+                && principal.id().equals(claims.get("userId", Integer.class))
+                && principal.sessionVersion() == (version == null ? 0 : version)
+                && !isTokenRevoked(claims)
                 && userDetails.getUsername().equals(claims.getSubject())
                 && claims.getExpiration() != null
                 && claims.getExpiration().toInstant().isAfter(clock.instant());
+    }
+
+    private static ResponseStatusException unavailable() {
+        log.warn("Authentication session store unavailable");
+        return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Authentication service temporarily unavailable");
     }
 
     public void revokeToken(String token) {
@@ -82,7 +93,7 @@ public class JwtService {
                 try {
                     redisTemplate.opsForValue().set(REVOKED_TOKEN_PREFIX + jti, "1", ttl);
                 } catch (DataAccessException ex) {
-                    log.warn("Could not store revoked token in Redis (jti={}): {}", jti, ex.getMessage());
+                    throw unavailable();
                 }
             }
         }
@@ -96,8 +107,7 @@ public class JwtService {
         try {
             return Boolean.TRUE.equals(redisTemplate.hasKey(REVOKED_TOKEN_PREFIX + jti));
         } catch (DataAccessException ex) {
-            log.warn("Could not check token revocation in Redis (jti={}); failing open: {}", jti, ex.getMessage());
-            return false;
+            throw unavailable();
         }
     }
 
@@ -106,17 +116,18 @@ public class JwtService {
         try {
             redisTemplate.opsForValue().set(
                     REFRESH_TOKEN_PREFIX + token,
-                    String.valueOf(user.getId()),
+                    user.getId() + ":" + user.getSessionVersion(),
                     jwtProperties.refreshExpiration()
             );
             return token;
         } catch (DataAccessException ex) {
-            log.warn("Could not store refresh token in Redis for userId={}: {}", user.getId(), ex.getMessage());
-            return null;
+            throw unavailable();
         }
     }
 
-    public Integer consumeRefreshToken(String refreshToken) {
+    public record Session(Integer userId, int version) {}
+
+    public Session consumeRefreshToken(String refreshToken) {
         if (refreshToken == null || refreshToken.isBlank()) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid refresh token");
         }
@@ -132,7 +143,9 @@ public class JwtService {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid or expired refresh token");
         }
         try {
-            return Integer.valueOf(userIdRaw);
+            // Sessions issued before versioning belong to version zero.
+            String[] fields = userIdRaw.split(":", 2);
+            return new Session(Integer.valueOf(fields[0]), fields.length == 1 ? 0 : Integer.parseInt(fields[1]));
         } catch (NumberFormatException ex) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid refresh token");
         }
@@ -145,7 +158,7 @@ public class JwtService {
         try {
             redisTemplate.delete(REFRESH_TOKEN_PREFIX + refreshToken.trim());
         } catch (DataAccessException ex) {
-            log.warn("Could not revoke refresh token in Redis: {}", ex.getMessage());
+            throw unavailable();
         }
     }
 }

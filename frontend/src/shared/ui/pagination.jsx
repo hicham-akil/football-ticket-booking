@@ -10,30 +10,36 @@ export function PaginationBar({ data, page, setPage, disabled = false }) {
   return (
     <nav
       aria-label="Pagination"
-      className="flex flex-wrap items-center justify-center gap-actions text-control"
+      className="flex flex-wrap items-center justify-center gap-3 text-control"
     >
       <Button
         type="button"
-        variant="ghost"
-        size="sm"
+        variant="outline"
+        size="icon"
+        aria-label="Previous"
+        title="Previous"
         disabled={disabled || page === 0}
         onClick={() => setPage(page - 1)}
       >
         <ChevronLeft aria-hidden="true" />
-        Previous
       </Button>
-      <span aria-live="polite" aria-atomic="true" className="tabular-nums">
+      <span
+        aria-live="polite"
+        aria-atomic="true"
+        className="text-meta font-medium text-ink tabular-nums"
+      >
         Page {page + 1}
         {data?.totalPages ? " / " + data.totalPages : ""}
       </span>
       <Button
         type="button"
-        variant="ghost"
-        size="sm"
+        variant="outline"
+        size="icon"
+        aria-label="Next"
+        title="Next"
         disabled={disabled || data?.last !== false}
         onClick={() => setPage(page + 1)}
       >
-        Next
         <ChevronRight aria-hidden="true" />
       </Button>
     </nav>

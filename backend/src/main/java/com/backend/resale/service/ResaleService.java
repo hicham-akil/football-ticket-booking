@@ -55,6 +55,7 @@ public class ResaleService {
     private final UserRepository userRepository;
     private final ResaleMapper resaleMapper;
     private final Clock clock;
+    private final com.backend.order.service.PaymentMode paymentMode;
 
     public PagedResponse<PublicListing> getActiveListings(ResaleListingStatus status,
                                                                 Integer matchId,
@@ -122,10 +123,19 @@ public class ResaleService {
         boolean available = listing.getStatus() == ResaleListingStatus.ACTIVE || expired(listing, now);
         // Inventory limits are rechecked under lock when reserving.
         var match = listing.getTicket().getSeat().getMatch();
-        boolean reserve = !seller && available && match.getKickoffAt().isAfter(now) && !limits.contains(match.getId());
-        boolean pay = buyer && listing.getStatus() == ResaleListingStatus.RESERVED
+        boolean reserve = !seller && available && transferable(listing, now) && !limits.contains(match.getId());
+        boolean pay = buyer && transferable(listing, now) && listing.getStatus() == ResaleListingStatus.RESERVED
                 && listing.getReservedUntil() != null && listing.getReservedUntil().isAfter(now);
         return new ListingActions(seller, buyer, reserve, pay, available && (seller || user.role() == Role.ADMIN));
+    }
+
+    private static boolean transferable(ResaleListing listing, LocalDateTime now) {
+        Ticket ticket = listing.getTicket();
+        var match = ticket.getSeat().getMatch();
+        return ticket.getStatus() == TicketStatus.FOR_SALE
+                && ticket.getOwner().getId().equals(listing.getSeller().getId())
+                && match.isPublished() && match.getKickoffAt().isAfter(now)
+                && (match.getStatus() == MatchStatus.SCHEDULED || match.getStatus() == MatchStatus.TIMED);
     }
 
     private static boolean expired(ResaleListing listing, LocalDateTime now) {
@@ -198,8 +208,14 @@ public class ResaleService {
                 resaleListingRepository.findWithDetailsById(listingId).orElse(listing));
     }
 
+    private User lockBuyer(Integer buyerId) {
+        return userRepository.findLockedById(buyerId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+    }
+
     @Transactional
     public ResaleListingResponse reserveListing(Integer listingId, Integer buyerId) {
+        User buyer = lockBuyer(buyerId);
         ResaleListing listing = resaleListingRepository.findByIdForUpdate(listingId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Resale listing not found"));
 
@@ -213,19 +229,19 @@ public class ResaleService {
         }
 
         var match = listing.getTicket().getSeat().getMatch();
-        if (!match.getKickoffAt().isAfter(now)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Match kickoff has already passed");
+        if (!transferable(listing, now)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This ticket is no longer available for resale");
         }
 
         long activeTickets = ticketStore.countActiveTicketsByOwnerAndMatch(buyerId, match.getId());
         long activeLocks = seatRepository.countActiveLocksByUserAndMatch(buyerId, match.getId(), now);
-        if (activeTickets + activeLocks + 1 > match.getMaxTicketsPerUser()) {
+        long reservations = resaleListingRepository.activeReservations(buyerId, match.getId(), now);
+        if (activeTickets + activeLocks + reservations + 1 > match.getMaxTicketsPerUser()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Exceeds maximum of " + match.getMaxTicketsPerUser() + " tickets per user for this match");
         }
 
-        User buyer = userRepository.findById(buyerId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
 
         listing.setStatus(ResaleListingStatus.RESERVED);
         listing.setBuyer(buyer);
@@ -239,6 +255,8 @@ public class ResaleService {
 
     @Transactional
     public ResaleListingResponse payListing(Integer listingId, Integer buyerId, PaymentRequest request) {
+        paymentMode.requireSandbox();
+        lockBuyer(buyerId);
         ResaleListing listing = resaleListingRepository.findByIdForUpdate(listingId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Resale listing not found"));
 
@@ -260,6 +278,14 @@ public class ResaleService {
                 || !listing.getReservedUntil().isAfter(now)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Resale listing must be actively reserved by you before payment");
+        }
+
+        var match = listing.getTicket().getSeat().getMatch();
+        long allocated = ticketStore.countActiveTicketsByOwnerAndMatch(buyerId, match.getId())
+                + seatRepository.countActiveLocksByUserAndMatch(buyerId, match.getId(), now)
+                + resaleListingRepository.activeReservations(buyerId, match.getId(), now);
+        if (!transferable(listing, now) || allocated > match.getMaxTicketsPerUser()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This reservation is no longer eligible for payment");
         }
 
         resaleListingRepository.findByPaymentReference(reference)

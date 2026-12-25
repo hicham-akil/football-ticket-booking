@@ -66,17 +66,17 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
                 return;
             }
         } catch (DataAccessException ex) {
-            log.warn("Redis unavailable during auth rate limiting; allowing request: {}", ex.getMessage());
+            log.warn("Authentication rate limiter unavailable");
+            errorWriter.write(request, response, HttpStatus.SERVICE_UNAVAILABLE,
+                    "Authentication service temporarily unavailable");
+            return;
         }
 
         chain.doFilter(request, response);
     }
 
     private String resolveClientIp(HttpServletRequest request) {
-        String forwardedFor = request.getHeader("X-Forwarded-For");
-        if (forwardedFor != null && !forwardedFor.isBlank()) {
-            return forwardedFor.split(",")[0].trim();
-        }
+        // Use the container-resolved address. Only a configured trusted proxy may override it.
         return request.getRemoteAddr() != null ? request.getRemoteAddr() : "unknown";
     }
 }

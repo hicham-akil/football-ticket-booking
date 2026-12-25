@@ -55,9 +55,28 @@ public class OrderService {
     private final TicketStore ticketStore;
     private final OrderMapper orderMapper;
     private final Clock clock;
+    private final PaymentMode paymentMode;
 
     @Transactional
     public OrderResponse createOrder(Integer userId, CreateOrderRequest request) {
+        return createOrder(userId, request, null);
+    }
+
+    @Transactional
+    public OrderResponse createOrder(Integer userId, CreateOrderRequest request, String key) {
+        if (key != null && !key.matches("[A-Za-z0-9._:-]{1,128}")) {
+            throw new com.backend.common.exception.InvalidFieldException("requestKey", "Invalid order request key");
+        }
+        // Serialize requests for one buyer before reading prior orders or counting tickets.
+        User user = userRepository.findLockedById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        Set<Integer> uniqueSeatIds = new LinkedHashSet<>(request.seatIds());
+        if (key != null) {
+            var prior = orderRepository.findByUserIdAndRequestKey(userId, key);
+            if (prior.isPresent()) {
+                return replay(prior.get(), userId, request.matchId(), uniqueSeatIds);
+            }
+        }
         Match match = matchRepository.findById(request.matchId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Match not found"));
         if (!match.isPublished()
@@ -69,15 +88,20 @@ public class OrderService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Match kickoff has already passed");
         }
 
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
 
-        Set<Integer> uniqueSeatIds = new LinkedHashSet<>(request.seatIds());
         List<Seat> seats = seatRepository.findByIdInAndMatchIdForUpdate(uniqueSeatIds, match.getId());
         if (seats.size() != uniqueSeatIds.size()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "One or more seats do not belong to this match");
         }
 
+        var attached = seats.stream().map(Seat::getPendingOrderId).filter(java.util.Objects::nonNull).findFirst();
+        if (attached.isPresent()) {
+            if (seats.stream().allMatch(seat -> attached.get().equals(seat.getPendingOrderId()))) {
+                return replay(orderRepository.findById(attached.get()).orElseThrow(),
+                        userId, request.matchId(), uniqueSeatIds);
+            }
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Seats already belong to another order");
+        }
         long activeTickets = ticketStore.countActiveTicketsByOwnerAndMatch(userId, match.getId());
         if (activeTickets + seats.size() > match.getMaxTicketsPerUser()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
@@ -93,7 +117,9 @@ public class OrderService {
             total = total.add(seat.getPrice());
         }
 
-        Order order = orderRepository.saveAndFlush(Order.create(user, match, total));
+        Order order = Order.create(user, match, total);
+        order.setRequestKey(key);
+        orderRepository.saveAndFlush(order);
         List<OrderItem> items = seats.stream()
                 .map(seat -> OrderItem.create(order, seat, seat.getPrice()))
                 .toList();
@@ -101,13 +127,30 @@ public class OrderService {
 
         // Refresh lock window to match pending order TTL
         LocalDateTime lockExpiry = now.plus(Order.PENDING_TTL);
-        seats.forEach(seat -> seat.lock(user, lockExpiry));
+        seats.forEach(seat -> seat.attachOrder(order.getId(), lockExpiry));
         seatRepository.saveAll(seats);
 
         Order loaded = orderRepository.findWithDetailsById(order.getId()).orElse(order);
         List<OrderItem> loadedItems = orderItemRepository.findByOrderId(order.getId());
         log.info("Order created: id={}, userId={}, matchId={}, total={}", order.getId(), userId, match.getId(), total);
         return orderMapper.toResponse(loaded, loadedItems);
+    }
+
+    private OrderResponse replay(Order order, Integer userId, Integer matchId, Set<Integer> seatIds) {
+        if (!order.getUser().getId().equals(userId) || !order.getMatch().getId().equals(matchId)
+                || !seatIds.equals(Set.copyOf(orderItemRepository.seatIds(order.getId())))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Order request does not match the reservation");
+        }
+        return orderMapper.toResponse(order, orderItemRepository.findByOrderId(order.getId()));
+    }
+
+    private List<Seat> lockSeats(Order order) {
+        var ids = orderItemRepository.seatIds(order.getId());
+        var seats = seatRepository.findByIdInAndMatchIdForUpdate(ids, order.getMatch().getId());
+        if (ids.isEmpty() || seats.size() != ids.size()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Incomplete order inventory");
+        }
+        return seats;
     }
 
     public PagedResponse<OrderResponse> getMyOrders(Integer userId,
@@ -131,6 +174,7 @@ public class OrderService {
 
     @Transactional
     public OrderResponse pay(Integer orderId, AuthenticatedUser currentUser, PaymentRequest request) {
+        paymentMode.requireSandbox();
         Order order = orderRepository.findByIdForUpdate(orderId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found"));
         ensureOwnerOrAdmin(order, currentUser);
@@ -154,11 +198,21 @@ public class OrderService {
                     throw new ResponseStatusException(HttpStatus.CONFLICT, "Payment reference already used");
                 });
 
+        List<Seat> seats = lockSeats(order);
         LocalDateTime now = LocalDateTime.now(clock);
+        Match match = order.getMatch();
+        if (!match.isPublished() || !match.getKickoffAt().isAfter(now)
+                || (match.getStatus() != MatchStatus.SCHEDULED && match.getStatus() != MatchStatus.TIMED)
+                || !order.getOrderedAt().plus(Order.PENDING_TTL).isAfter(now)
+                || seats.stream().anyMatch(seat -> !orderId.equals(seat.getPendingOrderId())
+                        || !seat.isLockedBy(order.getUser().getId(), now))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Order is no longer payable");
+        }
+        long owned = ticketStore.countActiveTicketsByOwnerAndMatch(order.getUser().getId(), match.getId());
+        if (owned + seats.size() > match.getMaxTicketsPerUser()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ticket limit exceeded");
+        }
         List<OrderItem> items = orderItemRepository.findByOrderId(orderId);
-        List<Integer> seatIds = items.stream().map(i -> i.getSeat().getId()).toList();
-        List<Seat> seats = seatRepository.findByIdInAndMatchIdForUpdate(seatIds, order.getMatch().getId());
-
         if (!request.accepted()) {
             order.setPaymentStatus(PaymentStatus.DECLINED);
             order.setPaymentReference(reference);
@@ -167,12 +221,6 @@ public class OrderService {
                     orderRepository.findWithDetailsById(orderId).orElse(order), items);
         }
 
-        for (Seat seat : seats) {
-            if (!seat.isLockedBy(order.getUser().getId(), now)) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT,
-                        "Seat lock expired for seat " + seat.getId());
-            }
-        }
 
         order.setStatus(OrderStatus.PAID);
         order.setPaymentStatus(PaymentStatus.ACCEPTED);
@@ -210,17 +258,21 @@ public class OrderService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Order is already cancelled");
         }
 
+        List<Seat> seats = lockSeats(order);
         LocalDateTime now = LocalDateTime.now(clock);
         List<OrderItem> items = orderItemRepository.findByOrderId(orderId);
-        List<Integer> seatIds = items.stream().map(i -> i.getSeat().getId()).toList();
-        List<Seat> seats = seatRepository.findByIdInAndMatchIdForUpdate(seatIds, order.getMatch().getId());
-
-        if (order.getStatus() == OrderStatus.PAID) {
+        boolean paid = order.getStatus() == OrderStatus.PAID;
+        if (paid) {
             if (!order.getMatch().getKickoffAt().isAfter(now)) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
                         "Cannot cancel a paid order after match kickoff");
             }
-            List<Ticket> tickets = ticketStore.findByOrderId(orderId);
+            List<Ticket> tickets = ticketStore.lockByOrderId(orderId);
+            if (tickets.size() != seats.size() || tickets.stream().anyMatch(ticket ->
+                    !ticket.getOwner().getId().equals(order.getUser().getId()))
+                    || seats.stream().anyMatch(seat -> seat.getStatus() != com.backend.seat.enums.SeatStatus.SOLD)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Ticket ownership or inventory has changed");
+            }
             for (Ticket ticket : tickets) {
                 if (ticket.getStatus() != TicketStatus.VALID) {
                     throw new ResponseStatusException(HttpStatus.CONFLICT,
@@ -238,7 +290,7 @@ public class OrderService {
         orderRepository.saveAndFlush(order);
 
         for (Seat seat : seats) {
-            if (seat.getStatus() != com.backend.seat.enums.SeatStatus.AVAILABLE) {
+            if (paid || orderId.equals(seat.getPendingOrderId())) {
                 seat.release();
             }
         }
@@ -254,20 +306,15 @@ public class OrderService {
     public void cancelExpiredPendingOrders() {
         LocalDateTime now = LocalDateTime.now(clock);
         LocalDateTime cutoff = now.minus(Order.PENDING_TTL);
-        List<Order> expired = orderRepository.findExpiredPendingOrders(OrderStatus.PENDING, cutoff);
-        for (Order order : expired) {
+        var expired = orderRepository.expiredIds(OrderStatus.PENDING, cutoff, Pageable.ofSize(100));
+        for (Integer id : expired) {
+            var order = orderRepository.findByIdForUpdate(id).orElseThrow();
+            if (order.getStatus() != OrderStatus.PENDING || order.getOrderedAt().isAfter(cutoff)) continue;
+            for (Seat seat : lockSeats(order)) {
+                if (id.equals(seat.getPendingOrderId())) seat.release();
+            }
             order.setStatus(OrderStatus.CANCELLED);
             order.setCancelledAt(now);
-            List<OrderItem> items = orderItemRepository.findByOrderId(order.getId());
-            List<Integer> seatIds = items.stream().map(i -> i.getSeat().getId()).toList();
-            List<Seat> seats = seatRepository.findByIdInAndMatchIdForUpdate(seatIds, order.getMatch().getId());
-            for (Seat seat : seats) {
-                if (seat.isLockedBy(order.getUser().getId(), now) || seat.isEffectivelyAvailable(now)) {
-                    seat.release();
-                }
-            }
-            seatRepository.saveAll(seats);
-            orderRepository.save(order);
         }
         if (!expired.isEmpty()) {
             log.info("Cancelled {} expired pending orders", expired.size());

@@ -33,6 +33,13 @@ public class User {
     @Column(name = "password_hash", nullable = false, length = 255)
     private String passwordHash;
 
+    @Column(name = "session_version", nullable = false)
+    private int sessionVersion;
+
+    public void invalidateSessions() {
+        sessionVersion++;
+    }
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Role role;

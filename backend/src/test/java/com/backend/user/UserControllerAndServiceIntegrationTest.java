@@ -50,6 +50,44 @@ class UserControllerAndServiceIntegrationTest {
     }
 
     @Test
+    void passwordChangeRequiresProofAndInvalidatesBothTokens() throws Exception {
+        String refresh = jwtService.generateRefreshToken(admin);
+        for (String current : new String[]{"", "WrongPassword"}) {
+            mockMvc.perform(patch("/api/users/me").header("Authorization", "Bearer " + adminToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"password":"ChangedPass123!","currentPassword":"%s"}
+                                    """.formatted(current)))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.currentPassword").exists());
+        }
+        mockMvc.perform(patch("/api/users/me").header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"password":"ChangedPass123!","currentPassword":"AdminPass123!"}
+                                """))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/users/me").header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/auth/refresh").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"refreshToken\":\"" + refresh + "\"}"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void administratorsCannotRemoveTheirOwnAccessOrResetTheirOwnPassword() throws Exception {
+        userRepository.save(User.create("Second", "Admin", "second@example.com", null,
+                passwordEncoder.encode("SecondPass123!"), Role.ADMIN));
+        String path = "/api/users/" + admin.getId();
+        for (String body : new String[]{"{\"role\":\"SUPPORTER\"}", "{\"password\":\"Replacement123!\"}"}) {
+            mockMvc.perform(patch(path).header("Authorization", "Bearer " + adminToken)
+                            .contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isConflict());
+        }
+        mockMvc.perform(delete(path).header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
     void adminUserCrudLastAdminProtectionAndValidationErrors() throws Exception {
         // Validation error -> 400 with fieldErrors
         mockMvc.perform(post("/api/users")

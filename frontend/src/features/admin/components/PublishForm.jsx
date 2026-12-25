@@ -1,6 +1,6 @@
-import { Input } from "../../../shared/ui/controls.jsx";
+import { Field, Input } from "../../../shared/ui/controls.jsx";
 import { useEffect, useRef } from "react";
-import { cardStyle } from "../../../shared/ui/card.jsx";
+import { Card } from "../../../shared/ui/card.jsx";
 import { allPages, get } from "../../../shared/api/services.js";
 import { useData } from "../../../shared/hooks/useData.js";
 import { matchName } from "../../../shared/lib/formatters.js";
@@ -12,18 +12,20 @@ import { matchPath } from "../../matches/api/matchService.js";
 import { stadiumsPath, stadiumZonesPath, publishMatch } from "../api/adminService.js";
 import { Button } from "../../../shared/ui/button.jsx";
 
-export function PublishForm({ match, onDone }) {
+export function PublishForm({ match, onDone, inModal = false }) {
   const stadiums = useData(stadiumsPath, { all: true });
   const { stadium, error } = assignedStadium(match, stadiums.data);
 
-  return (
-    <section className={cardStyle}>
-      <h3>Publish {matchName(match)}</h3>
+  const body = (
+    <>
+      {!inModal && <h3 className="m-0 text-section">Publish {matchName(match)}</h3>}
       <Status state={stadiums} layout="compact" subject="stadiums" />
       {!stadiums.loading &&
         !stadiums.error &&
         (error ? (
-          <p role="alert">{error}</p>
+          <p role="alert" className="text-meta text-danger">
+            {error}
+          </p>
         ) : (
           <StadiumPrices
             key={stadium.id}
@@ -32,7 +34,14 @@ export function PublishForm({ match, onDone }) {
             onDone={onDone}
           />
         ))}
-    </section>
+    </>
+  );
+
+  if (inModal) return <div className="grid gap-3">{body}</div>;
+  return (
+    <Card as="section" className="grid gap-3">
+      {body}
+    </Card>
   );
 }
 
@@ -91,17 +100,23 @@ function StadiumPrices({ stadium, match, onDone }) {
 
   return (
     <>
-      <p>
+      <p className="text-meta text-ink-soft">
         Assigned stadium:{" "}
         {[stadium.name, stadium.city, stadium.country].filter(Boolean).join(" · ")}
       </p>
       <Status state={zones} layout="compact" subject="stadium zones" />
-      {!zones.loading && !zones.error && error && <p role="alert">{error}</p>}
+      {!zones.loading && !zones.error && error && (
+        <p role="alert" className="text-meta text-danger">
+          {error}
+        </p>
+      )}
       {ready && (
-        <form noValidate onSubmit={submit}>
+        <form className="grid max-w-md gap-3.5" noValidate onSubmit={submit}>
           {zones.data.map((zone) => (
-            <label key={JSON.stringify([zone.id, zone.name, zone.totalSeats])}>
-              {zone.name} · {zone.totalSeats} seats · Price (MAD)
+            <Field
+              key={JSON.stringify([zone.id, zone.name, zone.totalSeats])}
+              label={`${zone.name} · ${zone.totalSeats} seats · Price (MAD)`}
+            >
               <Input
                 name={"zone-" + zone.id}
                 type="number"
@@ -111,10 +126,9 @@ function StadiumPrices({ stadium, match, onDone }) {
                 disabled={action.busy}
                 required
               />
-            </label>
+            </Field>
           ))}
-          <label>
-            Ticket limit per user
+          <Field label="Ticket limit per user">
             <Input
               name="cap"
               type="number"
@@ -123,8 +137,12 @@ function StadiumPrices({ stadium, match, onDone }) {
               placeholder="Leave blank to keep the current limit"
               disabled={action.busy}
             />
-          </label>
-          <Button busy={action.busy} loadingLabel="Checking and publishing…">
+          </Field>
+          <Button
+            className="w-fit"
+            busy={action.busy}
+            loadingLabel="Checking and publishing…"
+          >
             Publish and generate seats
           </Button>
         </form>

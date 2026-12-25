@@ -10,9 +10,8 @@ export const buttonVariants = cva(
       variant: {
         primary: "bg-primary text-primary-foreground not-disabled:hover:opacity-85",
         outline:
-          "border border-input bg-transparent text-foreground not-disabled:hover:bg-accent not-disabled:hover:text-accent-foreground",
-        ghost:
-          "text-foreground not-disabled:hover:bg-accent not-disabled:hover:text-accent-foreground",
+          "border border-divider bg-canvas text-foreground not-disabled:hover:bg-soft not-disabled:hover:border-subdued",
+        ghost: "text-foreground not-disabled:hover:bg-soft not-disabled:hover:text-ink",
         destructive:
           "bg-destructive text-destructive-foreground not-disabled:hover:opacity-85",
         inverse: "bg-canvas text-ink not-disabled:hover:bg-soft",
@@ -27,13 +26,6 @@ export const buttonVariants = cva(
   },
 );
 
-// Existing link call sites use the same variants as native buttons.
-export function buttonStyle(secondary = false, placement) {
-  return cn(
-    buttonVariants({ variant: secondary ? "outline" : "primary" }),
-    placement === "card" ? "flex w-full mt-panel" : "my-1 mr-1",
-  );
-}
 export const Button = forwardRef(function Button(
   {
     variant,

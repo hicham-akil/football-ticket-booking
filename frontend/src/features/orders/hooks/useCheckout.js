@@ -65,10 +65,10 @@ export function useCheckout() {
     if (!setBooking(attempt)) return;
     let result;
     try {
-      result = await createOrder({
-        matchId: booking.matchId,
-        seatIds: seats.map((seat) => seat.id),
-      });
+      result = await createOrder(
+        { matchId: booking.matchId, seatIds: seats.map((seat) => seat.id) },
+        booking.expiresAt,
+      );
     } catch (error) {
       const code = error.response?.status;
       if (code >= 400 && code < 500 && code !== 408) {

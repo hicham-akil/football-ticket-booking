@@ -68,6 +68,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+@org.springframework.test.context.ActiveProfiles("sandbox")
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest(properties = {
         "app.football-data.sync-on-startup-if-empty=false",
@@ -210,6 +211,7 @@ class TicketingHttpAndConcurrencyIntegrationTest {
                         .content("{\"matchId\":" + match.getId() + ",\"seatIds\":[" + seat1 + "," + seat2 + "]}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.message").value("Order created successfully"))
+                .andExpect(jsonPath("$.data.orderedAt").isNotEmpty())
                 .andExpect(jsonPath("$.data.totalAmount").value(160.00))
                 .andReturn();
         int orderId = objectMapper.readTree(orderRes.getResponse().getContentAsString()).get("data").get("id").asInt();
@@ -326,6 +328,106 @@ class TicketingHttpAndConcurrencyIntegrationTest {
                 .andExpect(jsonPath("$.data.valid").value(true))
                 .andExpect(jsonPath("$.data.status").value("USED"))
                 .andExpect(jsonPath("$.data.ticketId").value(ticket2Id));
+    }
+
+    @Autowired private com.backend.ticket.service.TicketService ticketService;
+
+    private <T> List<T> race(java.util.concurrent.Callable<T> first, java.util.concurrent.Callable<T> second)
+            throws Exception {
+        var gate = new java.util.concurrent.CyclicBarrier(2);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var jobs = List.of(first, second).stream().map(task -> pool.submit(() -> {
+                gate.await(10, java.util.concurrent.TimeUnit.SECONDS);
+                return task.call();
+            })).toList();
+            List<T> results = new ArrayList<>();
+            for (var job : jobs) results.add(job.get(30, java.util.concurrent.TimeUnit.SECONDS));
+            return results;
+        }
+    }
+
+    private boolean succeedsOrConflicts(Runnable action) {
+        try {
+            action.run();
+            return true;
+        } catch (org.springframework.web.server.ResponseStatusException conflict) {
+            assertThat(conflict.getStatusCode().value()).isEqualTo(409);
+            return false;
+        }
+    }
+
+    @Test
+    void concurrentCheckoutTransferAndScanAreSingleUse() throws Exception {
+        User user1 = userRepository.save(User.create("Race", "Seller", "race.seller@example.com", null, "hash", Role.SUPPORTER));
+        User user2 = userRepository.save(User.create("Race", "Buyer", "race.buyer@example.com", null, "hash", Role.SUPPORTER));
+        var venue = stadiumRepository.save(Stadium.create("Checkout Arena", "Rabat", "Morocco"));
+        var zone = zoneRepository.save(Zone.create(venue, "North", 1, 3));
+        var home = teamRepository.save(Team.create(55881, "Red", "Red", "RED", null, null, venue));
+        var away = teamRepository.save(Team.create(55882, "Blue", "Blue", "BLU", null, null, null));
+        var match = matchRepository.save(Match.create(55883, competitionRepository.findByCode("PL").orElseThrow(),
+                2026, 1, home, away, venue, LocalDateTime.now().plusDays(3), MatchStatus.TIMED, null));
+        int mid = match.getId();
+        mockMvc.perform(post("/api/admin/matches/" + mid + "/publish")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"zonePrices\":[{\"zoneId\":" + zone.getId() + ",\"price\":50}]}"))
+                .andExpect(status().isOk());
+        var ids = seatRepository.findByMatchId(mid, PageRequest.of(0, 10)).stream().map(Seat::getId).toList();
+        var seat = List.of(ids.getFirst());
+        var owner = new AuthenticatedUser(user1.getId(), user1.getEmail(), "hash", Role.SUPPORTER);
+        seatService.lockSeats(mid, owner.id(), new SeatLockRequest(seat));
+        var request = new CreateOrderRequest(mid, seat);
+        var created = race(() -> orderService.createOrder(owner.id(), request, "checkout").id(),
+                () -> orderService.createOrder(owner.id(), request, "checkout").id());
+        int id = created.getFirst();
+        assertThat(created).containsExactly(id, id);
+        assertThat(orderService.createOrder(owner.id(), request).id()).isEqualTo(id);
+        assertThat(succeedsOrConflicts(() -> orderService.createOrder(owner.id(),
+                new CreateOrderRequest(mid, List.of(ids.get(1))), "checkout"))).isFalse();
+        assertThat(succeedsOrConflicts(() -> seatService.unlockSeats(mid, owner.id(), new SeatLockRequest(seat)))).isFalse();
+        var payment = new PaymentRequest("race-checkout", true);
+        assertThat(race(() -> orderService.pay(id, owner, payment).status(),
+                () -> orderService.pay(id, owner, payment).status())).containsOnly(OrderStatus.PAID);
+        var issued = ticketStore.findByOrderId(id);
+        assertThat(issued).hasSize(1);
+        var ticket = issued.getFirst();
+        mockMvc.perform(get("/api/tickets/" + ticket.getId()).header("Authorization", "Bearer " + mgmtToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.qrToken").doesNotExist());
+        var listing = resaleService.createListing(owner.id(),
+                new CreateResaleListingRequest(ticket.getId(), new BigDecimal("45.00")));
+        assertThat(ticketService.getById(ticket.getId(), owner).qrToken()).isNull();
+        var winners = race(() -> succeedsOrConflicts(() -> resaleService.reserveListing(listing.id(), user2.getId())),
+                () -> succeedsOrConflicts(() -> resaleService.reserveListing(listing.id(), mgmt.getId())));
+        assertThat(winners).containsExactlyInAnyOrder(true, false);
+        int buyer = winners.getFirst() ? user2.getId() : mgmt.getId();
+        var resalePayment = new PaymentRequest("race-transfer", true);
+        assertThat(race(() -> resaleService.payListing(listing.id(), buyer, resalePayment).status(),
+                () -> resaleService.payListing(listing.id(), buyer, resalePayment).status()))
+                .containsOnly(ResaleListingStatus.SOLD);
+        assertThat(succeedsOrConflicts(() -> orderService.cancel(id, owner))).isFalse();
+        var transferred = ticketStore.findWithDetailsById(ticket.getId()).orElseThrow();
+        assertThat(transferred.getOwner().getId()).isEqualTo(buyer);
+        var scan = new com.backend.ticket.dto.QrValidationRequest(transferred.getQrToken());
+        assertThat(race(() -> ticketService.validateQr(scan).valid(), () -> ticketService.validateQr(scan).valid()))
+                .containsExactlyInAnyOrder(true, false);
+
+        var next = List.of(ids.get(1));
+        seatService.lockSeats(mid, owner.id(), new SeatLockRequest(next));
+        var old = orderService.createOrder(owner.id(), new CreateOrderRequest(mid, next));
+        jdbcTemplate.update("UPDATE seats SET lock_expires_at = ? WHERE id = ?", LocalDateTime.now().minusMinutes(1), ids.get(1));
+        seatService.lockSeats(mid, user2.getId(), new SeatLockRequest(next));
+        orderService.cancel(old.id(), owner);
+        assertThat(seatRepository.findById(ids.get(1)).orElseThrow().isLockedBy(user2.getId(), LocalDateTime.now())).isTrue();
+
+        var last = List.of(ids.get(2));
+        seatService.lockSeats(mid, owner.id(), new SeatLockRequest(last));
+        var expired = orderService.createOrder(owner.id(), new CreateOrderRequest(mid, last));
+        jdbcTemplate.update("UPDATE orders SET ordered_at = ? WHERE id = ?", LocalDateTime.now().minusHours(1), expired.id());
+        var outcomes = race(() -> succeedsOrConflicts(() -> orderService.pay(expired.id(), owner,
+                new PaymentRequest("late-pay", true))), () -> succeedsOrConflicts(orderService::cancelExpiredPendingOrders));
+        assertThat(outcomes).containsExactly(false, true);
+        assertThat(orderRepository.findById(expired.id()).orElseThrow().getStatus()).isEqualTo(OrderStatus.CANCELLED);
+        assertThat(ticketStore.findByOrderId(expired.id())).isEmpty();
     }
 
     @Test

@@ -1,16 +1,27 @@
-import { cardLabelStyle, cardStyle } from "../../../shared/ui/card.jsx";
-import { money, date, enumLabel, matchName } from "../../../shared/lib/formatters.js";
+import { Card } from "../../../shared/ui/card.jsx";
+import { StatusBadge } from "../../../shared/ui/badge.jsx";
+import { MatchTeams } from "../../../shared/ui/MatchTeams.jsx";
+import { money, date } from "../../../shared/lib/formatters.js";
 
 export function Listing({ v, children }) {
   return (
-    <article className={cardStyle}>
-      <span className={cardLabelStyle}>{enumLabel(v.status)}</span>
-      <h3>{matchName(v)}</h3>
-      <p>
+    <Card
+      as="article"
+      className="flex h-full flex-col items-center gap-2.5 p-5 text-center [overflow-wrap:anywhere]"
+    >
+      <StatusBadge status={v.status} />
+      <MatchTeams match={v} />
+      <p className="text-legend text-muted-foreground">
         {date(v.kickoffAt)} · {v.zoneName} · {v.seatRow}/{v.seatNumber}
       </p>
-      <strong>{money(v.price)}</strong>
-      <div className="flex flex-wrap items-center gap-3">{children}</div>
-    </article>
+      <strong className="text-price font-extrabold tracking-price tabular-nums">
+        {money(v.price)}
+      </strong>
+      {children && (
+        <div className="mt-auto flex w-full flex-wrap items-center justify-center gap-2 pt-1">
+          {children}
+        </div>
+      )}
+    </Card>
   );
 }

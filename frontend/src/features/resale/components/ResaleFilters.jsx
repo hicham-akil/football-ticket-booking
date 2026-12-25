@@ -1,10 +1,10 @@
-import { Input } from "../../../shared/ui/controls.jsx";
+import { Field, Input } from "../../../shared/ui/controls.jsx";
 import { FilterForm, FilterOptions } from "../../../shared/ui/Filters.jsx";
 import { matchName } from "../../../shared/lib/formatters.js";
 
 export function ResaleFilters({ search, setSearch, matches }) {
   return (
-    <FilterForm params={search} setParams={setSearch}>
+    <FilterForm grid3 params={search} setParams={setSearch}>
       <FilterOptions
         label="Match"
         name="matchId"
@@ -12,8 +12,7 @@ export function ResaleFilters({ search, setSearch, matches }) {
         state={matches}
         optionLabel={matchName}
       />
-      <label>
-        Minimum price (MAD)
+      <Field label="Minimum price (MAD)">
         <Input
           name="minPrice"
           type="number"
@@ -21,9 +20,8 @@ export function ResaleFilters({ search, setSearch, matches }) {
           step=".01"
           defaultValue={search.get("minPrice") || ""}
         />
-      </label>
-      <label>
-        Maximum price (MAD)
+      </Field>
+      <Field label="Maximum price (MAD)">
         <Input
           name="maxPrice"
           type="number"
@@ -31,7 +29,7 @@ export function ResaleFilters({ search, setSearch, matches }) {
           step=".01"
           defaultValue={search.get("maxPrice") || ""}
         />
-      </label>
+      </Field>
     </FilterForm>
   );
 }

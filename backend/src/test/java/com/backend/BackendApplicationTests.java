@@ -11,6 +11,23 @@ import org.springframework.context.annotation.Import;
 })
 class BackendApplicationTests {
 
+    @Test
+    void sandboxRequiresAnExplicitIsolatedProfile() {
+        var environment = new org.springframework.mock.env.MockEnvironment();
+        var payments = new com.backend.order.service.PaymentMode(environment);
+        for (String[] profiles : java.util.List.of(new String[0], new String[]{"production"},
+                new String[]{"sandbox", "prod"}, new String[]{"demo", "production"})) {
+            environment.setActiveProfiles(profiles);
+            org.assertj.core.api.Assertions.assertThatThrownBy(payments::requireSandbox)
+                    .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,
+                            ex -> org.assertj.core.api.Assertions.assertThat(ex.getStatusCode().value()).isEqualTo(503));
+        }
+        environment.setActiveProfiles("sandbox");
+        payments.requireSandbox();
+        environment.setActiveProfiles("demo");
+        payments.requireSandbox();
+    }
+
 	@Test
 	void contextLoads() {
 	}

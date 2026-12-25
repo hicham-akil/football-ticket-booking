@@ -21,7 +21,7 @@ public class OrderMapper {
         for (OrderItem item : items) {
             var seat = item.getSeat();
             var expiry = seat.getLockExpiresAt();
-            if (expiry == null || seat.getLockedBy() == null
+            if (!order.getId().equals(seat.getPendingOrderId()) || expiry == null || seat.getLockedBy() == null
                     || !seat.getLockedBy().getId().equals(order.getUser().getId())) {
                 return null;
             }

@@ -1,49 +1,100 @@
-import { cardLabelStyle, ticketStyle } from "../../../shared/ui/card.jsx";
+import { Tag } from "lucide-react";
 import { Link, generatePath, useNavigate } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
+import { Card } from "../../../shared/ui/card.jsx";
+import { StatusBadge } from "../../../shared/ui/badge.jsx";
+import { MatchTeams } from "../../../shared/ui/MatchTeams.jsx";
 import { MY_TICKETS_ROUTE, TICKET_DETAILS_ROUTE } from "../../../app/routes/Routes.jsx";
 import { useAuth } from "../../auth/hooks/AuthContext.jsx";
 import { useNow } from "../../../shared/hooks/useNow.js";
-import { money, date, enumLabel, matchName } from "../../../shared/lib/formatters.js";
+import { money, date } from "../../../shared/lib/formatters.js";
 import { qrOK } from "../../../shared/lib/rules.js";
 import { canResellTicket, validTicketId } from "../model/ticketResale.js";
 import { Button } from "../../../shared/ui/button.jsx";
 
-export function TicketCard({ t, stale = false }) {
+export function TicketCard({ t, stale = false, detail = false }) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const now = useNow();
-  return (
-    <article className={ticketStyle}>
-      <span className={cardLabelStyle}>{enumLabel(t.status)}</span>
-      <h2>{matchName(t)}</h2>
-      <p>
+  const resellable = !stale && canResellTicket(t, t.id, now);
+
+  const metaBlock = (
+    <div
+      className={
+        detail ? "grid justify-items-start gap-2" : "grid justify-items-center gap-1.5"
+      }
+    >
+      <StatusBadge status={t.status} />
+      {!detail && <MatchTeams match={t} />}
+      <p className="text-meta font-medium text-ink-soft">
         {user.firstName} {user.lastName}
       </p>
-      <p>
-        {date(t.kickoffAt)} · {t.stadiumName}
+      <p className="text-legend text-muted-foreground">
+        {date(t.kickoffAt)}
+        {t.stadiumName && " · " + t.stadiumName}
       </p>
-      <p>
+      <p className="text-legend text-muted-foreground">
         {t.zoneName} · {t.seatRow}/{t.seatNumber}
       </p>
-      <p>{money(t.originalPrice)}</p>
+      <strong className="mt-1 text-price font-extrabold tracking-price tabular-nums">
+        {money(t.originalPrice)}
+      </strong>
       {validTicketId(t.id) && (
-        <Link to={generatePath(TICKET_DETAILS_ROUTE, { id: t.id })}>Ticket details</Link>
+        <Link
+          className="text-meta font-semibold text-ink hover:text-brand"
+          to={generatePath(TICKET_DETAILS_ROUTE, { id: t.id })}
+        >
+          Ticket details
+        </Link>
       )}
       {stale ? (
-        <p>Refresh to verify this QR code.</p>
+        <p className="text-legend text-muted-foreground">
+          Refresh to verify this QR code.
+        </p>
       ) : qrOK(t) ? (
-        <div className="w-fit bg-white text-legacy-qr-ink p-3 border border-solid border-legacy-qr-border">
+        <div
+          data-slot="ticket-qr"
+          className="my-2 w-fit rounded-control border border-dashed border-divider bg-canvas p-3 text-ink"
+        >
           <QRCodeSVG value={t.qrToken} size={150} />
         </div>
       ) : (
-        <p>The QR code is unavailable for this ticket status.</p>
+        <p className="my-2 text-legend text-muted-foreground">
+          The QR code is unavailable for this ticket status.
+        </p>
       )}
-      {!stale && canResellTicket(t, t.id, now) && (
-        <Button onClick={() => navigate(MY_TICKETS_ROUTE + "?resell=" + t.id)}>
+      {resellable && (
+        <Button
+          className={detail ? "mt-1" : "mt-auto w-full"}
+          onClick={() => navigate(MY_TICKETS_ROUTE + "?resell=" + t.id)}
+        >
+          <Tag aria-hidden="true" />
           Resell
         </Button>
       )}
-    </article>
+    </div>
+  );
+
+  if (detail) {
+    return (
+      <Card
+        as="article"
+        className="grid items-center gap-8 p-8 [overflow-wrap:anywhere] min-[801px]:grid-cols-2"
+      >
+        <div className="grid justify-items-center">
+          <MatchTeams large match={t} />
+        </div>
+        {metaBlock}
+      </Card>
+    );
+  }
+
+  return (
+    <Card
+      as="article"
+      className="flex h-full flex-col items-center gap-2 p-5 text-center [overflow-wrap:anywhere]"
+    >
+      {metaBlock}
+    </Card>
   );
 }

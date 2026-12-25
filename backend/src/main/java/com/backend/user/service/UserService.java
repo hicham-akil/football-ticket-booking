@@ -71,7 +71,7 @@ public class UserService {
 
     @Transactional
     public UserResponse updateCurrentUser(String email, UpdateProfileRequest request) {
-        User existing = userRepository.findByEmail(email.trim().toLowerCase())
+        User existing = userRepository.findLockedByEmail(email.trim().toLowerCase())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
 
         if (request.firstName() != null) {
@@ -85,6 +85,12 @@ public class UserService {
             existing.setPhone(trimmedPhone.isEmpty() ? null : trimmedPhone);
         }
         if (request.password() != null) {
+            if (request.currentPassword() == null
+                    || !passwordEncoder.matches(request.currentPassword(), existing.getPasswordHash())) {
+                throw new com.backend.common.exception.InvalidFieldException("currentPassword",
+                        "Enter your correct current password");
+            }
+            existing.invalidateSessions();
             String password = requireNonBlank(request.password(), "Password cannot be blank");
             existing.setPasswordHash(passwordEncoder.encode(password));
         }
@@ -95,8 +101,19 @@ public class UserService {
     }
 
     @Transactional
-    public UserResponse update(Integer id, UpdateUserRequest request) {
-        User existing = findUserById(id);
+    public UserResponse update(Integer id, UpdateUserRequest request, Integer actorId) {
+        var admins = lockAdministrators(actorId);
+        if (id.equals(actorId) && (request.password() != null
+                || (request.role() != null && request.role() != Role.ADMIN))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Keep your administrator role and use your profile to change your password");
+        }
+        User existing = userRepository.findLockedById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        if (request.password() != null || (request.role() != null && request.role() != existing.getRole())
+                || (request.email() != null && !request.email().trim().equalsIgnoreCase(existing.getEmail()))) {
+            existing.invalidateSessions();
+        }
 
         if (request.firstName() != null) {
             existing.setFirstName(requireNonBlank(request.firstName(), "First name cannot be blank").trim());
@@ -124,7 +141,7 @@ public class UserService {
         if (request.role() != null) {
             if (existing.getRole() == Role.ADMIN
                     && request.role() != Role.ADMIN
-                    && userRepository.countByRole(Role.ADMIN) <= 1) {
+                    && admins.size() <= 1) {
                 throw new ResponseStatusException(
                         HttpStatus.CONFLICT,
                         "Cannot demote the last remaining admin"
@@ -149,11 +166,25 @@ public class UserService {
         return userMapper.toResponse(updated);
     }
 
-    @Transactional
-    public void delete(Integer id) {
-        User user = findUserById(id);
+    private java.util.List<User> lockAdministrators(Integer actorId) {
+        // Recheck the actor after waiting for concurrent role changes.
+        var admins = userRepository.lockByRole(Role.ADMIN);
+        if (admins.stream().noneMatch(admin -> admin.getId().equals(actorId))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Administrator access required");
+        }
+        return admins;
+    }
 
-        if (user.getRole() == Role.ADMIN && userRepository.countByRole(Role.ADMIN) <= 1) {
+    @Transactional
+    public void delete(Integer id, Integer actorId) {
+        var admins = lockAdministrators(actorId);
+        if (id.equals(actorId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "You cannot delete your own account");
+        }
+        User user = userRepository.findLockedById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+        if (user.getRole() == Role.ADMIN && admins.size() <= 1) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "Cannot delete the last remaining admin"

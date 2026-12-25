@@ -35,7 +35,7 @@ public class TicketService {
                                                     Integer matchId,
                                                     Pageable pageable) {
         return PagedResponse.from(ticketStore.findByOwnerId(userId, status, matchId, pageable)
-                .map(ticketMapper::toResponse));
+                .map(ticket -> ticketMapper.toResponse(ticket, userId)));
     }
 
     public TicketResponse getById(Integer ticketId, AuthenticatedUser currentUser) {
@@ -46,7 +46,7 @@ public class TicketService {
         if (!isPrivileged && !ticket.getOwner().getId().equals(currentUser.id())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
         }
-        return ticketMapper.toResponse(ticket);
+        return ticketMapper.toResponse(ticket, currentUser.id());
     }
 
     @Transactional

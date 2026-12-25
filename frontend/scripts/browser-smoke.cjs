@@ -905,6 +905,14 @@ const account = (email, role = "SUPPORTER") => ({
     await p.waitForURL(root + "matches");
     await followNavigation("Profile");
     await p.getByLabel("First name").fill("Alex");
+    const newPassword = p.locator('input[name="password"]');
+    const currentPassword = p.locator('input[name="currentPassword"]');
+    assert.equal(await currentPassword.count(), 0);
+    await newPassword.fill("Example123!");
+    await currentPassword.waitFor();
+    assert.equal(await currentPassword.evaluate((el) => el.validity.valueMissing), true);
+    await newPassword.fill("");
+    await currentPassword.waitFor({ state: "detached" });
     const profilePhone = p.getByLabel("Phone", { exact: true });
     await profilePhone.fill("0612345678");
     assert.equal(await profilePhone.evaluate((el) => el.validity.patternMismatch), true);
@@ -1061,11 +1069,11 @@ const account = (email, role = "SUPPORTER") => ({
     assert.equal(await p.getByText("You have no tickets yet.").count(), 0);
     ticketGate.resolve();
     assert.equal(payments, 3);
-    await p.locator("article svg").first().waitFor();
+    await p.locator('article [data-slot="ticket-qr"] svg').first().waitFor();
     failTickets = true;
     await p.evaluate(() => window.dispatchEvent(new Event("focus")));
     await p.getByText(/Showing older results/).waitFor();
-    assert.equal(await p.locator("article svg").count(), 0);
+    assert.equal(await p.locator('article [data-slot="ticket-qr"] svg').count(), 0);
     assert.equal(await p.getByRole("button", { name: "Resell" }).count(), 0);
     assert.equal(await p.getByRole("link", { name: "Ticket details" }).count(), 2);
     const retryTickets = p.getByRole("button", { name: "Try again" });
@@ -1074,14 +1082,14 @@ const account = (email, role = "SUPPORTER") => ({
     await p.getByText(/Refreshing tickets/).waitFor();
     assert.equal(await retryTickets.count(), 0);
     assert.equal(await p.getByRole("link", { name: "Ticket details" }).count(), 2);
-    assert.equal(await p.locator("article svg").count(), 0);
+    assert.equal(await p.locator('article [data-slot="ticket-qr"] svg').count(), 0);
     assert.equal(await p.getByRole("button", { name: "Resell" }).count(), 0);
     ticketGate.resolve();
     await retryTickets.waitFor();
     assert.equal(await p.getByRole("link", { name: "Ticket details" }).count(), 2);
     failTickets = false;
     await retryTickets.click();
-    await p.locator("article svg").first().waitFor();
+    await p.locator('article [data-slot="ticket-qr"] svg').first().waitFor();
     failTickets = "forbidden";
     await p.evaluate(() => window.dispatchEvent(new Event("focus")));
     await p.getByRole("alert").filter({ hasText: "Access denied." }).waitFor();
@@ -1110,21 +1118,21 @@ const account = (email, role = "SUPPORTER") => ({
     await cancelled;
     assert.equal(await p.getByRole("article").count(), 0);
     await chooseFilter(ticketFilter, "");
-    await p.locator("article svg").first().waitFor();
+    await p.locator('article [data-slot="ticket-qr"] svg').first().waitFor();
     assert.equal(await p.getByRole("alert").count(), 0);
     console.log(
       "PASS: loading, filtered empty results, read-only retries, recovery and confirmed profile changes.",
     );
     await p.getByRole("link", { name: "Ticket details" }).first().click();
     await p.waitForURL(root + "tickets/21");
-    await p.locator("article svg").waitFor();
+    await p.locator('article [data-slot="ticket-qr"] svg').waitFor();
     await checkNavigation("SUPPORTER", "Tickets");
     tickets[0].status = "USED";
     await p.evaluate(() => window.dispatchEvent(new Event("focus")));
     await p.getByText(/QR code is unavailable/).waitFor();
     tickets[0].status = "VALID";
     await p.evaluate(() => window.dispatchEvent(new Event("focus")));
-    await p.locator("article svg").waitFor();
+    await p.locator('article [data-slot="ticket-qr"] svg').waitFor();
     const resell = p.getByRole("button", { name: "Resell" });
     const price = p.getByLabel("Price (MAD)");
     await resell.click();
@@ -1211,7 +1219,11 @@ const account = (email, role = "SUPPORTER") => ({
     assert.equal(await p.getByRole("alert").count(), 0);
     force401 = true;
     await followNavigation("Orders");
-    await p.getByText(/Paid · Accepted · MAD\s*200\.00/).waitFor();
+    await p.getByRole("article").getByText("Paid", { exact: true }).waitFor();
+    await p
+      .getByRole("article")
+      .getByText(/MAD\s*200\.00/)
+      .waitFor();
     assert.equal(refreshes, 1);
     // The original order still exists after one ticket has changed owners.
     const transferred = tickets.pop();
@@ -1244,7 +1256,10 @@ const account = (email, role = "SUPPORTER") => ({
     await p.getByLabel("Ticket limit per user").waitFor();
     const publish = p.getByRole("button", { name: "Publish and generate seats" });
     const refreshMatch = p.getByRole("button", { name: "Refresh", exact: true });
-    assert.equal(await p.locator('option[value="IN_PLAY"]').textContent(), "In play");
+    assert.equal(
+      await p.locator('article option[value="IN_PLAY"]').textContent(),
+      "In play",
+    );
     const northPrice = p.getByLabel(/North · 50 seats/);
     const eastPrice = p.getByLabel(/East · 100 seats/);
     await p.getByText("Assigned stadium: City Stadium · Rabat · MA").waitFor();

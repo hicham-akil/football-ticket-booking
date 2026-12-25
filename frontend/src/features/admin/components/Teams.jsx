@@ -1,9 +1,11 @@
-import { NativeSelect } from "../../../shared/ui/controls.jsx";
-import { cardStyle } from "../../../shared/ui/card.jsx";
+import { Field } from "../../../shared/ui/controls.jsx";
+import { Select } from "../../../shared/ui/select.jsx";
+import { Card } from "../../../shared/ui/card.jsx";
 import { list } from "../../../shared/api/services.js";
 import { useData } from "../../../shared/hooks/useData.js";
 import { Feedback, Status } from "../../../shared/ui/Status.jsx";
 import { useAction } from "../../../shared/hooks/useAction.js";
+import { useFlash } from "../../../shared/hooks/FlashContext.jsx";
 import { ActionError } from "../../../shared/ui/ActionError.jsx";
 import { teamsPath } from "../../matches/api/matchService.js";
 import { stadiumsPath, assignStadium } from "../api/adminService.js";
@@ -13,16 +15,21 @@ import { useState } from "react";
 export function Teams() {
   const teams = useData(teamsPath, { all: true }),
     stadiums = useData(stadiumsPath, { all: true }),
-    action = useAction();
+    action = useAction(),
+    flash = useFlash();
   const [notice, setNotice] = useState("");
+  const [teamId, setTeamId] = useState("");
+  const [stadiumId, setStadiumId] = useState("");
   const ready = list(teams.data).length > 0 && list(stadiums.data).length > 0;
   return (
-    <section className={cardStyle}>
-      <h2>Assign a stadium to a team</h2>
-      <p>
-        Assigning a team stadium does not replace an existing match venue. Sync and
-        refresh matches to check missing venues.
-      </p>
+    <Card as="section" className="grid max-w-xl gap-4">
+      <div>
+        <h2>Assign a stadium to a team</h2>
+        <p className="text-meta text-muted-foreground">
+          Assigning a team stadium does not replace an existing match venue. Sync and
+          refresh matches to check missing venues.
+        </p>
+      </div>
       <Status
         state={teams}
         layout="compact"
@@ -37,58 +44,65 @@ export function Teams() {
       />
       <Feedback tone="success">{notice}</Feedback>
       <form
+        className="grid gap-4"
         onChange={() => setNotice("")}
         onSubmit={(e) => {
           e.preventDefault();
-          if (!ready || action.busy) return;
+          if (!ready || action.busy || !teamId || !stadiumId) return;
           setNotice("");
-          const d = Object.fromEntries(new FormData(e.currentTarget));
           action.run(async () => {
-            await assignStadium(d.teamId, {
-              stadiumId: Number(d.stadiumId),
+            await assignStadium(teamId, {
+              stadiumId: Number(stadiumId),
             });
             setNotice("Stadium assigned.");
+            flash.success("Team stadium updated.");
             teams.refresh();
           });
         }}
       >
-        <label>
-          Team
-          <NativeSelect
+        <Field label="Team">
+          <Select
             name="teamId"
-            required
+            value={teamId}
+            onValueChange={(next) => {
+              setNotice("");
+              setTeamId(next);
+            }}
             disabled={action.busy || !list(teams.data).length}
-          >
-            <option value="">Select</option>
-            {list(teams.data).map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name} · {t.stadiumName || "No stadium"}
-              </option>
-            ))}
-          </NativeSelect>
-        </label>
-        <label>
-          Stadium
-          <NativeSelect
+            options={[
+              { value: "", label: "Select" },
+              ...list(teams.data).map((t) => ({
+                value: String(t.id),
+                label: `${t.name} · ${t.stadiumName || "No stadium"}`,
+              })),
+            ]}
+          />
+        </Field>
+        <Field label="Stadium">
+          <Select
             name="stadiumId"
-            required
+            value={stadiumId}
+            onValueChange={(next) => {
+              setNotice("");
+              setStadiumId(next);
+            }}
             disabled={action.busy || !list(stadiums.data).length}
-          >
-            <option value="">Select</option>
-            {list(stadiums.data).map((stadium) => (
-              <option key={stadium.id} value={stadium.id}>
-                {[stadium.name, stadium.city, stadium.country]
+            options={[
+              { value: "", label: "Select" },
+              ...list(stadiums.data).map((stadium) => ({
+                value: String(stadium.id),
+                label: [stadium.name, stadium.city, stadium.country]
                   .filter(Boolean)
-                  .join(" · ")}
-              </option>
-            ))}
-          </NativeSelect>
-        </label>
-        <Button busy={action.busy} disabled={!ready}>
+                  .join(" · "),
+              })),
+            ]}
+          />
+        </Field>
+        <Button className="w-fit" busy={action.busy} disabled={!ready}>
           Assign
         </Button>
       </form>
       <ActionError action={action} />
-    </section>
+    </Card>
   );
 }

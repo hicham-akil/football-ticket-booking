@@ -48,6 +48,10 @@ public class Order {
     @Column(name = "payment_reference", unique = true, length = 40)
     private String paymentReference;
 
+    @Column(name = "request_key", length = 128)
+    private String requestKey;
+
+    @org.hibernate.annotations.Generated
     @Column(name = "ordered_at", insertable = false, updatable = false)
     private LocalDateTime orderedAt;
 

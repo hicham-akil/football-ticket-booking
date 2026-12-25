@@ -61,7 +61,9 @@ public interface ResaleListingRepository extends JpaRepository<ResaleListing, In
                 (SELECT COUNT(t) FROM Ticket t WHERE t.owner.id = :userId AND t.seat.match = m
                  AND t.status IN ('VALID', 'FOR_SALE')) +
                 (SELECT COUNT(s) FROM Seat s WHERE s.match = m AND s.lockedBy.id = :userId
-                 AND s.status = 'LOCKED' AND s.lockExpiresAt > :now) >= m.maxTicketsPerUser
+                 AND s.status = 'LOCKED' AND s.lockExpiresAt > :now) +
+                (SELECT COUNT(r) FROM ResaleListing r WHERE r.ticket.seat.match = m AND r.buyer.id = :userId
+                 AND r.status = 'RESERVED' AND r.reservedUntil > :now) >= m.maxTicketsPerUser
             """)
     Set<Integer> matchesAtLimit(@Param("ids") Set<Integer> ids, @Param("userId") Integer userId,
                                 @Param("now") LocalDateTime now);
@@ -72,6 +74,13 @@ public interface ResaleListingRepository extends JpaRepository<ResaleListing, In
     Optional<ResaleListing> findByIdForUpdate(@Param("id") Integer id);
 
     Optional<ResaleListing> findByPaymentReference(String paymentReference);
+
+    @Query("""
+            SELECT COUNT(r) FROM ResaleListing r WHERE r.buyer.id = :userId
+              AND r.ticket.seat.match.id = :matchId AND r.status = 'RESERVED' AND r.reservedUntil > :now
+            """)
+    long activeReservations(@Param("userId") Integer userId, @Param("matchId") Integer matchId,
+                            @Param("now") LocalDateTime now);
 
     boolean existsByOldQrToken(String oldQrToken);
 

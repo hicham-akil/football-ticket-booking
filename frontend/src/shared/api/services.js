@@ -4,7 +4,7 @@ export const get = async (p, c) => unwrap(await api.get(p, c));
 
 export const getPublic = async (p, c) => unwrap(await publicApi.get(p, c));
 
-export const post = async (p, d) => unwrap(await api.post(p, d));
+export const post = async (p, d, config) => unwrap(await api.post(p, d, config));
 
 export const patch = async (p, d) => unwrap(await api.patch(p, d));
 

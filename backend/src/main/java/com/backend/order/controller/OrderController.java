@@ -28,8 +28,9 @@ public class OrderController {
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<OrderResponse> createOrder(
             @AuthenticationPrincipal AuthenticatedUser user,
+            @org.springframework.web.bind.annotation.RequestHeader(value = "Idempotency-Key", required = false) String key,
             @Valid @RequestBody CreateOrderRequest request) {
-        return ApiResponse.of("Order created successfully", orderService.createOrder(user.id(), request));
+        return ApiResponse.of("Order created successfully", orderService.createOrder(user.id(), request, key));
     }
 
     @GetMapping

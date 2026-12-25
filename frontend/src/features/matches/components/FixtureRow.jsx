@@ -5,6 +5,7 @@ import { date, enumLabel } from "../../../shared/lib/formatters.js";
 import { MatchTeams } from "../../../shared/ui/MatchTeams.jsx";
 import { bookingOpen } from "../../../shared/lib/rules.js";
 import { buttonVariants } from "../../../shared/ui/button.jsx";
+import { CountryFlag } from "../../../shared/ui/CountryFlag.jsx";
 
 export function FixtureRow({ match, featured }) {
   const open = bookingOpen(match);
@@ -26,9 +27,15 @@ export function FixtureRow({ match, featured }) {
         <MatchTeams match={match} />
       </div>
       <div>
-        <p className="flex gap-1.5 text-ink-soft">
-          <MapPin size={16} className="shrink-0" />
-          {[match.stadiumName, match.stadiumCity].filter(Boolean).join(" · ")}
+        <p className="flex items-center gap-1.5 text-ink-soft">
+          {match.flagKey ? (
+            <CountryFlag flagKey={match.flagKey} />
+          ) : (
+            <MapPin size={16} className="shrink-0" />
+          )}
+          <span>
+            {[match.stadiumName, match.stadiumCity].filter(Boolean).join(" · ")}
+          </span>
         </p>
         <span
           className={

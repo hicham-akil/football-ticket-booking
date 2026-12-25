@@ -1,9 +1,9 @@
-import { cardStyle } from "../../shared/ui/card.jsx";
+import { Card } from "../../shared/ui/card.jsx";
 
 export function Unauthorized() {
   return (
-    <section className={cardStyle}>
-      <h1>Access denied</h1>
-    </section>
+    <Card as="section">
+      <h1 className="m-0">Access denied</h1>
+    </Card>
   );
 }
