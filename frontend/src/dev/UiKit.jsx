@@ -14,7 +14,7 @@ import {
 import { Button, buttonVariants } from "../shared/ui/button.jsx";
 import { Card } from "../shared/ui/card.jsx";
 import { Input, NativeSelect, Field } from "../shared/ui/controls.jsx";
-import { Badge } from "../shared/ui/badge.jsx";
+import { Badge, StatusBadge, statusBadgeMap } from "../shared/ui/badge.jsx";
 import { Tabs, TabsTrigger, TabsList, TabsContent } from "../shared/ui/tabs.jsx";
 import { Skeleton } from "../shared/ui/skeleton.jsx";
 import { PaginationBar } from "../shared/ui/pagination.jsx";
@@ -229,23 +229,41 @@ export function UiKit() {
             </form>
           </Card>
         </div>
-        <section>
-          <h2>Booking states</h2>
-          <div className="mb-5 flex flex-wrap gap-2">
-            <Badge>Used</Badge>
+        <section className="grid gap-4">
+          <h2 className="m-0">Booking states & status badges</h2>
+          <div className="flex flex-wrap gap-2">
+            {Object.keys(statusBadgeMap).map((status) => (
+              <StatusBadge key={status} status={status} />
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Badge>Neutral</Badge>
             <Badge tone="success">
-              <CheckCircle2 size={14} />
-              Valid
+              <CheckCircle2 />
+              Success
             </Badge>
             <Badge tone="warning">
-              <Clock3 size={14} />
-              Pending
+              <Clock3 />
+              Warning
             </Badge>
             <Badge tone="danger">
-              <CircleAlert size={14} />
-              Declined
+              <CircleAlert />
+              Danger
             </Badge>
           </div>
+          <Tabs defaultValue="stadiums">
+            <TabsList variant="pills" aria-label="Pill tabs">
+              <TabsTrigger variant="pills" value="stadiums">
+                Stadiums
+              </TabsTrigger>
+              <TabsTrigger variant="pills" value="zones">
+                Zones
+              </TabsTrigger>
+              <TabsTrigger variant="pills" value="teams">
+                Teams
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
           <Preview />
         </section>
       </main>

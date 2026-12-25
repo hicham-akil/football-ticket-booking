@@ -45,7 +45,10 @@ export function Stadium({
             fill={zoneColor(index)}
             stroke="white"
             strokeWidth={2}
-            className={busy ? "" : "cursor-pointer"}
+            className={
+              "motion-safe:transition-opacity motion-safe:duration-150 " +
+              (busy ? "" : "cursor-pointer")
+            }
             opacity={highlight === zoneId ? 1 : active ? 0.95 : 0.23}
             onMouseEnter={() => onHighlight(zoneId)}
             onClick={() => onChange(zoneId)}

@@ -9,6 +9,8 @@ import com.backend.user.dto.UserResponse;
 import com.backend.user.enums.Role;
 import com.backend.user.service.UserService;
 import jakarta.validation.Valid;
+import com.backend.security.principal.AuthenticatedUser;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -61,15 +63,16 @@ public class UserController {
     @PatchMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     public ApiResponse<UserResponse> update(
+            @AuthenticationPrincipal AuthenticatedUser actor,
             @PathVariable Integer id,
             @Valid @RequestBody UpdateUserRequest request) {
-        return ApiResponse.of("User updated successfully", userService.update(id, request));
+        return ApiResponse.of("User updated successfully", userService.update(id, request, actor.id()));
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasRole('ADMIN')")
-    public void delete(@PathVariable Integer id) {
-        userService.delete(id);
+    public void delete(@PathVariable Integer id, @AuthenticationPrincipal AuthenticatedUser actor) {
+        userService.delete(id, actor.id());
     }
 }

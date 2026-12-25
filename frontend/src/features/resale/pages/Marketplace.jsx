@@ -10,7 +10,7 @@ import { matchesPath } from "../../matches/api/matchService.js";
 import { resalePath } from "../api/resaleService.js";
 import { Listing } from "../components/Listing.jsx";
 import { ResaleFilters } from "../components/ResaleFilters.jsx";
-import { buttonStyle } from "../../../shared/ui/button.jsx";
+import { buttonVariants } from "../../../shared/ui/button.jsx";
 
 export function Marketplace() {
   const { user } = useAuth();
@@ -40,11 +40,11 @@ export function Marketplace() {
             : "No tickets are listed for resale."
         }
       />
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-4">
+      <div className="mb-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {list(listingsState.data ?? listingsState.stale).map((v) => (
           <Listing v={v} key={v.id}>
             <Link
-              className={buttonStyle(false, "card")}
+              className={buttonVariants() + " w-full"}
               to={generatePath(RESALE_DETAILS_ROUTE, { id: v.id })}
             >
               View listing

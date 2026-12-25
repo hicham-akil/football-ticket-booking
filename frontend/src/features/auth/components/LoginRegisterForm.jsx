@@ -1,15 +1,17 @@
 import { Link, useLocation } from "react-router-dom";
-import { Input } from "../../../shared/ui/controls.jsx";
+import { Input, PasswordInput } from "../../../shared/ui/controls.jsx";
 import { phonePattern } from "../../../shared/lib/formFields.js";
 import { useAuth } from "../hooks/AuthContext.jsx";
 import { useAction } from "../../../shared/hooks/useAction.js";
+import { useFlash } from "../../../shared/hooks/FlashContext.jsx";
 import { ActionError } from "../../../shared/ui/ActionError.jsx";
-import { Button } from "../../../shared/ui/button.jsx";
+import { Button, buttonVariants } from "../../../shared/ui/button.jsx";
 
 export function LoginRegisterForm({ register }) {
   const { pathname, search, state } = useLocation();
   const action = useAction(),
-    auth = useAuth();
+    auth = useAuth(),
+    flash = useFlash();
   return (
     <>
       <form
@@ -18,7 +20,14 @@ export function LoginRegisterForm({ register }) {
           e.preventDefault();
           const data = Object.fromEntries(new FormData(e.currentTarget));
           if (!data.phone) delete data.phone;
-          action.run(() => (register ? auth.register(data) : auth.login(data)));
+          action.run(async () => {
+            await (register ? auth.register(data) : auth.login(data));
+            flash.success(
+              register
+                ? "Account created. Welcome to FootPass!"
+                : "Signed in successfully.",
+            );
+          });
         }}
       >
         {register && (
@@ -60,9 +69,8 @@ export function LoginRegisterForm({ register }) {
         </label>
         <label className="col-span-full">
           Password
-          <Input
+          <PasswordInput
             name="password"
-            type="password"
             autoComplete={register ? "new-password" : "current-password"}
             minLength={register ? 8 : undefined}
             maxLength={72}
@@ -78,7 +86,7 @@ export function LoginRegisterForm({ register }) {
         </Button>
       </form>
       <ActionError action={action} />
-      <div className="mt-3 text-center text-control">
+      <div className="mt-2.5">
         <Link
           to={{ pathname, search, hash: register ? "" : "#register" }}
           replace
@@ -87,7 +95,10 @@ export function LoginRegisterForm({ register }) {
           onClick={(event) => {
             if (action.busy) event.preventDefault();
           }}
-          className="inline-block rounded-sm font-medium underline underline-offset-4 decoration-subdued hover:decoration-ink aria-disabled:opacity-50"
+          className={
+            buttonVariants({ variant: "outline" }) +
+            " flex h-touch w-full aria-disabled:pointer-events-none aria-disabled:opacity-50"
+          }
         >
           {register ? "Already have an account?" : "Create an account"}
         </Link>

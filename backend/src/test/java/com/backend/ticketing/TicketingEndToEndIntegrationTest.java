@@ -60,6 +60,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+@org.springframework.test.context.ActiveProfiles("sandbox")
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest(properties = {
         "app.football-data.sync-on-startup-if-empty=false",

@@ -51,19 +51,30 @@ public class Seat {
     @Column(name = "lock_expires_at")
     private LocalDateTime lockExpiresAt;
 
+    @Column(name = "pending_order_id")
+    private Integer pendingOrderId;
+
+    public void attachOrder(Integer orderId, LocalDateTime deadline) {
+        this.pendingOrderId = orderId;
+        this.lockExpiresAt = deadline;
+    }
+
     public void lock(User user, LocalDateTime expiresAt) {
+        this.pendingOrderId = null;
         this.status = SeatStatus.LOCKED;
         this.lockedBy = user;
         this.lockExpiresAt = expiresAt;
     }
 
     public void release() {
+        this.pendingOrderId = null;
         this.status = SeatStatus.AVAILABLE;
         this.lockedBy = null;
         this.lockExpiresAt = null;
     }
 
     public void markSold() {
+        this.pendingOrderId = null;
         this.status = SeatStatus.SOLD;
         this.lockedBy = null;
         this.lockExpiresAt = null;

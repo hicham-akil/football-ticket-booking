@@ -15,7 +15,7 @@ export function TicketDetails() {
     <>
       <Status state={ticketState} layout="detail" subject="ticket details" showStale />
       {ticketId && ticket?.id === ticketId ? (
-        <TicketCard t={ticket} stale={!ticketState.data} />
+        <TicketCard t={ticket} stale={!ticketState.data} detail />
       ) : (
         !ticketState.loading &&
         !ticketState.error && (

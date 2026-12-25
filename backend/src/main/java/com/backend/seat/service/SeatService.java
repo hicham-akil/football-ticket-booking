@@ -41,6 +41,7 @@ public class SeatService {
     private static final Duration LOCK_DURATION = Duration.ofMinutes(10);
 
     private final SeatRepository seatRepository;
+    private final com.backend.resale.repository.ResaleListingRepository resaleListings;
     private final MatchRepository matchRepository;
     private final UserRepository userRepository;
     private final TicketStore ticketStore;
@@ -84,8 +85,7 @@ public class SeatService {
 
     @Transactional
     public SeatLockResponse lockSeats(Integer matchId, Integer userId, SeatLockRequest request) {
-        Match match = findPublishedBookableCheck(matchId, true);
-        User user = userRepository.findById(userId)
+        User user = userRepository.findLockedById(userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
 
         Set<Integer> uniqueSeatIds = new LinkedHashSet<>(request.seatIds());
@@ -95,16 +95,18 @@ public class SeatService {
         }
 
         LocalDateTime now = LocalDateTime.now(clock);
+        Match match = findPublishedBookableCheck(matchId, true);
         long activeTickets = ticketStore.countActiveTicketsByOwnerAndMatch(userId, matchId);
         long existingLocks = seatRepository.countActiveLocksByUserAndMatch(userId, matchId, now);
         long newLocksNeeded = seats.stream().filter(s -> !s.isLockedBy(userId, now)).count();
-        if (activeTickets + existingLocks + newLocksNeeded > match.getMaxTicketsPerUser()) {
+        long resaleHolds = resaleListings.activeReservations(userId, matchId, now);
+        if (activeTickets + existingLocks + newLocksNeeded + resaleHolds > match.getMaxTicketsPerUser()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Exceeds maximum of " + match.getMaxTicketsPerUser() + " tickets/seats per user for this match");
         }
 
         for (Seat seat : seats) {
-            if (!seat.isEffectivelyAvailable(now) && !seat.isLockedBy(userId, now)) {
+            if (!seat.isEffectivelyAvailable(now) && (seat.getPendingOrderId() != null || !seat.isLockedBy(userId, now))) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
                         "Seat " + seat.getId() + " is not available");
             }
@@ -133,7 +135,7 @@ public class SeatService {
 
         LocalDateTime now = LocalDateTime.now(clock);
         for (Seat seat : seats) {
-            if (!seat.isLockedBy(userId, now)) {
+            if (seat.getPendingOrderId() != null || !seat.isLockedBy(userId, now)) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
                         "Seat " + seat.getId() + " is not currently locked by you");
             }

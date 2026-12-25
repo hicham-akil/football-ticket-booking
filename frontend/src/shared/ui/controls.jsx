@@ -1,11 +1,11 @@
 import { useAnimate, useReducedMotion } from "motion/react";
 import { FieldError } from "./FieldError.jsx";
-import { cloneElement, forwardRef, useEffect, useId, useRef } from "react";
-import { ChevronDown } from "lucide-react";
+import { cloneElement, forwardRef, useEffect, useId, useRef, useState } from "react";
+import { ChevronDown, Eye, EyeOff } from "lucide-react";
 import { cn } from "../lib/utils.js";
 
 export const controlStyle =
-  "w-full min-w-0 rounded-control border border-divider hover:border-subdued disabled:hover:border-divider focus:border-ink focus-visible:outline-hidden focus-visible:bg-soft bg-background px-[11px] text-foreground text-(length:--fp-entry-size) min-h-(--fp-control-height) placeholder:text-muted-foreground disabled:opacity-60 disabled:cursor-not-allowed user-invalid:border-(--fp-invalid)! aria-invalid:border-(--fp-invalid)!";
+  "w-full min-w-0 rounded-control border border-divider hover:border-subdued disabled:hover:border-divider focus:border-ink focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ink/10 bg-background px-[11px] text-foreground text-(length:--fp-entry-size) min-h-(--fp-control-height) placeholder:text-muted-foreground disabled:opacity-60 disabled:bg-soft disabled:cursor-not-allowed user-invalid:border-(--fp-invalid)! user-invalid:ring-2! user-invalid:ring-danger/15! aria-invalid:border-(--fp-invalid)! aria-invalid:ring-2! aria-invalid:ring-danger/15!";
 
 export const Input = forwardRef(function Input({ className, ...props }, ref) {
   return (
@@ -15,6 +15,36 @@ export const Input = forwardRef(function Input({ className, ...props }, ref) {
       className={cn(controlStyle, className)}
       {...props}
     />
+  );
+});
+
+export const PasswordInput = forwardRef(function PasswordInput(
+  { className, ...props },
+  ref,
+) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <span className="relative block min-w-0">
+      <Input
+        ref={ref}
+        type={visible ? "text" : "password"}
+        className={cn("pr-10", className)}
+        {...props}
+      />
+      <button
+        type="button"
+        aria-label={visible ? "Hide password" : "Show password"}
+        aria-pressed={visible}
+        onClick={() => setVisible((current) => !current)}
+        className="absolute inset-y-0 right-0 grid w-10 cursor-pointer select-none place-items-center rounded-control text-ink-soft caret-transparent hover:text-ink"
+      >
+        {visible ? (
+          <EyeOff size={16} aria-hidden="true" />
+        ) : (
+          <Eye size={16} aria-hidden="true" />
+        )}
+      </button>
+    </span>
   );
 });
 export const NativeSelect = forwardRef(function NativeSelect(

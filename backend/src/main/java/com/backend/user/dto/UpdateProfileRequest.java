@@ -15,6 +15,8 @@ public record UpdateProfileRequest(
         String phone,
 
         @Size(min = 8, max = 72)
-        String password
+        String password,
+
+        @Size(max = 72) String currentPassword
 ) {
 }

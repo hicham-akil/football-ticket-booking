@@ -117,7 +117,8 @@ export function DateInput({ label, name, defaultValue }) {
             <span className="text-muted-foreground">Select date</span>
           )}
         </span>
-        <button
+        <Button
+          unstyled
           type="button"
           ref={trigger}
           aria-label={"Choose " + label.toLowerCase() + " date"}
@@ -128,7 +129,7 @@ export function DateInput({ label, name, defaultValue }) {
           onClick={() => (cursor ? close() : open())}
         >
           <CalendarDays size={16} aria-hidden="true" />
-        </button>
+        </Button>
         <AnimatePresence>
           {cursor && (
             <motion.div
@@ -180,7 +181,8 @@ export function DateInput({ label, name, defaultValue }) {
                   const current = day.getDate() === cursor.getDate();
                   const selected = value === selectedValue;
                   return (
-                    <button
+                    <Button
+                      unstyled
                       type="button"
                       key={index}
                       style={index === 0 ? { gridColumnStart: offset + 1 } : undefined}
@@ -196,7 +198,7 @@ export function DateInput({ label, name, defaultValue }) {
                       onClick={() => choose(value)}
                     >
                       {index + 1}
-                    </button>
+                    </Button>
                   );
                 })}
               </div>

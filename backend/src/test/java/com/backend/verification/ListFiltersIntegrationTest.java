@@ -52,6 +52,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+@org.springframework.test.context.ActiveProfiles("sandbox")
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest(properties = {
         "app.football-data.sync-on-startup-if-empty=false",

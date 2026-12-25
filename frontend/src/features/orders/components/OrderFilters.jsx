@@ -1,9 +1,8 @@
-import { filterStyle } from "../../../shared/ui/card.jsx";
 import { FilterSelect } from "../../../shared/ui/Filters.jsx";
 
 export function OrderFilters({ filter, setFilter, payment, setPayment, setPage }) {
   return (
-    <div className={filterStyle}>
+    <div className="mb-5 grid gap-4 sm:grid-cols-2 [&_label]:mt-0 [&_[data-slot=field]]:mb-0 [&_[data-slot=field]]:max-w-none">
       <FilterSelect
         label="Status"
         value={filter}

@@ -1,3 +1,4 @@
+import { ChevronLeft } from "lucide-react";
 import { Skeleton } from "../../../shared/ui/skeleton.jsx";
 import { Card } from "../../../shared/ui/card.jsx";
 import { useState } from "react";
@@ -19,9 +20,10 @@ import { bookingOpen, sumPrices } from "../../../shared/lib/rules.js";
 import { PaginationBar } from "../../../shared/ui/pagination.jsx";
 import { SeatGrid } from "../components/SeatGrid.jsx";
 import { ZoneSelector } from "../components/ZoneSelector.jsx";
-import { buttonStyle, buttonVariants, Button } from "../../../shared/ui/button.jsx";
+import { buttonVariants, Button } from "../../../shared/ui/button.jsx";
 import { Stadium } from "../components/Stadium.jsx";
 import { useSeatSelection } from "../hooks/useSeatSelection.js";
+import { useFlash } from "../../../shared/hooks/FlashContext.jsx";
 
 const workspace =
   "grid grid-cols-[minmax(0,1fr)_var(--fp-zone-width)_var(--container-summary)] items-start gap-4 max-[1051px]:grid-cols-[minmax(0,1fr)_var(--fp-zone-width)] max-[801px]:grid-cols-1";
@@ -81,14 +83,19 @@ function MatchScreen({ id }) {
     toggleSeat,
   } = useSeatSelection(id);
   const [highlight, setHighlight] = useState(null);
+  const flash = useFlash();
   const stands = list(zones.data);
   function selectZone(zoneId) {
     if (!action.busy && zoneId !== selectedZoneId) changeZone(zoneId);
   }
   return (
     <>
-      <Link className="inline-block mb-4 font-[650]" to={MATCHES_ROUTE}>
-        ← All matches
+      <Link
+        className="mb-4 inline-flex items-center gap-1 text-meta font-semibold text-ink-soft hover:text-ink"
+        to={MATCHES_ROUTE}
+      >
+        <ChevronLeft size={16} aria-hidden="true" />
+        All matches
       </Link>
 
       {matchState.loading && !matchState.refreshing && !match ? (
@@ -106,11 +113,14 @@ function MatchScreen({ id }) {
               {date(match.kickoffAt)} · {match.stadiumName}
             </p>
           </header>
-          <div className="flex flex-wrap items-center justify-center gap-2 mt-5">
-            <span className={buttonStyle()} aria-current="page">
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+            <span className={buttonVariants()} aria-current="page">
               Official tickets
             </span>
-            <Link className={buttonStyle(true)} to={MARKETPLACE_ROUTE + "?matchId=" + id}>
+            <Link
+              className={buttonVariants({ variant: "outline" })}
+              to={MARKETPLACE_ROUTE + "?matchId=" + id}
+            >
               Official resale
             </Link>
           </div>
@@ -144,6 +154,9 @@ function MatchScreen({ id }) {
                 onChange={selectZone}
                 busy={action.busy}
               />
+              {stands.length > 0 && (
+                <p className="mt-2 text-legend text-ink-soft">Illustrative map</p>
+              )}
               <Status
                 state={seats}
                 layout="seats"
@@ -207,7 +220,12 @@ function MatchScreen({ id }) {
                   disabled={
                     !open || held || !picked.length || selected.length !== picked.length
                   }
-                  onClick={() => action.run(reserve)}
+                  onClick={() =>
+                    action.run(async () => {
+                      await reserve();
+                      flash.success("Seats reserved for 10 minutes.");
+                    })
+                  }
                 >
                   Reserve seats
                 </Button>

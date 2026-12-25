@@ -5,62 +5,10 @@
 @import "./theme.css";
 @import "tailwindcss/utilities.css" layer(utilities) source("../");
 
-/* Compatibility colors for the existing dark pages and seat grid. */
-@theme {
-  --color-legacy-qr-ink: #111;
-  --color-legacy-crest: #222;
-  --color-legacy-approved: #123321;
-  --color-legacy-held-ink: #302600;
-  --color-legacy-hero-border: #393021;
-  --color-legacy-qr-border: #ddd;
-  --color-legacy-footer: #0d1b2a;
-  --color-legacy-footer-text: #b8c0cc;
-  --color-legacy-invalid: #fca5a5;
-  --color-legacy-declined: #3d1919;
-  --color-legacy-summary: #211e15;
-  --color-legacy-summary-border: #5c4b27;
-  --color-legacy-icon-border: #76612c;
-  --color-legacy-icon: #3a311b;
-  --color-legacy-crest-border: #806f46;
-  --color-legacy-pitch: #20231f;
-  --color-legacy-pitch-text: #ccc;
-  --color-legacy-hero-text: #d1d0ca;
-  --color-legacy-seat-ink: #082713;
-  --color-legacy-seat-edge: #00000014;
-  --color-legacy-pitch-border: #d6e9dc;
-  --color-legacy-pitch-outline: #b4c8ba;
-  --color-gold: #e5c45b;
-  --color-legacy-muted: #a4a4a4;
-  --color-panel: #151515;
-  --color-line: #30302c;
-  --color-available: #22c55e;
-  --color-held: #facc15;
-  --color-sold: #ef4444;
-  --color-selected: #3b82f6;
-}
-
-/* Temporary dark surfaces for screens pending migration. */
 @layer base {
   :root {
     --fp-primary: var(--color-canvas);
     --fp-on-primary: var(--color-ink);
-    --legacy-fixture-fill:
-      linear-gradient(120deg, #161616bb, #5b482c66), url("/stadium.svg") center/cover;
-    --legacy-pitch-fill: repeating-linear-gradient(
-      90deg,
-      #25834e 0px,
-      #25834e 30px,
-      #2d9259 30px,
-      #2d9259 60px
-    );
-    --legacy-hero-fill:
-      linear-gradient(90deg, #0b0b0bc9, #0b0b0b55, #0b0b0bc9),
-      linear-gradient(0deg, #0b0b0b, transparent 65%), url("/stadium.svg") center/cover;
-    --legacy-info-fill: linear-gradient(140deg, #191919, #101010);
-
-    --fp-focus: var(--color-canvas);
-  }
-  :root {
     font-synthesis: none;
     --fp-focus: var(--color-ink);
     /* Keep the navigation aligned when moving between short and long pages. */
@@ -136,8 +84,18 @@
     background-image: var(--background-image-decision);
   }
 
+  /* Remove native Edge/IE password reveal button so no extra icon/caret appears. */
+  input::-ms-reveal,
+  input::-ms-clear {
+    display: none;
+  }
+
   /* Validation and seat availability changes must be visible immediately. */
-  :where(.fp-canvas, .fp-inverse) :where(a, button):not([aria-pressed]) {
+  :where(.fp-canvas, .fp-inverse) :where(a, button):not([aria-pressed]),
+  :where(.fp-canvas, .fp-inverse)
+    :where(input, select, textarea):not(:focus):not(:user-invalid):not(
+      [aria-invalid="true"]
+    ) {
     transition-property: color, background-color, border-color, box-shadow;
     transition-duration: var(--fp-duration);
     transition-timing-function: var(--ease-feedback);

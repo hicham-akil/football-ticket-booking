@@ -2,6 +2,9 @@ package com.backend.security.jwt;
 
 import com.backend.security.JwtService;
 import com.backend.security.CustomUserDetailsService;
+import com.backend.security.handler.SecurityErrorResponseWriter;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
@@ -25,6 +28,7 @@ import java.io.IOException;
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
+    private final SecurityErrorResponseWriter errorWriter;
     private final JwtService jwtService;
     private final CustomUserDetailsService userDetailsService;
 
@@ -52,7 +56,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     SecurityContextHolder.getContext().setAuthentication(auth);
                 }
             }
-        } catch (JwtException | IllegalArgumentException | UsernameNotFoundException | DataAccessException e) {
+        } catch (ResponseStatusException | DataAccessException unavailable) {
+            SecurityContextHolder.clearContext();
+            errorWriter.write(request, response, HttpStatus.SERVICE_UNAVAILABLE,
+                    "Authentication service temporarily unavailable");
+            return;
+        } catch (JwtException | IllegalArgumentException | UsernameNotFoundException e) {
             SecurityContextHolder.clearContext();
         }
 

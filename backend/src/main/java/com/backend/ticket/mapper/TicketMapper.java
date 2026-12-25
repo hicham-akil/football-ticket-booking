@@ -2,14 +2,18 @@ package com.backend.ticket.mapper;
 
 import com.backend.ticket.dto.TicketResponse;
 import com.backend.ticket.entity.Ticket;
+import com.backend.ticket.enums.TicketStatus;
+import com.backend.match.enums.MatchStatus;
 import org.springframework.stereotype.Component;
 
 @Component
 public class TicketMapper {
 
-    public TicketResponse toResponse(Ticket ticket) {
+    public TicketResponse toResponse(Ticket ticket, Integer viewerId) {
         var seat = ticket.getSeat();
         var match = seat.getMatch();
+        boolean showQr = ticket.getOwner().getId().equals(viewerId)
+                && ticket.getStatus() == TicketStatus.VALID && match.getStatus() != MatchStatus.CANCELLED;
         return new TicketResponse(
                 ticket.getId(),
                 ticket.getOrder().getId(),
@@ -24,7 +28,7 @@ public class TicketMapper {
                 seat.getSeatNumber(),
                 ticket.getOriginalPrice(),
                 ticket.getStatus(),
-                ticket.getQrToken(),
+                showQr ? ticket.getQrToken() : null,
                 ticket.getCreatedAt(),
                 match.getHomeTeam().getCrestUrl(),
                 match.getAwayTeam().getCrestUrl(),

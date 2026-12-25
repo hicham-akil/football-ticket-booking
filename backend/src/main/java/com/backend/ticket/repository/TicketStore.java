@@ -125,6 +125,13 @@ public class TicketStore {
         return new PageImpl<>(content, pageable, total);
     }
 
+    public List<Ticket> lockByOrderId(Integer orderId) {
+        return em.createQuery("SELECT t FROM Ticket t WHERE t.order.id = :id ORDER BY t.id", Ticket.class)
+                .setParameter("id", orderId)
+                .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+                .getResultList();
+    }
+
     public List<Ticket> findByOrderId(Integer orderId) {
         return em.createQuery("SELECT t FROM Ticket t WHERE t.order.id = :orderId", Ticket.class)
                 .setParameter("orderId", orderId)

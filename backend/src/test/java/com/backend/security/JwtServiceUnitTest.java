@@ -19,7 +19,6 @@ import java.time.ZoneOffset;
 import java.util.Base64;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -43,17 +42,19 @@ class JwtServiceUnitTest {
     }
 
     @Test
-    void isTokenRevokedFailsOpenWhenRedisIsUnavailable() {
+    void revocationCheckReturns503WhenRedisIsUnavailable() {
         String token = jwtService.generateToken(testUser);
         Claims claims = jwtService.parseClaims(token);
 
         when(redisTemplate.hasKey(anyString())).thenThrow(new RedisConnectionFailureException("Redis down"));
 
-        assertThat(jwtService.isTokenRevoked(claims)).isFalse();
+        assertThatThrownBy(() -> jwtService.isTokenRevoked(claims))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE));
     }
 
     @Test
-    void revokeTokenDoesNotThrowWhenRedisIsUnavailable() {
+    void revokeTokenReturns503WhenRedisIsUnavailable() {
         String token = jwtService.generateToken(testUser);
         @SuppressWarnings("unchecked")
         ValueOperations<String, String> valueOps = mock(ValueOperations.class);
@@ -61,7 +62,9 @@ class JwtServiceUnitTest {
         org.mockito.Mockito.doThrow(new RedisConnectionFailureException("Redis down"))
                 .when(valueOps).set(anyString(), anyString(), org.mockito.ArgumentMatchers.any(Duration.class));
 
-        assertThatCode(() -> jwtService.revokeToken(token)).doesNotThrowAnyException();
+        assertThatThrownBy(() -> jwtService.revokeToken(token))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE));
     }
 
     @Test

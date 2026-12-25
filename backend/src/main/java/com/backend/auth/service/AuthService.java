@@ -62,8 +62,9 @@ public class AuthService {
 
     @Transactional(readOnly = true)
     public AuthResponse refresh(RefreshTokenRequest request) {
-        Integer userId = jwtService.consumeRefreshToken(request.refreshToken());
-        User user = userRepository.findById(userId)
+        var session = jwtService.consumeRefreshToken(request.refreshToken());
+        User user = userRepository.findById(session.userId())
+                .filter(account -> account.getSessionVersion() == session.version())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not found"));
         return issueTokens(user);
     }

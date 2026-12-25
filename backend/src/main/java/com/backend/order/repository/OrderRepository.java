@@ -42,9 +42,11 @@ public interface OrderRepository extends JpaRepository<Order, Integer> {
     @Query("SELECT o FROM Order o WHERE o.id = :id")
     Optional<Order> findByIdForUpdate(@Param("id") Integer id);
 
+    Optional<Order> findByUserIdAndRequestKey(Integer userId, String requestKey);
+
     Optional<Order> findByPaymentReference(String paymentReference);
 
-    @Query("SELECT o FROM Order o WHERE o.status = :status AND o.orderedAt <= :cutoff")
-    List<Order> findExpiredPendingOrders(@Param("status") OrderStatus status,
-                                         @Param("cutoff") LocalDateTime cutoff);
+    @Query("SELECT o.id FROM Order o WHERE o.status = :status AND o.orderedAt <= :cutoff ORDER BY o.id")
+    List<Integer> expiredIds(@Param("status") OrderStatus status, @Param("cutoff") LocalDateTime cutoff,
+                             Pageable pageable);
 }

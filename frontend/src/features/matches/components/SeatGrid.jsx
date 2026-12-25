@@ -9,8 +9,12 @@ const states = {
     "Available",
   ],
   selected: ["border-primary bg-primary text-primary-foreground", Check, "Selected"],
-  held: ["border-warning/40 bg-warning-soft text-warning", LockKeyhole, "Held"],
-  sold: ["border-divider bg-soft text-ink-soft line-through", X, "Sold"],
+  held: [
+    "border-dashed border-warning/60 bg-warning-soft text-warning",
+    LockKeyhole,
+    "Held",
+  ],
+  sold: ["border-divider bg-soft text-ink-soft/60 line-through", X, "Sold"],
 };
 export function SeatGrid({ available, now, picked, disabled, onToggle }) {
   const rows = new Map();
@@ -22,9 +26,11 @@ export function SeatGrid({ available, now, picked, disabled, onToggle }) {
     <>
       <div className="my-4 flex flex-wrap justify-center gap-3 text-legend text-ink-soft">
         {Object.entries(states).map(([key, [color, Icon, label]]) => (
-          <span key={key} className="inline-flex items-center gap-1">
-            <span className={"grid size-4 place-items-center rounded border " + color}>
-              {Icon && <Icon size={12} />}
+          <span key={key} className="inline-flex items-center gap-1.5">
+            <span
+              className={"grid size-3.5 place-items-center rounded-full border " + color}
+            >
+              {Icon && <Icon size={9} />}
             </span>
             {label}
           </span>

@@ -1,4 +1,4 @@
-import { cardStyle } from "../../../shared/ui/card.jsx";
+import { Card } from "../../../shared/ui/card.jsx";
 import { useState, useEffect } from "react";
 import { models } from "powerbi-client";
 import { PowerBIEmbed } from "powerbi-client-react";
@@ -76,23 +76,27 @@ export default function DashboardKPI() {
     return () => clearTimeout(t);
   }, [config]);
   return (
-    <section className="[&_li]:my-[0.6rem] [&_h1]:mb-2">
-      <p className="text-brand tracking-[0.15em] font-bold text-[0.8rem]">
-        FOOTPASS / BUSINESS INTELLIGENCE
-      </p>
-      <h1>KPI dashboard</h1>
-      <p>Power BI report · Ticket sales and official resale analytics</p>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-3 my-6 [&>div]:my-0 [&>div]:text-brand">
+    <section className="grid gap-5">
+      <div>
+        <p className="mb-1 text-legend font-bold tracking-[0.12em] text-brand">
+          FOOTPASS / BUSINESS INTELLIGENCE
+        </p>
+        <h1 className="mb-1">KPI dashboard</h1>
+        <p className="text-meta text-muted-foreground">
+          Power BI report · Ticket sales and official resale analytics
+        </p>
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {metrics.map((metric) => (
-          <div className={cardStyle} key={metric}>
+          <Card className="p-4 text-meta font-semibold text-brand" key={metric}>
             {metric}
-          </div>
+          </Card>
         ))}
       </div>
-      <section className={cardStyle}>
-        <h2>Interactive report</h2>
+      <Card as="section" className="grid gap-3">
+        <h2 className="m-0">Interactive report</h2>
         {!reportEndpoint && (
-          <p>
+          <p className="text-meta text-muted-foreground">
             The PBIX file is stored in bi/. The supplied backend does not include a Power
             BI Embed API. Configure publishing and server integration before enabling this
             report.
@@ -105,7 +109,7 @@ export default function DashboardKPI() {
         />
         {config && (
           <PowerBIEmbed
-            cssClassName="w-full h-[min(80vh,900px)] min-h-[480px] bg-panel [&_iframe]:size-full [&_iframe]:border-0"
+            cssClassName="w-full h-[min(80vh,900px)] min-h-[480px] rounded-control border border-divider bg-soft [&_iframe]:size-full [&_iframe]:border-0"
             embedConfig={{
               type: "report",
               id: config.reportId,
@@ -126,15 +130,15 @@ export default function DashboardKPI() {
             }
           />
         )}
-      </section>
-      <section className={cardStyle}>
-        <h2>Original report pages</h2>
-        <ol>
+      </Card>
+      <Card as="section" className="grid gap-2">
+        <h2 className="m-0">Original report pages</h2>
+        <ol className="list-inside list-decimal space-y-1.5 text-meta text-ink-soft">
           {pages.map((p) => (
             <li key={p}>{p}</li>
           ))}
         </ol>
-      </section>
+      </Card>
     </section>
   );
 }

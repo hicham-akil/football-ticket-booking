@@ -4,7 +4,7 @@ export function Skeleton({ className, ...props }) {
     <div
       data-slot="skeleton"
       aria-hidden="true"
-      className={cn("motion-safe:animate-pulse rounded-control bg-accent", className)}
+      className={cn("motion-safe:animate-pulse rounded-control bg-soft", className)}
       {...props}
     />
   );

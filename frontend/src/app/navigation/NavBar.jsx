@@ -43,7 +43,7 @@ export function NavBar() {
         className="fp-shell flex flex-wrap items-center justify-between gap-3 pt-4"
       >
         <Brand />
-        <div className="flex flex-wrap items-center gap-1 rounded-panel border border-divider bg-canvas p-1 max-[901px]:w-full">
+        <div className="flex flex-wrap items-center gap-1.5 rounded-panel border border-divider bg-canvas p-1 max-tablet:w-full">
           <Button
             ref={toggle}
             type="button"
@@ -51,12 +51,12 @@ export function NavBar() {
             aria-haspopup="dialog"
             aria-expanded={expanded}
             onClick={() => setOpenedAt(location)}
-            className="hidden max-[901px]:inline-flex mr-auto"
+            className="hidden max-tablet:inline-flex mr-auto"
           >
             <Menu aria-hidden="true" />
             Menu
           </Button>
-          <div className="flex flex-wrap gap-1 max-[901px]:hidden">
+          <div className="flex flex-wrap items-center gap-1.5 max-tablet:hidden">
             {!expanded && <NavigationLinks user={user} />}
           </div>
           {!expanded && <AccountAction user={user} />}
@@ -81,7 +81,7 @@ function NavigationDrawer({ user, toggle, onClose }) {
     const opener = toggle.current;
     const root = document.documentElement;
     const overflow = root.style.overflow;
-    const desktop = window.matchMedia("(min-width: 901px)");
+    const desktop = window.matchMedia("(min-width: 801px)");
     element.showModal();
     close.current.focus();
     root.style.overflow = "hidden";

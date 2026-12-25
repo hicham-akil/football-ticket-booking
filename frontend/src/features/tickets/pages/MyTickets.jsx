@@ -10,7 +10,7 @@ import { myTicketsPath } from "../api/ticketService.js";
 import { resaleTicketId } from "../model/ticketResale.js";
 import { TicketCard } from "../components/TicketCard.jsx";
 import { ResaleForm } from "../components/ResaleForm.jsx";
-import { buttonStyle } from "../../../shared/ui/button.jsx";
+import { buttonVariants } from "../../../shared/ui/button.jsx";
 
 export function MyTickets() {
   const [page, setPage] = useState(0),
@@ -42,7 +42,7 @@ export function MyTickets() {
         showStale
         empty={filter ? "No tickets match this status." : "You have no tickets yet."}
       />
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-4">
+      <div className="mb-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {tickets.map((t) => (
           <TicketCard key={t.id} t={t} stale={!ticketsState.data} />
         ))}
@@ -60,9 +60,11 @@ export function MyTickets() {
         />
       )}
       <PaginationBar data={ticketsState.data} page={page} setPage={setPage} />
-      <Link className={buttonStyle(true)} to={MY_LISTINGS_ROUTE}>
-        My listings
-      </Link>
+      <div className="mt-4 flex justify-center">
+        <Link className={buttonVariants({ variant: "outline" })} to={MY_LISTINGS_ROUTE}>
+          My listings
+        </Link>
+      </div>
     </>
   );
 }

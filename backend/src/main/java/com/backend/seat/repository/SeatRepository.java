@@ -54,7 +54,7 @@ public interface SeatRepository extends JpaRepository<Seat, Integer> {
                                         @Param("now") LocalDateTime now);
 
     @Modifying
-    @Query("UPDATE Seat s SET s.status = 'AVAILABLE', s.lockedBy = null, s.lockExpiresAt = null WHERE s.status = 'LOCKED' AND s.lockExpiresAt <= :now")
+    @Query("UPDATE Seat s SET s.status = 'AVAILABLE', s.lockedBy = null, s.lockExpiresAt = null, s.pendingOrderId = null WHERE s.status = 'LOCKED' AND s.lockExpiresAt <= :now")
     int releaseExpiredLocks(@Param("now") LocalDateTime now);
 
     @Query(value = """
