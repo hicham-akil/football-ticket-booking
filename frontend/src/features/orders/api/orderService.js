@@ -13,16 +13,19 @@ const orderPath = (id) => "/orders/" + id;
 
 export const getOrder = (id) => get(orderPath(id));
 
-export const orderHistory = () => allPages("/orders");
+export const orderByRequest = (key) =>
+  get("/orders/by-request", { headers: { "Idempotency-Key": key } });
 
 export const ownedTickets = (matchId) => allPages("/tickets/me", { params: { matchId } });
 
-export const createOrder = (data, deadline) => {
-  if (!deadline) return post("/orders", data);
-  const ids = [...data.seatIds].sort((a, b) => a - b);
-  const key = [data.matchId, timestamp(deadline), ...ids]
+export const orderKey = (matchId, deadline, seatIds) =>
+  [matchId, timestamp(deadline), ...[...seatIds].sort((a, b) => a - b)]
     .map((n) => n.toString(36))
     .join("-");
+
+export const createOrder = (data, deadline) => {
+  if (!deadline) return post("/orders", data);
+  const key = orderKey(data.matchId, deadline, data.seatIds);
   return post("/orders", data, { headers: { "Idempotency-Key": key } });
 };
 

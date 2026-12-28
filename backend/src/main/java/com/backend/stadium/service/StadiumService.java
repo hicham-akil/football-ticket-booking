@@ -25,10 +25,12 @@ public class StadiumService {
     private final StadiumRepository stadiumRepository;
     private final StadiumMapper stadiumMapper;
 
-    public PagedResponse<StadiumResponse> getAll(String name, String city, String country, Pageable pageable) {
+    public PagedResponse<StadiumResponse> getAll(String name, String city, String country, String search, Pageable pageable) {
         ListSort.validate(pageable, "id", "name", "city", "country", "createdAt", "updatedAt");
+        pageable = ListSort.stable(pageable);
         return PagedResponse.from(stadiumRepository
-                .findByFilters(trimToNull(name), trimToNull(city), trimToNull(country), pageable)
+                .findByFilters(trimToNull(name), trimToNull(city), trimToNull(country),
+                        search == null || search.isBlank() ? null : search.trim(), pageable)
                 .map(stadiumMapper::toResponse));
     }
 

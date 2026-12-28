@@ -27,6 +27,7 @@ public record MatchResponse(
         boolean bookable,
         java.math.BigDecimal fromPrice,
         long availableSeats,
+        String publicationStatus,
         String flagKey
 ) {
 }

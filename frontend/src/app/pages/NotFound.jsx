@@ -1,3 +1,5 @@
+import { ErrorPage } from "./ErrorPage.jsx";
+
 export function NotFound() {
-  return <h1>Page not found</h1>;
+  return <ErrorPage code={404} />;
 }

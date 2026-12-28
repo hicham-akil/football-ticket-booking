@@ -20,7 +20,7 @@ public class SeatMapper {
                 seat.getZone().getName(),
                 seat.getSeatRow(),
                 seat.getSeatNumber(),
-                seat.getPrice(),
+                effectiveStatus == SeatStatus.AVAILABLE ? seat.getPrice() : seat.acceptedPrice(),
                 effectiveStatus,
                 expiresAt
         );

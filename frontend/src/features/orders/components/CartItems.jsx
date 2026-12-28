@@ -1,4 +1,4 @@
-import { money } from "../../../shared/lib/formatters.js";
+import { seatLabel, money } from "../../../shared/lib/formatters.js";
 import { Button } from "../../../shared/ui/button.jsx";
 
 export function CartItems({ order, seats, active, disabled, onRemove }) {
@@ -9,9 +9,7 @@ export function CartItems({ order, seats, active, disabled, onRemove }) {
           className="flex flex-wrap items-center gap-3 px-4 py-3 text-control"
           key={seat.id}
         >
-          <span className="flex-1 font-medium">
-            {seat.zoneName} · {seat.seatRow}/{seat.seatNumber}
-          </span>
+          <span className="flex-1 font-medium">{seatLabel(seat)}</span>
           <strong className="font-bold tabular-nums">{money(seat.price)}</strong>
           {!order && active && (
             <Button

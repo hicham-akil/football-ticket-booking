@@ -1,14 +1,15 @@
+import { useSandboxPayments } from "../../../shared/hooks/paymentCapabilities.js";
 import { STAFF_ROLES, useAuth } from "../../auth/hooks/AuthContext.jsx";
 import { useState } from "react";
-import { Link, generatePath, useSearchParams } from "react-router-dom";
+import { Link, useLocation, generatePath, useSearchParams } from "react-router-dom";
 import { upcomingWeek, weekFixtures } from "../model/upcomingWeek.js";
 import { MATCHES_ROUTE, MATCH_DETAILS_ROUTE } from "../../../app/routes/Routes.jsx";
 import { filterQuery } from "../../../shared/lib/filters.js";
-import { date } from "../../../shared/lib/formatters.js";
-import { bookingOpen, timestamp } from "../../../shared/lib/rules.js";
+import { date, money } from "../../../shared/lib/formatters.js";
+import { primaryBookingOpen, timestamp } from "../../../shared/lib/rules.js";
 import { list } from "../../../shared/api/services.js";
 import { useData } from "../../../shared/hooks/useData.js";
-import { Status } from "../../../shared/ui/Status.jsx";
+import { Feedback, Status } from "../../../shared/ui/Status.jsx";
 import { Skeleton } from "../../../shared/ui/skeleton.jsx";
 import { PaginationBar } from "../../../shared/ui/pagination.jsx";
 import { MatchTeams } from "../../../shared/ui/MatchTeams.jsx";
@@ -20,10 +21,11 @@ import { buttonVariants } from "../../../shared/ui/button.jsx";
 const benefits = [
   ["Personalized tickets", "Find your tickets and QR codes in one place."],
   ["Temporary seat hold", "You have 10 minutes to confirm your seats."],
-  ["Sandbox payment", "No real banking details required."],
+  ["Ticket prices", "All prices are shown in Moroccan dirhams."],
   ["Official resale", "List your ticket at or below its original price."],
 ];
 function DiscoveryHero({ match, loading, weekly }) {
+  const sandbox = useSandboxPayments();
   const { user } = useAuth();
   return (
     <header className="mb-section grid items-center gap-8 rounded-hero bg-discovery p-6 min-[801px]:grid-cols-[1fr_minmax(340px,440px)] min-[801px]:p-12">
@@ -43,12 +45,13 @@ function DiscoveryHero({ match, loading, weekly }) {
           <MatchTeams match={match} />
           <p className="text-meta text-on-dark">
             {date(match.kickoffAt)} · {match.stadiumName}
+            {match.fromPrice != null && <> · From {money(match.fromPrice)}</>}
           </p>
           <Link
             className={buttonVariants({ variant: "inverse" })}
             to={generatePath(MATCH_DETAILS_ROUTE, { id: match.id })}
           >
-            {STAFF_ROLES.includes(user?.role) ? "View match" : "Reserve now"}
+            {!sandbox || STAFF_ROLES.includes(user?.role) ? "View match" : "Reserve now"}
           </Link>
         </div>
       ) : weekly ? (
@@ -64,6 +67,7 @@ function DiscoveryHero({ match, loading, weekly }) {
   );
 }
 export function Catalogue() {
+  const location = useLocation();
   const [params, setParams] = useSearchParams();
   const [defaultFrom] = useState(() => new Date().toISOString().slice(0, 19));
   const { page, query, error } = filterQuery(params);
@@ -82,15 +86,21 @@ export function Catalogue() {
             teams={teams}
             competitions={competitions}
           />
-          {error && (
-            <p role="alert" className="text-danger">
-              {error}
-            </p>
-          )}
+          <Feedback key={location.key} tone="error" timed>
+            {error}
+          </Feedback>
         </>
       }
       empty={
-        ["teamId", "competitionId", "from", "to"].some((key) => params.get(key))
+        [
+          "teamId",
+          "competitionId",
+          "from",
+          "to",
+          "search",
+          "maxPrice",
+          "availableOnly",
+        ].some((key) => params.get(key))
           ? "No matches fit these filters. Try a different team, competition or date."
           : "No upcoming matches are available."
       }
@@ -118,6 +128,34 @@ export function UpcomingMatches() {
     data: state.data && weekFixtures(state.data, range),
     stale: state.stale && weekFixtures(state.stale, range),
   };
+  const emptyWeek = !state.loading && !state.error && matchesState.data?.length === 0;
+  const later = useData(
+    emptyWeek
+      ? matchesPath(
+          new URLSearchParams({
+            published: "true",
+            from: range.to,
+            availableOnly: "true",
+            size: "5",
+            sort: "kickoffAt,asc",
+          }),
+        )
+      : null,
+    { publicOnly: true },
+  );
+  if (emptyWeek)
+    return (
+      <>
+        <p role="status" className="mb-3 text-meta">
+          No matches are scheduled for the next seven days.
+        </p>
+        <Discovery
+          matchesState={later}
+          later
+          empty="No later matches are currently available."
+        />
+      </>
+    );
   return (
     <Discovery
       matchesState={matchesState}
@@ -126,11 +164,11 @@ export function UpcomingMatches() {
   );
 }
 
-function Discovery({ matchesState, filters, empty, pagination }) {
+function Discovery({ matchesState, filters, empty, pagination, later }) {
   const matches = list(matchesState.data ?? matchesState.stale);
   const next = list(matchesState.data).reduce(
     (first, match) =>
-      bookingOpen(match) &&
+      primaryBookingOpen(match) &&
       (!first || timestamp(match.kickoffAt) < timestamp(first.kickoffAt))
         ? match
         : first,
@@ -151,7 +189,7 @@ function Discovery({ matchesState, filters, empty, pagination }) {
           </>
         ) : (
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="m-0">Next 7 days</h2>
+            <h2 className="m-0">{later ? "Next available matches" : "Next 7 days"}</h2>
             {(next || matchesState.loading) && (
               <Link
                 className={buttonVariants({ variant: "outline", size: "sm" })}

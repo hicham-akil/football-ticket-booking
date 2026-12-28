@@ -83,31 +83,31 @@ export function Router() {
         <Route path={MARKETPLACE_ROUTE} element={<Marketplace />} />
         <Route path={RESALE_DETAILS_ROUTE} element={<ResaleDetails />} />
         <Route path={LOGIN_ROUTE} element={<LoginRoute />} />
-        <Route element={<ProtectedRoute roles={["SUPPORTER"]} />}>
-          <Route path={CART_ROUTE} element={<Cart />} />
-          <Route path={MY_ORDERS_ROUTE} element={<MyOrders />} />
-          <Route path={MY_TICKETS_ROUTE} element={<MyTickets />} />
-          <Route path={TICKET_DETAILS_ROUTE} element={<TicketDetails />} />
-          <Route path={MY_LISTINGS_ROUTE} element={<MyListings />} />
-        </Route>
-        <Route element={<ProtectedRoute />}>
-          <Route path={PROFILE_ROUTE} element={<Profile />} />
-        </Route>
-        <Route element={<ProtectedRoute roles={STAFF_ROLES} />}>
-          <Route path={ADMIN_ROUTE} element={<AdminDashboard />} />
-          <Route
-            path={KPI_ROUTE}
-            element={
-              <React.Suspense
-                fallback={<LoadingState subject="report" layout="detail" />}
-              >
-                <DashboardKPI />
-              </React.Suspense>
-            }
-          />
-        </Route>
-        <Route path={NOT_FOUND_ROUTE} element={<NotFound />} />
       </Route>
+      <Route element={<ProtectedRoute allowGuest roles={["SUPPORTER"]} />}>
+        <Route path={CART_ROUTE} element={<Cart />} />
+      </Route>
+      <Route element={<ProtectedRoute roles={["SUPPORTER"]} />}>
+        <Route path={MY_ORDERS_ROUTE} element={<MyOrders />} />
+        <Route path={MY_TICKETS_ROUTE} element={<MyTickets />} />
+        <Route path={TICKET_DETAILS_ROUTE} element={<TicketDetails />} />
+        <Route path={MY_LISTINGS_ROUTE} element={<MyListings />} />
+      </Route>
+      <Route element={<ProtectedRoute />}>
+        <Route path={PROFILE_ROUTE} element={<Profile />} />
+      </Route>
+      <Route element={<ProtectedRoute roles={STAFF_ROLES} />}>
+        <Route path={ADMIN_ROUTE} element={<AdminDashboard />} />
+        <Route
+          path={KPI_ROUTE}
+          element={
+            <React.Suspense fallback={<LoadingState subject="report" layout="detail" />}>
+              <DashboardKPI />
+            </React.Suspense>
+          }
+        />
+      </Route>
+      <Route path={NOT_FOUND_ROUTE} element={<NotFound />} />
     </Routes>
   );
 }

@@ -1,5 +1,12 @@
 import { useState, useEffect, useCallback } from "react";
-import { get, getPublic, allPages, seatPages, errorText } from "../api/services.js";
+import {
+  ticketUpdates,
+  get,
+  getPublic,
+  allPages,
+  seatPages,
+  errorText,
+} from "../api/services.js";
 import { sessionGeneration } from "../api/axios.js";
 
 export function useData(
@@ -9,6 +16,12 @@ export function useData(
   const [state, set] = useState(null);
   const [version, bump] = useState(0);
   const refresh = useCallback(() => bump((v) => v + 1), []);
+
+  useEffect(() => {
+    if (!/^\/(orders|tickets|resale)([/?]|$)/.test(path)) return;
+    ticketUpdates?.addEventListener("message", refresh);
+    return () => ticketUpdates?.removeEventListener("message", refresh);
+  }, [path, refresh]);
 
   // Retries replace the request, not the identity of its read-only snapshot.
   const key = JSON.stringify([

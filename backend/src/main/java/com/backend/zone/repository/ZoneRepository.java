@@ -14,6 +14,11 @@ import java.util.Optional;
 
 public interface ZoneRepository extends JpaRepository<Zone, Integer> {
 
+    @Query("select distinct z.stadium.id from Zone z where z.stadium.id in :ids")
+    java.util.Set<Integer> configuredStadiums(@Param("ids") List<Integer> ids);
+
+    boolean existsByStadiumId(Integer stadiumId);
+
     List<Zone> findByStadiumIdOrderByNameAsc(Integer stadiumId);
 
     Page<Zone> findByStadiumIdOrderByNameAsc(Integer stadiumId, Pageable pageable);

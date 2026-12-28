@@ -12,7 +12,7 @@ export function ResaleFilters({ search, setSearch, matches }) {
         state={matches}
         optionLabel={matchName}
       />
-      <Field label="Minimum price (MAD)">
+      <Field label="Minimum price (DH)">
         <Input
           name="minPrice"
           type="number"
@@ -21,7 +21,7 @@ export function ResaleFilters({ search, setSearch, matches }) {
           defaultValue={search.get("minPrice") || ""}
         />
       </Field>
-      <Field label="Maximum price (MAD)">
+      <Field label="Maximum price (DH)">
         <Input
           name="maxPrice"
           type="number"

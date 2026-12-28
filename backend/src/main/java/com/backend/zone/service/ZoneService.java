@@ -59,6 +59,7 @@ public class ZoneService {
                 request.seatsPerRow()
         );
 
+        zone.assignCategory(request.category());
         Zone savedZone = zoneRepository.save(zone);
 
         return ZoneMapper.toResponse(savedZone);
@@ -67,6 +68,7 @@ public class ZoneService {
     // GET ALL ZONES (OPTIONAL STADIUM & NAME FILTERS)
     public PagedResponse<ZoneResponse> getZones(Integer stadiumId, String name, Pageable pageable) {
         ListSort.validate(pageable, "id", "name", "rowCount", "seatsPerRow", "stadium.id", "stadium.name");
+        pageable = ListSort.stable(pageable);
         String normalizedName = (name != null && !name.isBlank()) ? name.trim() : null;
         return PagedResponse.from(zoneRepository
                 .findByFilters(stadiumId, normalizedName, pageable)
@@ -76,6 +78,7 @@ public class ZoneService {
     // GET ALL ZONES OF A STADIUM
     public PagedResponse<ZoneResponse> getZonesByStadium(Integer stadiumId, String name, Pageable pageable) {
         ListSort.validate(pageable, "id", "name", "rowCount", "seatsPerRow", "stadium.id", "stadium.name");
+        pageable = ListSort.stable(pageable);
 
         if (!stadiumRepository.existsById(stadiumId)) {
             throw new ResponseStatusException(
@@ -133,6 +136,7 @@ public class ZoneService {
             );
         }
 
+        zone.assignCategory(request.category());
         zone.update(
                 name,
                 request.rowCount(),

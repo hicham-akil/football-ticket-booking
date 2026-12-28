@@ -22,7 +22,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
+import com.backend.match.service.match.MatchPricing;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -41,6 +41,7 @@ class DemoFixtures implements ApplicationRunner {
     private final TeamRepository teams;
     private final MatchRepository matches;
     private final MatchAdminService publication;
+    private final MatchPricing pricing;
 
     @Override
     @Transactional
@@ -75,14 +76,17 @@ class DemoFixtures implements ApplicationRunner {
             var venue = stadiums.save(Stadium.create("Demo " + city + " Park", city, league.getCountry()));
             var standard = zones.save(Zone.create(venue, "North Stand", 4, 12));
             var premium = zones.save(Zone.create(venue, "West Premium", 2, 8));
+            premium.assignCategory(Zone.Category.PREMIUM);
             var home = teams.save(Team.create(apiId, city + " Rovers", "Rovers", "ROV", null, venue.getName(), venue));
             var away = teams.save(Team.create(apiId - 100, city + " Athletic", "Athletic", "ATH", null, null, null));
             var start = kickoff.plusDays(i + 1);
             var match = matches.saveAndFlush(Match.create(apiId, league, start.getYear(), 1,
                     home, away, venue, start, MatchStatus.SCHEDULED, null));
-            publication.publish(match.getId(), new PublishMatchRequest(List.of(
-                    new PublishMatchRequest.ZonePrice(standard.getId(), BigDecimal.valueOf(60 + i * 10L)),
-                    new PublishMatchRequest.ZonePrice(premium.getId(), BigDecimal.valueOf(150 + i * 10L))), 4));
+            var quote = pricing.preview(match.getId());
+            var prices = quote.zonePrices().stream()
+                    .map(line -> new PublishMatchRequest.ZonePrice(line.zoneId(), line.price())).toList();
+            publication.publish(match.getId(), new PublishMatchRequest(prices, 4, quote.revision(),
+                    List.of(standard.getId(), premium.getId())));
         }
     }
 }

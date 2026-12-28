@@ -1,14 +1,14 @@
 import { CalendarDays, MapPin } from "lucide-react";
 import { Link, generatePath } from "react-router-dom";
 import { MATCH_DETAILS_ROUTE } from "../../../app/routes/Routes.jsx";
-import { date, enumLabel } from "../../../shared/lib/formatters.js";
+import { date, enumLabel, money } from "../../../shared/lib/formatters.js";
 import { MatchTeams } from "../../../shared/ui/MatchTeams.jsx";
-import { bookingOpen } from "../../../shared/lib/rules.js";
+import { bookingOpen, primaryBookingOpen } from "../../../shared/lib/rules.js";
 import { buttonVariants } from "../../../shared/ui/button.jsx";
 import { CountryFlag } from "../../../shared/ui/CountryFlag.jsx";
 
 export function FixtureRow({ match, featured }) {
-  const open = bookingOpen(match);
+  const open = primaryBookingOpen(match);
   return (
     <article
       className={
@@ -42,7 +42,19 @@ export function FixtureRow({ match, featured }) {
             "ml-5 text-legend font-medium " + (open ? "text-success" : "text-ink-soft")
           }
         >
-          {open ? "Booking open" : enumLabel(match.status)}
+          {open
+            ? "Booking open"
+            : bookingOpen(match)
+              ? "No seats available"
+              : enumLabel(match.status)}
+          {open && Number.isInteger(match.availableSeats) && (
+            <>
+              {" "}
+              · {match.availableSeats} {match.availableSeats === 1 ? "seat" : "seats"}{" "}
+              available
+            </>
+          )}
+          {open && match.fromPrice != null && <> · From {money(match.fromPrice)}</>}
         </span>
       </div>
       <Link

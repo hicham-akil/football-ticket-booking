@@ -38,8 +38,9 @@ public class UserController {
     public ApiResponse<PagedResponse<UserResponse>> getAll(
             @RequestParam(required = false) String name,
             @RequestParam(required = false) Role role,
+            @RequestParam(required = false) String search,
             @PageableDefault(size = 5, sort = "id") Pageable pageable) {
-        return ApiResponse.of("Users retrieved successfully", userService.getAll(name, role, pageable));
+        return ApiResponse.of("Users retrieved successfully", userService.getAll(name, role, search, pageable));
     }
 
     @GetMapping("/me")

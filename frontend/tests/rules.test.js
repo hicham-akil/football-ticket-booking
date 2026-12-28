@@ -7,11 +7,27 @@ import {
   qrOK,
   timestamp,
   bookingOpen,
+  primaryBookingOpen,
   seatAvailable,
   orderExpiry,
   sumPrices,
 } from "../src/shared/lib/rules.js";
 const now = Date.parse("2026-12-20T15:00:00Z");
+test("primary inventory does not close resale", () => {
+  const match = {
+    published: true,
+    status: "TIMED",
+    kickoffAt: "2026-12-21T15:00:00Z",
+    availableSeats: 0,
+  };
+  assert.equal(bookingOpen(match, now), true);
+  assert.equal(primaryBookingOpen(match, now), false);
+  assert.equal(primaryBookingOpen({ ...match, availableSeats: 1 }, now), true);
+  assert.equal(
+    primaryBookingOpen({ ...match, availableSeats: 1, bookable: false }, now),
+    false,
+  );
+});
 test("implicit UTC", () => assert.equal(timestamp("2026-12-20T15:00:00"), now));
 test("ten-minute seat hold", () => {
   assert.equal(remaining("2026-12-20T15:10:00", now), 600);

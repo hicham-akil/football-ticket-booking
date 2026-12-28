@@ -138,6 +138,13 @@ public class TicketStore {
                 .getResultList();
     }
 
+    public boolean wasTransferred(Integer orderId) {
+        return !em.createQuery("""
+                SELECT r.id FROM ResaleListing r
+                WHERE r.ticket.order.id = :orderId AND r.status = 'SOLD'
+                """, Integer.class).setParameter("orderId", orderId).setMaxResults(1).getResultList().isEmpty();
+    }
+
     public long countActiveTicketsByOwnerAndMatch(Integer ownerId, Integer matchId) {
         return em.createQuery("""
                         SELECT COUNT(t) FROM Ticket t
@@ -147,7 +154,7 @@ public class TicketStore {
                         """, Long.class)
                 .setParameter("ownerId", ownerId)
                 .setParameter("matchId", matchId)
-                .setParameter("statuses", List.of(TicketStatus.VALID, TicketStatus.FOR_SALE))
+                .setParameter("statuses", List.of(TicketStatus.VALID, TicketStatus.FOR_SALE, TicketStatus.USED))
                 .getSingleResult();
     }
 }

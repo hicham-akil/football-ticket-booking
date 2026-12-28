@@ -1,3 +1,4 @@
+import { readDraft, reviewSelection } from "../../orders/model/guestCart.js";
 import { useState, useEffect, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { CART_ROUTE } from "../../../app/routes/Routes.jsx";
@@ -31,26 +32,34 @@ export function useSeatSelection(id) {
 
   const { state } = useLocation();
 
-  const [guest] = useState(
-    () => auth.user?.role === "SUPPORTER" && guestSelection(state?.selection, Number(id)),
-  );
+  const [guest] = useState(() => {
+    if (auth.user && auth.user.role !== "SUPPORTER") return null;
+    if (state?.reviewCart) return reviewSelection(readDraft(), Number(id));
+    return auth.user && guestSelection(state?.selection, Number(id));
+  });
 
   const [zone, setZone] = useState(guest?.zone ?? null);
-  const [page, setPage] = useState(guest?.picks?.[0]?.page ?? 0);
+  const [page, setPage] = useState(guest?.page ?? guest?.picks?.[0]?.page ?? 0);
   const [picks, setPicks] = useState(guest?.picks ?? []);
 
   const picked = picks.map((seat) => seat.id);
 
   const stands = list(zones.data);
 
-  const selectedZoneId = zone ?? stands[0]?.zoneId;
+  const readOnly = auth.user && auth.user.role !== "SUPPORTER";
+  const selectedZoneId = readOnly ? null : (zone ?? stands[0]?.zoneId);
 
   const validZone = stands.some((stand) => stand.zoneId === selectedZoneId);
 
   const inventory = {
     zoneId: selectedZoneId,
     page,
-    pages: [...new Set(picks.map((pick) => pick.page))]
+    pages: [
+      ...new Set([
+        ...picks.map((pick) => pick.page),
+        ...(zone === guest?.zone ? (guest?.pages ?? []) : []),
+      ]),
+    ]
       .filter((index) => index !== page)
       .sort((firstPage, secondPage) => firstPage - secondPage),
   };
@@ -74,7 +83,10 @@ export function useSeatSelection(id) {
 
   const match = matchState.data ?? matchState.stale;
 
-  const open = validZone && bookingOpen(matchState.data, now);
+  const soldOut = zones.data
+    ? stands.every((s) => s.availableSeats === 0)
+    : matchState.data?.availableSeats === 0;
+  const open = !soldOut && validZone && bookingOpen(matchState.data, now);
 
   const request = useRef(null);
 
@@ -99,6 +111,8 @@ export function useSeatSelection(id) {
     setSelectionNotice("Some seats are no longer available. Review your selection.");
   }, [seats.data, action.busy, selected.length, picked.length]);
 
+  const cap = match?.maxTicketsPerUser;
+  const limit = Number.isInteger(cap) && cap > 0 ? Math.min(10, cap) : 10;
   const held = booking && remaining(booking.expiresAt, now) !== 0;
 
   async function reserve() {
@@ -119,7 +133,7 @@ export function useSeatSelection(id) {
     if (result.outcome === "locked") {
       if (!setBooking(result.booking)) return;
       navigate(CART_ROUTE);
-      return;
+      return true;
     }
 
     if (result.ids) setPicks(picks.filter((pick) => result.ids.includes(pick.id)));
@@ -142,7 +156,7 @@ export function useSeatSelection(id) {
     setPicks((old) =>
       old.some((pick) => pick.id === seat.id)
         ? old.filter((x) => x.id !== seat.id)
-        : old.length < 10
+        : old.length < limit
           ? [...old, { id: seat.id, page }]
           : old,
     );
@@ -157,12 +171,14 @@ export function useSeatSelection(id) {
     setPage,
     picks,
     picked,
+    limit,
     seats,
     action,
     available,
     selected,
     match,
     open,
+    soldOut,
     selectionNotice,
     held,
     reserve,

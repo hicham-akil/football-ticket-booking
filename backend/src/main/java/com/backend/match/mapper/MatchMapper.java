@@ -10,7 +10,13 @@ import org.springframework.stereotype.Component;
 @Component
 public class MatchMapper {
 
-    public MatchResponse toResponse(Match match, Inventory inventory, LocalDateTime now) {
+    public MatchResponse toResponse(Match match, Inventory inventory, LocalDateTime now, boolean hasZones) {
+        boolean scheduled = match.getStatus() == MatchStatus.SCHEDULED || match.getStatus() == MatchStatus.TIMED;
+        String publication = match.isPublished() ? "PUBLISHED"
+                : !scheduled ? "INVALID_STATUS"
+                : !match.getKickoffAt().isAfter(now.plusHours(3)) ? "CLOSED"
+                : match.getStadium() == null ? "NO_STADIUM"
+                : !hasZones ? "NO_ZONES" : "READY";
         return new MatchResponse(
                 match.getId(),
                 match.getCompetition().getCode(),
@@ -32,9 +38,10 @@ public class MatchMapper {
                 match.getStadium() == null ? null : match.getStadium().getId(),
                 match.getMaxTicketsPerUser(),
                 match.isPublished() && match.getKickoffAt().isAfter(now)
-                        && (match.getStatus() == MatchStatus.SCHEDULED || match.getStatus() == MatchStatus.TIMED),
+                        && scheduled && inventory != null && inventory.getAvailableSeats() > 0,
                 inventory == null ? null : inventory.getFromPrice(),
                 inventory == null ? 0 : inventory.getAvailableSeats(),
+                publication,
                 com.backend.common.CountryFlags.key(match.getCompetition().getCountry())
         );
     }

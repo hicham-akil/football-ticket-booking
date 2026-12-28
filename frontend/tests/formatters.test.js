@@ -2,13 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { date, money, enumLabel } from "../src/shared/lib/formatters.js";
 
-test("MAD amounts retain zero, cents, negative amounts and decimal strings", () => {
+test("DH amounts retain zero, cents, negative amounts and decimal strings", () => {
   for (const [amount, expected] of [
-    [0, "MAD 0.00"],
-    [0.01, "MAD 0.01"],
-    [-25.5, "-MAD 25.50"],
-    ["12345.67", "MAD 12,345.67"],
-    [" 90 ", "MAD 90.00"],
+    [0, "0.00 DH"],
+    [0.01, "0.01 DH"],
+    [-25.5, "-25.50 DH"],
+    ["12345.67", "12,345.67 DH"],
+    [" 90 ", "90.00 DH"],
   ]) {
     assert.equal(money(amount).replace(/\s/g, " "), expected);
   }

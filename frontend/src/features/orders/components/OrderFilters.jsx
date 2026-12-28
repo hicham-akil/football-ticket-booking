@@ -6,7 +6,7 @@ export function OrderFilters({ filter, setFilter, payment, setPayment, setPage }
       <FilterSelect
         label="Status"
         value={filter}
-        options={["PENDING", "PAID", "CANCELLED"]}
+        options={["PENDING", "PAID", "EXPIRED", "CANCELLED"]}
         setValue={setFilter}
         setPage={setPage}
       />

@@ -11,9 +11,13 @@ import org.springframework.web.server.ResponseStatusException;
 public class PaymentMode {
     private final Environment environment;
 
-    public void requireSandbox() {
+    public boolean sandboxEnabled() {
         String[] profiles = environment.getActiveProfiles();
-        if (profiles.length != 1 || !("sandbox".equals(profiles[0]) || "demo".equals(profiles[0]))) {
+        return profiles.length == 1 && ("sandbox".equals(profiles[0]) || "demo".equals(profiles[0]));
+    }
+
+    public void requireSandbox() {
+        if (!sandboxEnabled()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "Simulated payments are disabled in this environment");
         }

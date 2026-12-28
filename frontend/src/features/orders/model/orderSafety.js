@@ -13,8 +13,20 @@ function matchesSeats(items, seats) {
   );
 }
 
+export function displayStatus(order, now = Date.now()) {
+  if (order.paymentStatus === "REFUNDED") return "REFUNDED";
+  if (order.status === "PENDING") {
+    if (order.paymentStatus === "ACCEPTED") return "ACCEPTED";
+    if (remaining(orderExpiry(order), now) === 0) return "EXPIRED";
+  }
+  return order.status;
+}
+
 export function canCancel(order, now = Date.now()) {
-  if (order.status === "PENDING") return remaining(orderExpiry(order), now) > 0;
+  if (order.status === "PENDING")
+    return (
+      displayStatus(order, now) === "PENDING" && remaining(orderExpiry(order), now) > 0
+    );
   return order.status === "PAID" && before(order.kickoffAt, 0, now);
 }
 
@@ -51,15 +63,21 @@ export function verifyCancellation(original, current, userId, tickets, now = Dat
   }
 }
 
-export function createdOrder(o, booking, userId) {
+export function belongsToBooking(o, booking, userId) {
   return (
     Number.isInteger(o?.id) &&
     o.id > 0 &&
     o.userId === userId &&
     o.matchId === booking.matchId &&
-    o.status === "PENDING" &&
-    ["DECLINED", "NOT_ATTEMPTED"].includes(o.paymentStatus) &&
     matchesSeats(o.items, booking.seats)
+  );
+}
+
+export function createdOrder(o, booking, userId) {
+  return (
+    belongsToBooking(o, booking, userId) &&
+    o.status === "PENDING" &&
+    ["DECLINED", "NOT_ATTEMPTED"].includes(o.paymentStatus)
   );
 }
 

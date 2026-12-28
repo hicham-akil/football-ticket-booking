@@ -38,24 +38,26 @@ public class MatchController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime to,
             @RequestParam(required = false) Boolean published,
             @RequestParam(required = false) String search,
+            @RequestParam(required = false) java.math.BigDecimal maxPrice,
+            @RequestParam(defaultValue = "false") boolean availableOnly,
             @PageableDefault(size = 5) Pageable pageable,
             Authentication authentication) {
         return ApiResponse.of("Matches retrieved successfully",
                 matchService.getMatches(competition, competitionId, teamId, status, season, from, to,
-                        published, search, isAdmin(authentication), pageable));
+                        published, search, maxPrice, availableOnly, canManageMatches(authentication), pageable));
     }
 
     @GetMapping("/{id}")
     public ApiResponse<MatchResponse> getById(@PathVariable Integer id, Authentication authentication) {
         MatchResponse match = matchService.getById(id);
-        if (!match.published() && !isAdmin(authentication)) {
+        if (!match.published() && !canManageMatches(authentication)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Match not found");
         }
         return ApiResponse.of("Match retrieved successfully", match);
     }
 
-    private static boolean isAdmin(Authentication a) {
+    private static boolean canManageMatches(Authentication a) {
         return a != null && a.getAuthorities().stream()
-                .anyMatch(g -> "ROLE_ADMIN".equals(g.getAuthority()));
+                .anyMatch(g -> "ROLE_ADMIN".equals(g.getAuthority()) || "ROLE_MANAGEMENT".equals(g.getAuthority()));
     }
 }

@@ -4,7 +4,20 @@ export const get = async (p, c) => unwrap(await api.get(p, c));
 
 export const getPublic = async (p, c) => unwrap(await publicApi.get(p, c));
 
-export const post = async (p, d, config) => unwrap(await api.post(p, d, config));
+// Other tabs may be showing the same order, listing or QR. Send no account data.
+export const ticketUpdates =
+  typeof window !== "undefined" && window.BroadcastChannel
+    ? new window.BroadcastChannel("footpass.ticketUpdates")
+    : null;
+
+export async function post(p, d, config) {
+  try {
+    return unwrap(await api.post(p, d, config));
+  } finally {
+    // A lost response can also mean that the write committed.
+    if (/^\/(orders|resale)(\/|$)/.test(p)) ticketUpdates?.postMessage("refresh");
+  }
+}
 
 export const patch = async (p, d) => unwrap(await api.patch(p, d));
 
@@ -21,10 +34,28 @@ export async function seatPages(path, { zoneId, page, pages, signal }) {
       getPublic(path, { params: { zoneId, page: index, size: 100 }, signal }),
     ),
   );
-  return { ...results[0], content: list(results[0]), rows: results.flatMap(list) };
+  const pageBySeat = new Map();
+  results.forEach((result, index) => {
+    for (const seat of list(result)) pageBySeat.set(seat.id, requests[index]);
+  });
+  return {
+    ...results[0],
+    content: list(results[0]),
+    rows: results.flatMap(list),
+    pageBySeat,
+  };
 }
 
 export async function allPages(path, { params = {}, signal, publicOnly = false } = {}) {
+  // Only the unfiltered public dropdowns need projections. Weekly fixtures and
+  // authenticated administration reads still require the complete records.
+  const options =
+    publicOnly &&
+    ((["/teams", "/competitions"].includes(path) && !Object.keys(params).length) ||
+      (path === "/matches" &&
+        params.published === "true" &&
+        Object.keys(params).length === 1));
+  if (options) params = { ...params, view: "options" };
   const rows = [];
   let page = 0;
 

@@ -5,7 +5,6 @@ import com.backend.competition.entity.Competition;
 import com.backend.competition.repository.CompetitionRepository;
 import com.backend.match.dto.match.MatchResponse;
 import com.backend.match.dto.match.PublishMatchRequest;
-import com.backend.match.dto.team.UpdateTeamStadiumRequest;
 import com.backend.match.dto.match.UpdateMatchStatusRequest;
 import com.backend.match.entity.Match;
 import com.backend.match.entity.Team;
@@ -13,7 +12,9 @@ import com.backend.match.enums.MatchStatus;
 import com.backend.match.repository.match.MatchRepository;
 import com.backend.match.repository.team.TeamRepository;
 import com.backend.match.service.match.MatchAdminService;
-import com.backend.match.service.team.TeamService;
+import com.backend.match.service.match.MatchPricing;
+import com.backend.zone.entity.Zone;
+import java.util.Map;
 import com.backend.order.dto.order.CreateOrderRequest;
 import com.backend.order.dto.order.OrderResponse;
 import com.backend.order.dto.payment.PaymentRequest;
@@ -70,8 +71,8 @@ class TicketingEndToEndIntegrationTest {
 
     @Autowired private StadiumService stadiumService;
     @Autowired private ZoneService zoneService;
-    @Autowired private TeamService teamService;
     @Autowired private CompetitionRepository competitionRepository;
+    @Autowired private com.backend.stadium.repository.StadiumRepository venues;
     @Autowired private TeamRepository teamRepository;
     @Autowired private MatchRepository matchRepository;
     @Autowired private MatchAdminService matchAdminService;
@@ -80,6 +81,70 @@ class TicketingEndToEndIntegrationTest {
     @Autowired private TicketService ticketService;
     @Autowired private ResaleService resaleService;
     @Autowired private UserRepository userRepository;
+    @Autowired private MatchPricing pricing;
+    @Autowired private com.backend.match.service.match.PricingRefresh refresh;
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    @Test
+    void automaticPricesRespectOverridesAndReservedSeats() {
+        var user = userRepository.save(User.create("Price", "Test", "pricing@example.com", null, "hash", Role.SUPPORTER));
+        var venue = stadiumService.create(new StadiumRequest("Pricing Arena", "Rabat", "Morocco"));
+        var zone = zoneService.createZone(venue.id(), new ZoneRequest("West", 1, 4, Zone.Category.PREMIUM));
+        var home = teamRepository.save(Team.create(78001, "Price Home", "Home", "PH", null, null, null));
+        var away = teamRepository.save(Team.create(78002, "Price Away", "Away", "PA", null, null, null));
+        home.setStadium(venues.findById(venue.id()).orElseThrow());
+        teamRepository.save(home);
+        var fixture = matchRepository.save(Match.create(89001, competitionRepository.findByCode("PL").orElseThrow(),
+                2026, 1, home, away, teamRepository.findById(home.getId()).orElseThrow().getStadium(),
+                LocalDateTime.now().plusDays(7), MatchStatus.TIMED, null));
+        int id = fixture.getId();
+        refresh.afterImport();
+        assertThat(jdbc.queryForObject("SELECT automatic_price FROM match_zone_prices WHERE match_id=?",
+                BigDecimal.class, id)).isEqualByComparingTo("525");
+        var initial = pricing.preview(id);
+        var auto = initial.zonePrices().getFirst();
+        assertThat(auto.manual()).isFalse();
+        assertThat(auto.price()).isEqualByComparingTo("525");
+        var custom = List.of(new PublishMatchRequest.ZonePrice(zone.id(), new BigDecimal("82.25")));
+        var draft = new PublishMatchRequest(custom, null, initial.revision(), List.of());
+        var saved = pricing.save(id, draft, false);
+        assertThat(pricing.preview(id).zonePrices().getFirst().manual()).isTrue();
+        assertThatThrownBy(() -> pricing.save(id, draft, false)).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> matchAdminService.publish(id, new PublishMatchRequest(
+                List.of(new PublishMatchRequest.ZonePrice(zone.id(), BigDecimal.TEN)), null)))
+                .isInstanceOf(ResponseStatusException.class);
+        matchAdminService.publish(id, new PublishMatchRequest(custom, null, saved.revision(), List.of()));
+        var seats = seatService.getMatchSeats(id, zone.id(), SeatStatus.AVAILABLE, PageRequest.of(0, 5)).content();
+        int held = seats.getFirst().id(), available = seats.getLast().id();
+        seatService.lockSeats(id, user.getId(), new SeatLockRequest(List.of(held), Map.of(held, custom.getFirst().price())));
+        var reset = pricing.save(id, new PublishMatchRequest(
+                List.of(new PublishMatchRequest.ZonePrice(zone.id(), auto.price())), null,
+                pricing.preview(id).revision(), List.of(zone.id())), false);
+        assertThat(reset.zonePrices().getFirst().manual()).isFalse();
+        assertThatThrownBy(() -> seatService.lockSeats(id, user.getId(),
+                new SeatLockRequest(List.of(available), Map.of(available, custom.getFirst().price()))))
+                .isInstanceOf(ResponseStatusException.class).hasMessageContaining("prices changed");
+        var order = orderService.createOrder(user.getId(), new CreateOrderRequest(id, List.of(held)));
+        assertThat(order.totalAmount()).isEqualByComparingTo("82.25");
+        var buyer = new AuthenticatedUser(user.getId(), user.getEmail(), "hash", Role.SUPPORTER);
+        var paid = orderService.pay(order.id(), buyer, new PaymentRequest("pricing-first", true));
+        assertThat(paid.totalAmount()).isEqualByComparingTo("82.25");
+        var nextSeats = seats.subList(1, 3).stream().map(SeatResponse::id).toList();
+        seatService.lockSeats(id, user.getId(), new SeatLockRequest(nextSeats));
+        refresh.refreshDemand();
+        // Three of four places occupied, but only one sold. Holds cannot inflate the price.
+        assertThat(seatService.getZoneAvailability(id, PageRequest.of(0, 5)).content().getFirst().price())
+                .isEqualByComparingTo("525");
+        var nextOrder = orderService.createOrder(user.getId(), new CreateOrderRequest(id, nextSeats));
+        orderService.pay(nextOrder.id(), buyer, new PaymentRequest("pricing-second", true));
+        refresh.refreshDemand();
+        assertThat(seatService.getZoneAvailability(id, PageRequest.of(0, 5)).content().getFirst().price())
+                .isEqualByComparingTo("577.50");
+        assertThat(ticketService.getMyTickets(user.getId(), null, null, PageRequest.of(0, 5)).content())
+                .filteredOn(ticket -> ticket.seatId().equals(held)).singleElement()
+                .satisfies(ticket -> assertThat(ticket.originalPrice()).isEqualByComparingTo("82.25"));
+    }
+
 
     @Test
     void fullTicketingAndResaleLifecycleWorksEndToEnd() {
@@ -101,7 +166,8 @@ class TicketingEndToEndIntegrationTest {
         Competition pl = competitionRepository.findByCode("PL").orElseThrow();
         Team home = teamRepository.save(Team.create(77001, "Rabat FC", "Rabat", "RBT", null, "E2E Arena", null));
         Team away = teamRepository.save(Team.create(77002, "Casa FC", "Casa", "CAS", null, "Casa Arena", null));
-        teamService.assignStadium(home.getId(), new UpdateTeamStadiumRequest(stadium.id()));
+        home.setStadium(venues.findById(stadium.id()).orElseThrow());
+        teamRepository.save(home);
 
         Match match = matchRepository.save(Match.create(
                 88001, pl, 2026, 5, home, away,
@@ -111,10 +177,10 @@ class TicketingEndToEndIntegrationTest {
 
         // 2. Publish -> Unpublish -> Re-publish
         matchAdminService.publish(match.getId(), new PublishMatchRequest(
-                List.of(new PublishMatchRequest.ZonePrice(zone.id(), new BigDecimal("120.00"))), 2));
+                List.of(new PublishMatchRequest.ZonePrice(zone.id(), new BigDecimal("300.00"))), 2));
         matchAdminService.unpublish(match.getId());
         matchAdminService.publish(match.getId(), new PublishMatchRequest(
-                List.of(new PublishMatchRequest.ZonePrice(zone.id(), new BigDecimal("120.00"))), 2));
+                List.of(new PublishMatchRequest.ZonePrice(zone.id(), new BigDecimal("300.00"))), 2));
 
         List<ZoneAvailabilityResponse> availability = seatService
                 .getZoneAvailability(match.getId(), PageRequest.of(0, 5))
@@ -153,13 +219,15 @@ class TicketingEndToEndIntegrationTest {
         OrderResponse pending = orderService.createOrder(
                 sellerUser.getId(), new CreateOrderRequest(match.getId(), List.of(seat1, seat2)));
         assertThat(pending.status()).isEqualTo(OrderStatus.PENDING);
-        assertThat(pending.totalAmount()).isEqualByComparingTo("240.00");
+        assertThat(pending.totalAmount()).isEqualByComparingTo("600.00");
 
         OrderResponse declined = orderService.pay(
                 pending.id(), sellerAuth, new PaymentRequest("pay-declined-1", false));
         assertThat(declined.status()).isEqualTo(OrderStatus.PENDING);
         assertThat(declined.paymentStatus()).isEqualTo(PaymentStatus.DECLINED);
 
+        assertThatThrownBy(() -> orderService.pay(pending.id(), sellerAuth,
+                new PaymentRequest("pay-declined-1", true))).isInstanceOf(ResponseStatusException.class);
         OrderResponse paid = orderService.pay(
                 pending.id(), sellerAuth, new PaymentRequest("pay-accepted-1", true));
         assertThat(paid.status()).isEqualTo(OrderStatus.PAID);
@@ -177,18 +245,50 @@ class TicketingEndToEndIntegrationTest {
         TicketResponse ticketToResell = sellerTickets.get(0);
         TicketResponse ticketToScan = sellerTickets.get(1);
         String originalQr = ticketToResell.qrToken();
+        assertThat(originalQr).isNotBlank().isNotEqualTo(ticketToScan.qrToken());
+        var withdrawn = resaleService.createListing(sellerUser.getId(),
+                new CreateResaleListingRequest(ticketToScan.id(), BigDecimal.TEN));
+        assertThat(ticketService.validateQr(new QrValidationRequest(ticketToScan.qrToken())).valid()).isFalse();
+        assertThat(resaleService.withdrawListing(withdrawn.id(), sellerAuth).status())
+                .isEqualTo(ResaleListingStatus.WITHDRAWN);
+        assertThat(ticketService.getMyTickets(sellerUser.getId(), null, null, PageRequest.of(0,10)).content())
+                .filteredOn(ticket -> ticket.id().equals(ticketToScan.id())).singleElement()
+                .satisfies(ticket -> assertThat(ticket.status()).isEqualTo(TicketStatus.VALID));
 
         // 6. Resale: List -> Reserve -> Pay -> QR rotation
         ResaleListingResponse listing = resaleService.createListing(
-                sellerUser.getId(), new CreateResaleListingRequest(ticketToResell.id(), new BigDecimal("120.00")));
+                sellerUser.getId(), new CreateResaleListingRequest(ticketToResell.id(), new BigDecimal("250.00")));
         assertThat(listing.status()).isEqualTo(ResaleListingStatus.ACTIVE);
 
+        assertThatThrownBy(() -> seatService.lockSeats(match.getId(), sellerUser.getId(),
+                new SeatLockRequest(List.of(seat3)))).isInstanceOf(ResponseStatusException.class);
+        assertThat(orderService.getById(paid.id(), sellerAuth).status()).isEqualTo(OrderStatus.PAID);
         ResaleListingResponse reserved = resaleService.reserveListing(listing.id(), buyerUser.getId());
         assertThat(reserved.status()).isEqualTo(ResaleListingStatus.RESERVED);
+        assertThatThrownBy(() -> seatService.lockSeats(match.getId(), buyerUser.getId(),
+                new SeatLockRequest(List.of(seat3, seats.get(3).id()))))
+                .isInstanceOf(ResponseStatusException.class).hasMessageContaining("maximum of 2");
 
         ResaleListingResponse sold = resaleService.payListing(
                 listing.id(), buyerUser.getId(), new PaymentRequest("resale-pay-1", true));
         assertThat(sold.status()).isEqualTo(ResaleListingStatus.SOLD);
+        assertThat(orderService.getMyOrders(sellerUser.getId(), null, null, PageRequest.of(0, 5))
+                .content()).singleElement().satisfies(row -> {
+                    assertThat(row.id()).isEqualTo(paid.id());
+                    assertThat(row.status()).isEqualTo(OrderStatus.PAID);
+                    assertThat(row.expiresAt()).isNull();
+                });
+
+        assertThat(resaleService.payListing(listing.id(), buyerUser.getId(),
+                new PaymentRequest("resale-pay-1", true)).id()).isEqualTo(listing.id());
+        assertThat(orderService.getById(paid.id(), sellerAuth).status()).isEqualTo(OrderStatus.PAID);
+        assertThat(resaleService.getMyListings(buyerAuth, null, null, null, null, PageRequest.of(0, 5))
+                .content()).isEmpty();
+        assertThat(resaleService.getMyListings(sellerAuth, ResaleListingStatus.SOLD, null, null, null,
+                PageRequest.of(0, 5)).content()).hasSize(1);
+        seatService.lockSeats(match.getId(), sellerUser.getId(), new SeatLockRequest(List.of(seats.get(3).id())));
+        assertThatThrownBy(() -> seatService.lockSeats(match.getId(), sellerUser.getId(),
+                new SeatLockRequest(List.of(seat3)))).isInstanceOf(ResponseStatusException.class);
 
         // Old QR token is rejected with resale message
         QrValidationResponse oldQrCheck = ticketService.validateQr(new QrValidationRequest(originalQr));
@@ -199,6 +299,13 @@ class TicketingEndToEndIntegrationTest {
         List<TicketResponse> buyerTickets = ticketService.getMyTickets(
                 buyerUser.getId(), null, null, PageRequest.of(0, 10)).content();
         assertThat(buyerTickets).hasSize(1);
+        assertThat(ticketService.getMyTickets(sellerUser.getId(), null, null, PageRequest.of(0,10)).content())
+                .noneMatch(ticket -> ticket.id().equals(ticketToResell.id()));
+        assertThat(buyerTickets.getFirst().originalPrice()).isEqualByComparingTo("300");
+        assertThat(buyerTickets.getFirst().pricePaid()).isEqualByComparingTo("250");
+        assertThatThrownBy(() -> resaleService.createListing(buyerUser.getId(),
+                new CreateResaleListingRequest(ticketToResell.id(), new BigDecimal("250.01"))))
+                .isInstanceOf(com.backend.common.exception.InvalidFieldException.class);
         String newQr = buyerTickets.getFirst().qrToken();
         assertThat(newQr).isNotEqualTo(originalQr);
 
@@ -210,6 +317,10 @@ class TicketingEndToEndIntegrationTest {
         QrValidationResponse secondScan = ticketService.validateQr(new QrValidationRequest(newQr));
         assertThat(secondScan.valid()).isFalse();
 
+        seatService.unlockSeats(match.getId(), sellerUser.getId(), new SeatLockRequest(List.of(seats.get(3).id())));
+        assertThatThrownBy(() -> seatService.lockSeats(match.getId(), buyerUser.getId(),
+                new SeatLockRequest(List.of(seat3, seats.get(3).id()))))
+                .isInstanceOf(ResponseStatusException.class).hasMessageContaining("maximum of 2");
         // 7. Order cancellation & refund on a separate order
         SeatLockResponse lock3 = seatService.lockSeats(
                 match.getId(), buyerUser.getId(), new SeatLockRequest(List.of(seat3)));
@@ -217,7 +328,10 @@ class TicketingEndToEndIntegrationTest {
         OrderResponse order3 = orderService.createOrder(
                 buyerUser.getId(), new CreateOrderRequest(match.getId(), List.of(seat3)));
         orderService.pay(order3.id(), buyerAuth, new PaymentRequest("pay-cancel-3", true));
+        var cancelledQr = ticketService.getMyTickets(buyerUser.getId(), null, null, PageRequest.of(0,10))
+                .content().stream().filter(ticket -> ticket.orderId().equals(order3.id())).findFirst().orElseThrow().qrToken();
         OrderResponse refunded = orderService.cancel(order3.id(), buyerAuth);
+        assertThat(ticketService.validateQr(new QrValidationRequest(cancelledQr)).valid()).isFalse();
         assertThat(refunded.status()).isEqualTo(OrderStatus.CANCELLED);
         assertThat(refunded.paymentStatus()).isEqualTo(PaymentStatus.REFUNDED);
 

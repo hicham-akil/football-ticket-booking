@@ -1,9 +1,5 @@
-import { Card } from "../../shared/ui/card.jsx";
+import { ErrorPage } from "./ErrorPage.jsx";
 
 export function Unauthorized() {
-  return (
-    <Card as="section">
-      <h1 className="m-0">Access denied</h1>
-    </Card>
-  );
+  return <ErrorPage code={403} />;
 }

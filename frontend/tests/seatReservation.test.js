@@ -51,7 +51,7 @@ test("revalidate the zone, lock exact IDs once and preserve order and total", as
   assert.equal(args.post.mock.callCount(), 1);
   assert.deepEqual(args.post.mock.calls[0].arguments, [
     "/matches/7/seats/lock",
-    { seatIds: [11, 24] },
+    { seatIds: [11, 24], expectedPrices: { 11: 15.1, 24: 10.2 } },
   ]);
   assert.equal(result.outcome, "locked");
   assert.equal(result.booking.expiresAt, lock.lockExpiresAt);

@@ -16,3 +16,12 @@ jobs:
       - run: npm run format:check
       - run: npm test
       - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:smoke
+      - run: npm run test:design
+      - name: Validate deployment configuration
+        working-directory: .
+        run: |
+          docker compose --env-file backend/.env.example --profile tools config --no-env-resolution --quiet
+          docker build -t footpass-frontend:ci ./frontend
+          docker run --rm footpass-frontend:ci nginx -t

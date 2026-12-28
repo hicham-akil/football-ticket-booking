@@ -18,6 +18,10 @@ public record ZoneRequest(
 
         @NotNull(message = "Seats per row is required")
         @Min(value = 1, message = "Seats per row must be at least 1")
-        Integer seatsPerRow
-
-) {}
+        Integer seatsPerRow,
+        com.backend.zone.entity.Zone.Category category
+) {
+    public ZoneRequest(String name, Integer rowCount, Integer seatsPerRow) {
+        this(name, rowCount, seatsPerRow, null);
+    }
+}

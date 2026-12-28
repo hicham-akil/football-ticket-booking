@@ -14,6 +14,8 @@ export const buttonVariants = cva(
         ghost: "text-foreground not-disabled:hover:bg-soft not-disabled:hover:text-ink",
         destructive:
           "bg-destructive text-destructive-foreground not-disabled:hover:opacity-85",
+        inverseOutline:
+          "border border-white/50 bg-transparent text-canvas not-disabled:hover:bg-white/10",
         inverse: "bg-canvas text-ink not-disabled:hover:bg-soft",
       },
       size: {

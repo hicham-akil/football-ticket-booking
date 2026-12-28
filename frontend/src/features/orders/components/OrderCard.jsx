@@ -1,18 +1,18 @@
 import { Card } from "../../../shared/ui/card.jsx";
 import { StatusBadge } from "../../../shared/ui/badge.jsx";
 import { TeamCrest } from "../../../shared/ui/TeamCrest.jsx";
-import { money, date } from "../../../shared/lib/formatters.js";
+import { money, date, seatLabel } from "../../../shared/lib/formatters.js";
 import { remaining, orderExpiry } from "../../../shared/lib/rules.js";
 import { Button } from "../../../shared/ui/button.jsx";
-import { canCancel } from "../model/orderSafety.js";
+import { canCancel, displayStatus } from "../model/orderSafety.js";
 
 export function OrderCard({ order, now, busy, onResume, onCancel, onCheck }) {
-  const resumable = order.status === "PENDING" && remaining(orderExpiry(order), now) > 0;
-  const checkable = order.status === "PENDING" && !resumable;
+  const status = displayStatus(order, now);
+  const resumable =
+    !busy && status === "PENDING" && remaining(orderExpiry(order), now) > 0;
+  const checkable = !busy && status === "PENDING" && !resumable;
   const cancellable = canCancel(order, now);
-  const seats = order.items
-    ?.map((i) => `${i.zoneName} ${i.seatRow}${i.seatNumber}`)
-    .join(" · ");
+  const seats = order.items?.map(seatLabel).join(" · ");
 
   return (
     <Card
@@ -36,8 +36,8 @@ export function OrderCard({ order, now, busy, onResume, onCancel, onCheck }) {
       </div>
 
       <div className="flex flex-wrap items-center justify-center gap-1.5">
-        <StatusBadge status={order.status} />
-        {order.status === "CANCELLED" && order.paymentStatus === "DECLINED" && (
+        <StatusBadge status={status} />
+        {status === "PENDING" && order.paymentStatus === "DECLINED" && (
           <StatusBadge status={order.paymentStatus} />
         )}
       </div>
@@ -47,7 +47,9 @@ export function OrderCard({ order, now, busy, onResume, onCancel, onCheck }) {
       </strong>
 
       <div className="grid gap-0.5 text-legend text-muted-foreground">
-        <span>{date(order.orderedAt)}</span>
+        <span>Order #{order.id}</span>
+        <span>Ordered {date(order.orderedAt)}</span>
+        <span>Kickoff {date(order.kickoffAt)}</span>
         {seats && <span>{seats}</span>}
       </div>
 

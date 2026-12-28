@@ -57,6 +57,13 @@ public class ResaleController {
         return ApiResponse.of("Resale listing retrieved successfully", resaleService.getViewerListing(id, user));
     }
 
+    @GetMapping("/purchases")
+    public ApiResponse<PagedResponse<ViewerListing>> purchases(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @PageableDefault(size = 5) Pageable pageable) {
+        return ApiResponse.of("My resale purchases retrieved successfully", resaleService.purchases(user, pageable));
+    }
+
     @GetMapping("/me")
     public ApiResponse<PagedResponse<PersonalListing>> getMyListings(
             @AuthenticationPrincipal AuthenticatedUser user,

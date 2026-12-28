@@ -38,6 +38,16 @@ public class Zone {
     @Column(name = "seats_per_row", nullable = false)
     private Integer seatsPerRow;
 
+    public enum Category { STANDARD, PREMIUM, VIP }
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 12)
+    private Category category = Category.STANDARD;
+
+    public void assignCategory(Category value) {
+        if (value != null) category = value;
+    }
+
     public static Zone create(
             Stadium stadium,
             String name,

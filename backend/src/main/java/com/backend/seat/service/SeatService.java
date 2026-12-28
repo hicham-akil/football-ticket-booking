@@ -1,5 +1,7 @@
 package com.backend.seat.service;
 
+import com.backend.common.ListSort;
+
 import com.backend.common.response.PagedResponse;
 import com.backend.match.entity.Match;
 import com.backend.match.enums.MatchStatus;
@@ -12,7 +14,6 @@ import com.backend.seat.entity.Seat;
 import com.backend.seat.enums.SeatStatus;
 import com.backend.seat.mapper.SeatMapper;
 import com.backend.seat.repository.SeatRepository;
-import com.backend.ticket.repository.TicketStore;
 import com.backend.user.entity.User;
 import com.backend.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -41,10 +42,9 @@ public class SeatService {
     private static final Duration LOCK_DURATION = Duration.ofMinutes(10);
 
     private final SeatRepository seatRepository;
-    private final com.backend.resale.repository.ResaleListingRepository resaleListings;
+    private final com.backend.order.service.TicketAllowance allowance;
     private final MatchRepository matchRepository;
     private final UserRepository userRepository;
-    private final TicketStore ticketStore;
     private final SeatMapper seatMapper;
     private final Clock clock;
 
@@ -55,22 +55,16 @@ public class SeatService {
         Match match = findPublishedBookableCheck(matchId, false);
         LocalDateTime now = LocalDateTime.now(clock);
 
-        Page<Seat> page;
-        if (zoneId != null && status != null) {
-            page = seatRepository.findByMatchIdAndZoneIdAndStatus(match.getId(), zoneId, status, pageable);
-        } else if (zoneId != null) {
-            page = seatRepository.findByMatchIdAndZoneId(match.getId(), zoneId, pageable);
-        } else if (status != null) {
-            page = seatRepository.findByMatchIdAndStatus(match.getId(), status, pageable);
-        } else {
-            page = seatRepository.findByMatchId(match.getId(), pageable);
-        }
+        ListSort.validate(pageable, "id", "seatRow", "seatNumber", "price", "status", "zone.id", "zone.name", "lockExpiresAt");
+        pageable = ListSort.stable(pageable);
+        Page<Seat> page = seatRepository.inventory(matchId, zoneId, status, now, pageable);
         return PagedResponse.from(page.map(seat -> seatMapper.toResponse(seat, now)));
     }
 
     public PagedResponse<ZoneAvailabilityResponse> getZoneAvailability(Integer matchId, Pageable pageable) {
         findPublishedBookableCheck(matchId, false);
         LocalDateTime now = LocalDateTime.now(clock);
+        ListSort.validate(pageable, "zoneId", "zoneName", "price", "totalSeats", "availableSeats", "lockedSeats", "soldSeats");
         return PagedResponse.from(seatRepository.findZoneAvailability(matchId, now, pageable)
                 .map(p -> new ZoneAvailabilityResponse(
                         p.getZoneId(),
@@ -96,14 +90,8 @@ public class SeatService {
 
         LocalDateTime now = LocalDateTime.now(clock);
         Match match = findPublishedBookableCheck(matchId, true);
-        long activeTickets = ticketStore.countActiveTicketsByOwnerAndMatch(userId, matchId);
-        long existingLocks = seatRepository.countActiveLocksByUserAndMatch(userId, matchId, now);
-        long newLocksNeeded = seats.stream().filter(s -> !s.isLockedBy(userId, now)).count();
-        long resaleHolds = resaleListings.activeReservations(userId, matchId, now);
-        if (activeTickets + existingLocks + newLocksNeeded + resaleHolds > match.getMaxTicketsPerUser()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Exceeds maximum of " + match.getMaxTicketsPerUser() + " tickets/seats per user for this match");
-        }
+        long additional = seats.stream().filter(s -> !s.isLockedBy(userId, now)).count();
+        allowance.requireCapacity(userId, match, now, additional);
 
         for (Seat seat : seats) {
             if (!seat.isEffectivelyAvailable(now) && (seat.getPendingOrderId() != null || !seat.isLockedBy(userId, now))) {
@@ -112,9 +100,14 @@ public class SeatService {
             }
         }
 
+        if (request.expectedPrices() != null && (!request.expectedPrices().keySet().equals(uniqueSeatIds)
+                || seats.stream().anyMatch(seat -> request.expectedPrices().get(seat.getId()).compareTo(
+                seat.isEffectivelyAvailable(now) ? seat.getPrice() : seat.acceptedPrice()) != 0))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Seat prices changed. Review your selection.");
+        }
         LocalDateTime expiresAt = now.plus(LOCK_DURATION);
         for (Seat seat : seats) {
-            seat.lock(user, expiresAt);
+            seat.lock(user, expiresAt, now);
         }
         seatRepository.saveAll(seats);
 

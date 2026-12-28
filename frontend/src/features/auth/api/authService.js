@@ -32,6 +32,9 @@ export async function logout() {
     if (start === sessionGeneration()) saveSession(null, false, message);
   }
 }
+export const requestReset = (email) => publicApi.post("/auth/forgot-password", { email });
+export const resetPassword = (data) => publicApi.post("/auth/reset-password", data);
+
 export const login = (data) => authenticate("/auth/login", data);
 
 export const register = (data) => authenticate("/auth/register", data);

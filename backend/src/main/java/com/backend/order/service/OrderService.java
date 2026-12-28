@@ -1,5 +1,7 @@
 package com.backend.order.service;
 
+import com.backend.common.ListSort;
+
 import com.backend.common.response.PagedResponse;
 import com.backend.match.entity.Match;
 import com.backend.match.enums.MatchStatus;
@@ -55,6 +57,8 @@ public class OrderService {
     private final TicketStore ticketStore;
     private final OrderMapper orderMapper;
     private final Clock clock;
+    private final TicketAllowance allowance;
+    private final PaymentAttempts attempts;
     private final PaymentMode paymentMode;
 
     @Transactional
@@ -102,11 +106,7 @@ public class OrderService {
             }
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Seats already belong to another order");
         }
-        long activeTickets = ticketStore.countActiveTicketsByOwnerAndMatch(userId, match.getId());
-        if (activeTickets + seats.size() > match.getMaxTicketsPerUser()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Exceeds maximum of " + match.getMaxTicketsPerUser() + " tickets per user for this match");
-        }
+        allowance.requireCapacity(userId, match, now, 0);
 
         BigDecimal total = BigDecimal.ZERO;
         for (Seat seat : seats) {
@@ -114,14 +114,14 @@ public class OrderService {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
                         "Seat " + seat.getId() + " must be actively locked by you before creating an order");
             }
-            total = total.add(seat.getPrice());
+            total = total.add(seat.acceptedPrice());
         }
 
         Order order = Order.create(user, match, total);
         order.setRequestKey(key);
         orderRepository.saveAndFlush(order);
         List<OrderItem> items = seats.stream()
-                .map(seat -> OrderItem.create(order, seat, seat.getPrice()))
+                .map(seat -> OrderItem.create(order, seat, seat.acceptedPrice()))
                 .toList();
         orderItemRepository.saveAll(items);
 
@@ -134,6 +134,13 @@ public class OrderService {
         List<OrderItem> loadedItems = orderItemRepository.findByOrderId(order.getId());
         log.info("Order created: id={}, userId={}, matchId={}, total={}", order.getId(), userId, match.getId(), total);
         return orderMapper.toResponse(loaded, loadedItems);
+    }
+
+    @Transactional(readOnly = true)
+    public OrderResponse byRequest(Integer userId, String key) {
+        var order = orderRepository.findByUserIdAndRequestKey(userId, key)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found"));
+        return orderMapper.toResponse(order, orderItemRepository.findByOrderId(order.getId()));
     }
 
     private OrderResponse replay(Order order, Integer userId, Integer matchId, Set<Integer> seatIds) {
@@ -157,7 +164,9 @@ public class OrderService {
                                                   OrderStatus status,
                                                   PaymentStatus paymentStatus,
                                                   Pageable pageable) {
-        var orders = orderRepository.findByUserIdAndFilters(userId, status, paymentStatus, pageable);
+        pageable = listingPage(pageable);
+        var orders = orderRepository.findByUserIdAndFilters(userId, status, paymentStatus,
+                LocalDateTime.now(clock).minus(Order.PENDING_TTL), pageable);
         var ids = orders.stream().map(Order::getId).toList();
         var items = ids.isEmpty() ? List.<OrderItem>of() : orderItemRepository.findByOrderIdIn(ids);
         var grouped = items.stream().collect(java.util.stream.Collectors.groupingBy(item -> item.getOrder().getId()));
@@ -175,6 +184,8 @@ public class OrderService {
     @Transactional
     public OrderResponse pay(Integer orderId, AuthenticatedUser currentUser, PaymentRequest request) {
         paymentMode.requireSandbox();
+        userRepository.findLockedById(currentUser.id())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
         Order order = orderRepository.findByIdForUpdate(orderId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found"));
         ensureOwnerOrAdmin(order, currentUser);
@@ -208,11 +219,17 @@ public class OrderService {
                         || !seat.isLockedBy(order.getUser().getId(), now))) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Order is no longer payable");
         }
-        long owned = ticketStore.countActiveTicketsByOwnerAndMatch(order.getUser().getId(), match.getId());
-        if (owned + seats.size() > match.getMaxTicketsPerUser()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ticket limit exceeded");
-        }
+        allowance.requireCapacity(order.getUser().getId(), match, now, 0);
         List<OrderItem> items = orderItemRepository.findByOrderId(orderId);
+        if (items.stream().map(OrderItem::getPrice).reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add)
+                .compareTo(order.getTotalAmount()) != 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Order total does not match reserved prices");
+        }
+        if (!request.accepted() && reference.equals(order.getPaymentReference())
+                && order.getPaymentStatus() == PaymentStatus.DECLINED) {
+            return orderMapper.toResponse(order, items);
+        }
+        attempts.record("ORDER", reference, orderId, order.getUser().getId(), order.getTotalAmount(), request.accepted());
         if (!request.accepted()) {
             order.setPaymentStatus(PaymentStatus.DECLINED);
             order.setPaymentReference(reference);
@@ -254,6 +271,10 @@ public class OrderService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found"));
         ensureOwnerOrAdmin(order, currentUser);
 
+        if (order.getStatus() == OrderStatus.EXPIRED || (order.getStatus() == OrderStatus.PENDING
+                && !order.getOrderedAt().plus(Order.PENDING_TTL).isAfter(LocalDateTime.now(clock)))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Order has expired");
+        }
         if (order.getStatus() == OrderStatus.CANCELLED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Order is already cancelled");
         }
@@ -268,7 +289,7 @@ public class OrderService {
                         "Cannot cancel a paid order after match kickoff");
             }
             List<Ticket> tickets = ticketStore.lockByOrderId(orderId);
-            if (tickets.size() != seats.size() || tickets.stream().anyMatch(ticket ->
+            if (ticketStore.wasTransferred(orderId) || tickets.size() != seats.size() || tickets.stream().anyMatch(ticket ->
                     !ticket.getOwner().getId().equals(order.getUser().getId()))
                     || seats.stream().anyMatch(seat -> seat.getStatus() != com.backend.seat.enums.SeatStatus.SOLD)) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Ticket ownership or inventory has changed");
@@ -313,11 +334,10 @@ public class OrderService {
             for (Seat seat : lockSeats(order)) {
                 if (id.equals(seat.getPendingOrderId())) seat.release();
             }
-            order.setStatus(OrderStatus.CANCELLED);
-            order.setCancelledAt(now);
+            order.setStatus(OrderStatus.EXPIRED);
         }
         if (!expired.isEmpty()) {
-            log.info("Cancelled {} expired pending orders", expired.size());
+            log.info("Expired {} pending orders", expired.size());
         }
     }
 
@@ -325,5 +345,9 @@ public class OrderService {
         if (currentUser.role() != Role.ADMIN && !order.getUser().getId().equals(currentUser.id())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
         }
+    }
+    private Pageable listingPage(Pageable page) {
+        ListSort.validate(page, "id", "orderedAt", "paidAt", "status", "paymentStatus", "totalAmount", "cancelledAt", "updatedAt");
+        return ListSort.stable(page, org.springframework.data.domain.Sort.by("orderedAt", "id").descending());
     }
 }

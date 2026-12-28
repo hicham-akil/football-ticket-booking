@@ -45,12 +45,13 @@ public class MatchAdminService {
     private final SeatRepository seatRepository;
     private final JdbcTemplate jdbcTemplate;
     private final Clock clock;
+    private final MatchPricing pricing;
 
-    // If two admins publish the same match at once, the second insert hits
-    // uq_seats_position -> DataIntegrityViolationException -> 409, and its transaction rolls back.
     @Transactional
     @CacheEvict(cacheNames = "matches", allEntries = true)
     public PublishMatchResponse publish(Integer matchId, PublishMatchRequest request) {
+        // Serialize the revision check with manual edits and bulk publication.
+        jdbcTemplate.queryForList("SELECT id FROM matches WHERE id=? FOR UPDATE", Integer.class, matchId);
         Match match = matchRepository.findById(matchId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Match not found"));
 
@@ -60,8 +61,8 @@ public class MatchAdminService {
         if (match.getStadium() == null) {
             throw conflict("Match has no stadium");
         }
-        if (!match.getKickoffAt().isAfter(LocalDateTime.now(clock))) {
-            throw conflict("Kickoff has already passed");
+        if (!match.getKickoffAt().isAfter(LocalDateTime.now(clock).plusHours(3))) {
+            throw conflict("Publication closes three hours before kickoff.");
         }
         if (seatRepository.existsByMatchId(matchId)) {
             throw conflict("Seats already exist for this match");
@@ -74,6 +75,7 @@ public class MatchAdminService {
 
         Map<Integer, BigDecimal> prices = toPriceMap(request.zonePrices());
         checkPricesMatchZones(zones, prices);
+        pricing.save(matchId, request, true);
 
         int totalSeats = 0;
         List<Object[]> batch = new ArrayList<>(SEAT_BATCH_SIZE);
@@ -132,7 +134,8 @@ public class MatchAdminService {
         log.info("Match status updated: id={}, status={}", matchId, request.status());
         var now = LocalDateTime.now(clock);
         var inventory = seatRepository.inventory(List.of(matchId), now).stream().findFirst().orElse(null);
-        return matchMapper.toResponse(updated, inventory, now);
+        return matchMapper.toResponse(updated, inventory, now, updated.getStadium() != null
+                && zoneRepository.existsByStadiumId(updated.getStadium().getId()));
     }
 
     private Map<Integer, BigDecimal> toPriceMap(List<PublishMatchRequest.ZonePrice> zonePrices) {

@@ -1,8 +1,8 @@
 import { fileURLToPath } from "node:url";
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import tailwindcss from "@tailwindcss/vite";
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   esbuild: { jsx: "automatic" },
   plugins: [tailwindcss()],
@@ -23,9 +23,11 @@ export default defineConfig({
     },
     proxy: {
       "/api": {
-        target: process.env.API_PROXY_TARGET || "http://localhost:8080",
+        target:
+          loadEnv(mode, process.cwd(), "API_PROXY_TARGET").API_PROXY_TARGET ||
+          "http://localhost:8080",
         changeOrigin: true,
       },
     },
   },
-});
+}));

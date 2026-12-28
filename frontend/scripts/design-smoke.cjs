@@ -226,7 +226,7 @@ async function check() {
         await nav.locator('button[aria-expanded="false"]').waitFor();
       await page.goto(url + "/matches/1?demo=1");
       const zone = page.locator('[data-zone="2"]');
-      const east = page.getByRole("button", { name: /East.*MAD/ });
+      const east = page.getByRole("button", { name: /East.*DH/ });
       await zone.locator("path").nth(7).hover();
       assert.equal(await zone.getAttribute("opacity"), "1");
       await zone.locator("path").nth(7).click();
@@ -235,23 +235,26 @@ async function check() {
       await seat.click();
       assert.match(
         await page.getByTestId("selection-summary").textContent(),
-        /MAD\s*125\.00/,
+        /125\.00\s*DH/,
       );
       await east.focus();
       await page.keyboard.press("Enter");
       assert.equal(await seat.getAttribute("aria-pressed"), "true");
-      await page.getByRole("button", { name: /North.*MAD/ }).press("Enter");
+      await page.getByRole("button", { name: /North.*DH/ }).press("Enter");
+      const changeZone = page.getByRole("dialog", { name: "Change zone?" });
+      await changeZone.getByRole("button", { name: "Change zone" }).click();
+      await changeZone.waitFor({ state: "detached" });
       await page
         .getByTestId("selection-summary")
         .getByText("0 seats", { exact: true })
         .waitFor();
       for (const role of ["ADMIN", "MANAGEMENT"]) {
         await page.goto(url + "/matches/1?demo=1&role=" + role);
-        await page.getByTestId("selection-summary").waitFor();
-        assert.equal(
-          await page.getByText(/Sign in as a supporter|Reserve seats/).count(),
-          0,
-        );
+        await page
+          .getByRole("heading", { name: "Zone prices and availability" })
+          .waitFor();
+        assert.equal(await page.getByTestId("selection-summary").count(), 0);
+        assert.equal(await page.getByText(/Add to cart|Reserve seats/).count(), 0);
       }
       await page.goto(url + "/login?demo=1&role=GUEST");
       for (const mode of ["login", "register"]) {

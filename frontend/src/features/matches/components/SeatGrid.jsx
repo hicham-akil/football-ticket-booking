@@ -16,7 +16,7 @@ const states = {
   ],
   sold: ["border-divider bg-soft text-ink-soft/60 line-through", X, "Sold"],
 };
-export function SeatGrid({ available, now, picked, disabled, onToggle }) {
+export function SeatGrid({ available, now, picked, limit, disabled, onToggle }) {
   const rows = new Map();
   for (const seat of available) {
     if (!rows.has(seat.seatRow)) rows.set(seat.seatRow, []);
@@ -65,7 +65,7 @@ export function SeatGrid({ available, now, picked, disabled, onToggle }) {
                       (free ? "Available" : enumLabel(seat.status))
                     }
                     aria-pressed={selected}
-                    disabled={!free || disabled}
+                    disabled={!free || disabled || (!selected && picked.length >= limit)}
                     onClick={() => onToggle(seat)}
                     className={
                       "flex min-h-(--fp-control-height) items-center justify-center gap-0.5 rounded-badge border text-legend font-semibold enabled:cursor-pointer disabled:cursor-not-allowed " +

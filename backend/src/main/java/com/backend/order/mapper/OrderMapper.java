@@ -11,7 +11,9 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 @Component
+@lombok.RequiredArgsConstructor
 public class OrderMapper {
+    private final java.time.Clock clock;
 
     private LocalDateTime deadline(Order order, List<OrderItem> items) {
         if (order.getStatus() != OrderStatus.PENDING || items.isEmpty()) {
@@ -46,6 +48,14 @@ public class OrderMapper {
                 .toList();
 
         var match = order.getMatch();
+        var expires = deadline(order, items);
+        var status = order.getStatus();
+        var now = LocalDateTime.now(clock);
+        if (status == OrderStatus.PENDING && order.getOrderedAt() != null
+                && (!order.getOrderedAt().plus(Order.PENDING_TTL).isAfter(now)
+                || (expires != null && !expires.isAfter(now)))) {
+            status = OrderStatus.EXPIRED;
+        }
         return new OrderResponse(
                 order.getId(),
                 order.getUser().getId(),
@@ -53,7 +63,7 @@ public class OrderMapper {
                 order.getMatch().getHomeTeam().getName(),
                 order.getMatch().getAwayTeam().getName(),
                 order.getMatch().getKickoffAt(),
-                order.getStatus(),
+                status,
                 order.getTotalAmount(),
                 order.getPaymentStatus(),
                 order.getPaymentReference(),
@@ -68,7 +78,7 @@ public class OrderMapper {
                 match.getCompetition().getCode(),
                 match.getStadium() == null ? null : match.getStadium().getCity(),
                 match.getStadium() == null ? null : match.getStadium().getName(),
-                deadline(order, items)
+                expires
         );
     }
 }

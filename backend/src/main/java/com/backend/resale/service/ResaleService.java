@@ -1,5 +1,7 @@
 package com.backend.resale.service;
 
+import com.backend.common.ListSort;
+
 import com.backend.common.exception.InvalidFieldException;
 import com.backend.common.response.PagedResponse;
 import com.backend.match.enums.MatchStatus;
@@ -15,7 +17,6 @@ import com.backend.resale.entity.ResaleListing;
 import com.backend.resale.enums.ResaleListingStatus;
 import com.backend.resale.mapper.ResaleMapper;
 import com.backend.resale.repository.ResaleListingRepository;
-import com.backend.seat.repository.SeatRepository;
 import com.backend.security.principal.AuthenticatedUser;
 import com.backend.ticket.entity.Ticket;
 import com.backend.ticket.enums.TicketStatus;
@@ -51,7 +52,8 @@ public class ResaleService {
 
     private final ResaleListingRepository resaleListingRepository;
     private final TicketStore ticketStore;
-    private final SeatRepository seatRepository;
+    private final com.backend.order.service.TicketAllowance allowance;
+    private final com.backend.order.service.PaymentAttempts attempts;
     private final UserRepository userRepository;
     private final ResaleMapper resaleMapper;
     private final Clock clock;
@@ -62,8 +64,10 @@ public class ResaleService {
                                                                 BigDecimal minPrice,
                                                                 BigDecimal maxPrice,
                                                                 Pageable pageable) {
+        pageable = listingPage(pageable);
         Page<ResaleListing> page = resaleListingRepository
-                .findActiveByFilters(status, matchId, minPrice, maxPrice, pageable);
+                .findActiveByFilters(LocalDateTime.now(clock),
+                        status == null || status == ResaleListingStatus.ACTIVE, matchId, minPrice, maxPrice, pageable);
         return PagedResponse.from(page.map(resaleMapper::toPublic));
     }
 
@@ -73,11 +77,17 @@ public class ResaleService {
                                                             BigDecimal minPrice,
                                                             BigDecimal maxPrice,
                                                             Pageable pageable) {
-        var page = resaleListingRepository.findByUserInvolvementAndFilters(
+        pageable = listingPage(pageable);
+        var page = resaleListingRepository.findBySellerAndFilters(LocalDateTime.now(clock),
                 user.id(), status, matchId, minPrice, maxPrice, pageable);
         var limits = matchesAtLimit(page, user);
         return PagedResponse.from(page.map(listing ->
                 new PersonalListing(resaleMapper.toResponse(listing), actions(listing, user, limits))));
+    }
+
+    public PagedResponse<ViewerListing> purchases(AuthenticatedUser user, Pageable pageable) {
+        var page = resaleListingRepository.purchases(user.id(), LocalDateTime.now(clock), listingPage(pageable));
+        return PagedResponse.from(page.map(row -> viewerListing(row, user, Set.of())));
     }
 
     public PublicListing getById(Integer id) {
@@ -92,7 +102,9 @@ public class ResaleService {
     public PagedResponse<ViewerListing> getViewerListings(AuthenticatedUser user, ResaleListingStatus status,
                                                           Integer matchId, BigDecimal minPrice,
                                                           BigDecimal maxPrice, Pageable pageable) {
-        var page = resaleListingRepository.findActiveByFilters(status, matchId, minPrice, maxPrice, pageable);
+        pageable = listingPage(pageable);
+        var page = resaleListingRepository.findActiveByFilters(LocalDateTime.now(clock),
+                        status == null || status == ResaleListingStatus.ACTIVE, matchId, minPrice, maxPrice, pageable);
         var limits = matchesAtLimit(page, user);
         return PagedResponse.from(page.map(listing -> viewerListing(listing, user, limits)));
     }
@@ -118,15 +130,16 @@ public class ResaleService {
 
     private ListingActions actions(ResaleListing listing, AuthenticatedUser user, Set<Integer> limits) {
         boolean seller = listing.getSeller().getId().equals(user.id());
-        boolean buyer = listing.getBuyer() != null && listing.getBuyer().getId().equals(user.id());
         LocalDateTime now = LocalDateTime.now(clock);
-        boolean available = listing.getStatus() == ResaleListingStatus.ACTIVE || expired(listing, now);
+        boolean buyer = !listing.expiredAt(now) && listing.getBuyer() != null && listing.getBuyer().getId().equals(user.id());
+        boolean available = listing.getStatus() == ResaleListingStatus.ACTIVE || listing.expiredAt(now);
         // Inventory limits are rechecked under lock when reserving.
         var match = listing.getTicket().getSeat().getMatch();
         boolean reserve = !seller && available && transferable(listing, now) && !limits.contains(match.getId());
         boolean pay = buyer && transferable(listing, now) && listing.getStatus() == ResaleListingStatus.RESERVED
                 && listing.getReservedUntil() != null && listing.getReservedUntil().isAfter(now);
-        return new ListingActions(seller, buyer, reserve, pay, available && (seller || user.role() == Role.ADMIN));
+        boolean supporter = user.role() == Role.SUPPORTER;
+        return new ListingActions(seller, buyer, supporter && reserve, supporter && pay, available && (seller || user.role() == Role.ADMIN));
     }
 
     private static boolean transferable(ResaleListing listing, LocalDateTime now) {
@@ -136,11 +149,6 @@ public class ResaleService {
                 && ticket.getOwner().getId().equals(listing.getSeller().getId())
                 && match.isPublished() && match.getKickoffAt().isAfter(now)
                 && (match.getStatus() == MatchStatus.SCHEDULED || match.getStatus() == MatchStatus.TIMED);
-    }
-
-    private static boolean expired(ResaleListing listing, LocalDateTime now) {
-        return listing.getStatus() == ResaleListingStatus.RESERVED
-                && listing.getReservedUntil() != null && !listing.getReservedUntil().isAfter(now);
     }
 
     @Transactional
@@ -164,8 +172,9 @@ public class ResaleService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Cannot resell tickets after kickoff");
         }
 
-        if (request.price().compareTo(ticket.getOriginalPrice()) > 0) {
-            throw new InvalidFieldException("price", "Price cannot exceed the original ticket price.");
+        if (request.price().compareTo(ticket.getOriginalPrice().min(ticket.getPricePaid())) > 0) {
+            throw new InvalidFieldException("price", ticket.getPricePaid().compareTo(ticket.getOriginalPrice()) < 0
+                    ? "Price cannot exceed the price paid." : "Price cannot exceed the original ticket price.");
         }
 
         ticket.setStatus(TicketStatus.FOR_SALE);
@@ -189,11 +198,13 @@ public class ResaleService {
         }
 
         LocalDateTime now = LocalDateTime.now(clock);
-        if (listing.getStatus() != ResaleListingStatus.ACTIVE && !expired(listing, now)) {
+        if (listing.getStatus() != ResaleListingStatus.ACTIVE && !listing.expiredAt(now)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Only active resale listings can be withdrawn");
         }
 
+        listing.setPaymentReference(null);
+        listing.setPaymentStatus(PaymentStatus.NOT_ATTEMPTED);
         listing.setStatus(ResaleListingStatus.WITHDRAWN);
         listing.setBuyer(null);
         listing.setReservedUntil(null);
@@ -224,7 +235,7 @@ public class ResaleService {
         }
 
         LocalDateTime now = LocalDateTime.now(clock);
-        if (listing.getStatus() != ResaleListingStatus.ACTIVE && !expired(listing, now)) {
+        if (listing.getStatus() != ResaleListingStatus.ACTIVE && !listing.expiredAt(now)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Resale listing is not available");
         }
 
@@ -233,16 +244,10 @@ public class ResaleService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This ticket is no longer available for resale");
         }
 
-        long activeTickets = ticketStore.countActiveTicketsByOwnerAndMatch(buyerId, match.getId());
-        long activeLocks = seatRepository.countActiveLocksByUserAndMatch(buyerId, match.getId(), now);
-        long reservations = resaleListingRepository.activeReservations(buyerId, match.getId(), now);
-        if (activeTickets + activeLocks + reservations + 1 > match.getMaxTicketsPerUser()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Exceeds maximum of " + match.getMaxTicketsPerUser() + " tickets per user for this match");
-        }
+        allowance.requireCapacity(buyerId, match, now, 1);
 
-
-
+        listing.setPaymentReference(null);
+        listing.setPaymentStatus(PaymentStatus.NOT_ATTEMPTED);
         listing.setStatus(ResaleListingStatus.RESERVED);
         listing.setBuyer(buyer);
         listing.setReservedUntil(now.plus(RESERVATION_TTL));
@@ -281,10 +286,8 @@ public class ResaleService {
         }
 
         var match = listing.getTicket().getSeat().getMatch();
-        long allocated = ticketStore.countActiveTicketsByOwnerAndMatch(buyerId, match.getId())
-                + seatRepository.countActiveLocksByUserAndMatch(buyerId, match.getId(), now)
-                + resaleListingRepository.activeReservations(buyerId, match.getId(), now);
-        if (!transferable(listing, now) || allocated > match.getMaxTicketsPerUser()) {
+        allowance.requireCapacity(buyerId, match, now, 0);
+        if (!transferable(listing, now)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This reservation is no longer eligible for payment");
         }
 
@@ -294,6 +297,11 @@ public class ResaleService {
                     throw new ResponseStatusException(HttpStatus.CONFLICT, "Payment reference already used");
                 });
 
+        if (!request.accepted() && reference.equals(listing.getPaymentReference())
+                && listing.getPaymentStatus() == PaymentStatus.DECLINED) {
+            return resaleMapper.toResponse(listing);
+        }
+        attempts.record("RESALE", reference, listingId, buyerId, listing.getPrice(), request.accepted());
         if (!request.accepted()) {
             listing.setPaymentStatus(PaymentStatus.DECLINED);
             listing.setPaymentReference(reference);
@@ -317,6 +325,7 @@ public class ResaleService {
         resaleListingRepository.saveAndFlush(listing);
 
         ticket.setOwner(listing.getBuyer());
+        ticket.setPricePaid(listing.getPrice());
         ticket.setQrToken(newQrToken);
         ticket.setStatus(TicketStatus.VALID);
         ticketStore.save(ticket);
@@ -334,5 +343,9 @@ public class ResaleService {
         if (released > 0) {
             log.info("Released {} expired resale reservations", released);
         }
+    }
+    private Pageable listingPage(Pageable page) {
+        ListSort.validate(page, "id", "createdAt", "updatedAt", "status", "price", "reservedUntil", "paymentStatus", "paidAt", "transferredAt");
+        return ListSort.stable(page, org.springframework.data.domain.Sort.by("createdAt", "id").descending());
     }
 }

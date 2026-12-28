@@ -1,9 +1,13 @@
+import { Input } from "../../../shared/ui/controls.jsx";
+import { Button } from "../../../shared/ui/button.jsx";
 import { Card } from "../../../shared/ui/card.jsx";
 import { useState, useEffect } from "react";
 import { models } from "powerbi-client";
 import { PowerBIEmbed } from "powerbi-client-react";
 import { useAuth } from "../../auth/hooks/AuthContext.jsx";
-import { reportEndpoint, getReport } from "../api/adminService.js";
+import { useData } from "../../../shared/hooks/useData.js";
+import { money } from "../../../shared/lib/formatters.js";
+import { reportEndpoint, getReport, summaryPath } from "../api/adminService.js";
 import { Status } from "../../../shared/ui/Status.jsx";
 
 const pages = [
@@ -15,14 +19,84 @@ const pages = [
   "Official resale",
   "Match details (drill-through)",
 ];
+const percent = (value) => value + "%";
 const metrics = [
-  "Revenue",
-  "Tickets sold",
-  "Occupancy rate",
-  "Cancellation rate",
-  "Tickets resold",
-  "Resale rate",
+  ["Revenue", "revenue", money],
+  ["Tickets sold", "ticketsSold", String],
+  ["Occupancy rate", "fillRate", percent],
+  ["Cancellation rate", "cancellationRate", percent],
+  ["Capacity", "capacity", String],
+  ["Cancelled orders", "cancellations", String],
+  ["Resale volume", "resaleVolume", money],
+  ["Tickets resold", "ticketsResold", String],
+  ["Resale rate", "resaleRate", percent],
 ];
+
+function Summary() {
+  const [range, setRange] = useState("");
+  const state = useData(summaryPath + range);
+  const data = state.data ?? state.stale;
+  return (
+    <>
+      <form
+        className="flex flex-wrap items-end gap-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const form = new FormData(event.currentTarget);
+          const query = new URLSearchParams();
+          for (const key of ["from", "to"])
+            if (form.get(key)) query.set(key, form.get(key));
+          setRange(query.size ? "?" + query : "");
+        }}
+        onReset={() => setRange("")}
+      >
+        <label className="my-0">
+          Kickoff from
+          <Input type="date" name="from" />
+        </label>
+        <label className="my-0">
+          Kickoff to
+          <Input type="date" name="to" />
+        </label>
+        <Button type="submit">Apply dates</Button>
+        <Button type="reset" variant="outline">
+          Reset dates
+        </Button>
+      </form>
+      <Status state={state} subject="sales summary" showStale />
+      {data && (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-3">
+          {metrics.map(([label, key, format]) => (
+            <Card className="p-4 text-meta font-semibold text-brand" key={key}>
+              {label}
+              <strong className="block text-ink wrap-anywhere">
+                {Number.isFinite(data[key]) ? format(data[key]) : "Unavailable"}
+              </strong>
+            </Card>
+          ))}
+        </div>
+      )}
+      {!!data?.topMatches?.length && (
+        <Card>
+          <h3>Top matches by tickets sold</h3>
+          {data.topMatches.map((match) => (
+            <div
+              key={match.matchId}
+              className="flex flex-wrap justify-between gap-2 py-2"
+            >
+              <span>
+                {match.homeTeamName} vs {match.awayTeamName}
+              </span>
+              <span>
+                {match.ticketsSold} tickets · {money(match.revenue)}
+              </span>
+            </div>
+          ))}
+        </Card>
+      )}
+    </>
+  );
+}
 
 export default function DashboardKPI() {
   const { user } = useAuth();
@@ -86,13 +160,7 @@ export default function DashboardKPI() {
           Power BI report · Ticket sales and official resale analytics
         </p>
       </div>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        {metrics.map((metric) => (
-          <Card className="p-4 text-meta font-semibold text-brand" key={metric}>
-            {metric}
-          </Card>
-        ))}
-      </div>
+      {user?.role === "ADMIN" && <Summary />}
       <Card as="section" className="grid gap-3">
         <h2 className="m-0">Interactive report</h2>
         {!reportEndpoint && (

@@ -43,8 +43,11 @@ public class CompetitionController {
             @RequestParam(required = false) String country,
             @RequestParam(required = false) String code,
             @RequestParam(required = false) String name,
+            @RequestParam(required = false) String search,
             @PageableDefault(size = 5, sort = "id") Pageable pageable) {
-        return ApiResponse.of("Competitions retrieved successfully", competitionService.getAll(country, code, name, pageable));
+        return ApiResponse.of("Competitions retrieved successfully",
+                search == null || search.isBlank() ? competitionService.getAll(country, code, name, pageable)
+                        : competitionService.getAll(country, code, name, search, pageable));
     }
 
     @GetMapping("/{id}")

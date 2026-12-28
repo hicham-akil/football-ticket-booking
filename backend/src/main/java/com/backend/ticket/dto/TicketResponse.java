@@ -18,6 +18,7 @@ public record TicketResponse(
         Integer seatRow,
         Integer seatNumber,
         BigDecimal originalPrice,
+        BigDecimal pricePaid,
         TicketStatus status,
         String qrToken,
         LocalDateTime createdAt,

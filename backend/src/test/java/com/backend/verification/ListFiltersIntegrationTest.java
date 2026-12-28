@@ -48,6 +48,8 @@ import java.util.List;
 
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.hasItem;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -63,6 +65,31 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ListFiltersIntegrationTest {
 
     @Autowired private MockMvc mockMvc;
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
+    @Autowired private com.backend.match.service.match.PricingRules pricingRules;
+
+    @Test
+    void automaticPricesRespectLeagueMinimumsEvenForLocalClubs() {
+        java.util.Map.of("PL", 350, "LL", 250, "PD", 250, "BL1", 220, "SA", 200, "FL1", 150)
+                .forEach((code, minimum) -> org.assertj.core.api.Assertions.assertThat(
+                        pricingRules.calculate(code, 29, 88, 1, 1, 1, Zone.Category.STANDARD, 0, 0))
+                        .isEqualByComparingTo(BigDecimal.valueOf(minimum)));
+    }
+
+    @Test
+    void localAndImportedLaLigaCodesUseTheSameBase() {
+        for (String code : List.of("LL", "PD"))
+            org.assertj.core.api.Assertions.assertThat(pricingRules.calculate(code, 86, 81, 5, 5, 1,
+                    Zone.Category.STANDARD, 0, 0)).isEqualByComparingTo("350");
+    }
+
+    @Test
+    void publishedPopularitySeedCoversTheAuditedClubs() {
+        var ratings = jdbc.queryForList(
+                "SELECT rating FROM team_popularity WHERE api_id IN (29, 71, 62, 4, 66, 81, 86) ORDER BY FIELD(api_id,29,71,62,4,66,81,86)",
+                Integer.class);
+        org.assertj.core.api.Assertions.assertThat(ratings).containsExactly(1, 2, 3, 4, 5, 5, 5);
+    }
     @Autowired private JwtService jwtService;
     @Autowired private UserRepository userRepository;
     @Autowired private StadiumRepository stadiumRepository;
@@ -78,11 +105,106 @@ class ListFiltersIntegrationTest {
     @Autowired private ResaleService resaleService;
 
     @Test
+    void staffPricingAndAtomicPublication() throws Exception {
+        var admin = userRepository.save(User.create("Price", "Admin", "pricing@example.com", null, "hash", Role.ADMIN));
+        var token = "Bearer " + jwtService.generateToken(admin);
+        var venue = stadiumRepository.save(Stadium.create("Pricing Arena", "Lyon", "France"));
+        var zone = zoneRepository.save(Zone.create(venue, "North", 2, 3));
+        var home = teamRepository.save(Team.create(99601, "Pricing A", "A", "AAA", "/crest.svg", null, venue));
+        var away = teamRepository.save(Team.create(99602, "Pricing B", "B", "BBB", null, null, null));
+        var league = competitionRepository.findByCode("PL").orElseThrow();
+        var time = LocalDateTime.now().plusDays(81).withNano(0);
+        var first = matchRepository.save(Match.create(99603, league, 2027, 1, home, away, venue, time,
+                MatchStatus.TIMED, null));
+        var manager = userRepository.save(User.create("Match", "Manager", "publisher@example.com", null, "hash", Role.MANAGEMENT));
+        var management = "Bearer " + jwtService.generateToken(manager);
+        mockMvc.perform(get("/api/admin/matches/" + first.getId() + "/pricing").header("Authorization", management))
+                .andExpect(status().isOk());
+        for (String staff : List.of(token, management)) {
+            for (String endpoint : List.of("/api/matches/1/seats/lock", "/api/orders", "/api/orders/1/pay",
+                    "/api/resale/1/reserve", "/api/resale/1/pay")) {
+                mockMvc.perform(post(endpoint).header("Authorization", staff)).andExpect(status().isForbidden());
+            }
+        }
+        String ratings = "/api/admin/team-popularity";
+        String pathToClub = ratings + "/" + home.getId();
+        mockMvc.perform(put(pathToClub).header("Authorization", token).contentType("application/json")
+                .content("{\"previous\":3,\"rating\":4.5}")).andExpect(status().isBadRequest());
+        mockMvc.perform(get(ratings)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(ratings).header("Authorization", management))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.teams[?(@.name == 'Pricing A')].crestUrl").value(org.hamcrest.Matchers.contains("/crest.svg")))
+                .andExpect(jsonPath("$.data.teams[?(@.name == 'Pricing B')].leagues[0]").value(org.hamcrest.Matchers.contains(league.getName())))
+                .andExpect(jsonPath("$.data.teams[?(@.name == 'Pricing A')].rating").value(org.hamcrest.Matchers.contains(3)));
+        mockMvc.perform(put(pathToClub).header("Authorization", management).contentType("application/json")
+                .content("{\"previous\":3,\"rating\":5}")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/admin/matches/" + first.getId() + "/pricing").header("Authorization", token))
+                .andExpect(jsonPath("$.data.zonePrices[0].automaticPrice").value(420.0));
+        mockMvc.perform(put(pathToClub).header("Authorization", token).contentType("application/json")
+                .content("{\"previous\":3,\"rating\":4}")).andExpect(status().isConflict());
+        mockMvc.perform(put(pathToClub).header("Authorization", token).contentType("application/json")
+                .content("{\"previous\":5,\"rating\":6}")).andExpect(status().isBadRequest());
+        mockMvc.perform(put(pathToClub).header("Authorization", token).contentType("application/json")
+                .content("{\"previous\":5,\"rating\":3}")).andExpect(status().isOk());
+        for (int hours : new int[]{2, 4}) {
+            var fixture = matchRepository.save(Match.create(99700 + hours, league, 2027, 1, home, away, venue,
+                    LocalDateTime.now(java.time.ZoneOffset.UTC).plusHours(hours), MatchStatus.TIMED, null));
+            mockMvc.perform(post("/api/admin/matches/" + fixture.getId() + "/publish")
+                    .header("Authorization", management).contentType("application/json")
+                    .content("{\"zonePrices\":[{\"zoneId\":" + zone.getId() + ",\"price\":70}]}"))
+                    .andExpect(hours == 2 ? status().isConflict() : status().isOk());
+        }
+        var second = matchRepository.save(Match.create(99604, league, 2027, 2, away, home, venue,
+                time.plusDays(1), MatchStatus.SCHEDULED, null));
+        String path = "/api/admin/stadiums/" + venue.getId() + "/pricing";
+        mockMvc.perform(get(path)).andExpect(status().isUnauthorized());
+        String prices = """
+                {"zonePrices":[{"zoneId":%d,"price":75.50}],"maxTicketsPerUser":2}
+                """.formatted(zone.getId());
+        mockMvc.perform(put(path).header("Authorization", token).contentType("application/json")
+                .content(prices.replace("75.50", "-1"))).andExpect(status().isBadRequest());
+        mockMvc.perform(put(path).header("Authorization", token).contentType("application/json")
+                .content(prices)).andExpect(status().isOk());
+        var result = mockMvc.perform(get(path).header("Authorization", token)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.zonePrices[0].price").value(75.5)).andReturn();
+        String revision = new tools.jackson.databind.ObjectMapper().readTree(result.getResponse()
+                .getContentAsString()).get("data").get("revision").asString();
+        String body = """
+                {"matches":[{"matchId":%d,"stadiumId":%d,"kickoffAt":"%s","revision":"%s"},
+                {"matchId":%d,"stadiumId":%d,"kickoffAt":"%s","revision":"%s"}]}
+                """.formatted(first.getId(), venue.getId(), time, revision,
+                        second.getId(), venue.getId(), time.plusDays(1), revision);
+        String bulk = "/api/admin/matches/bulk-publish";
+        mockMvc.perform(post(bulk).header("Authorization", token).contentType("application/json")
+                .content(body.replace(time.plusDays(1).toString(), time.toString())))
+                .andExpect(status().isConflict());
+        org.assertj.core.api.Assertions.assertThat(seatRepository.countByMatchId(first.getId())).isZero();
+        mockMvc.perform(post(bulk).header("Authorization", token).contentType("application/json").content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data[0].seatsCreated").value(6))
+                .andExpect(jsonPath("$.data[1].maxTicketsPerUser").value(2));
+        mockMvc.perform(post(bulk).header("Authorization", token).contentType("application/json").content(body))
+                .andExpect(status().isConflict());
+        org.assertj.core.api.Assertions.assertThat(seatRepository.countByMatchId(second.getId())).isEqualTo(6);
+
+        // A single rating edit must refresh both sides of a fixture without touching template overrides.
+        mockMvc.perform(put(pathToClub).header("Authorization", management).contentType("application/json")
+                .content("{\"previous\":3,\"rating\":4}")).andExpect(status().isOk());
+        for (int fixtureId : List.of(first.getId(), second.getId())) {
+            var pricesAfterEdit = jdbc.queryForMap(
+                    "SELECT automatic_price, manual_price FROM match_zone_prices WHERE match_id=?", fixtureId);
+            org.assertj.core.api.Assertions.assertThat((BigDecimal) pricesAfterEdit.get("automatic_price"))
+                    .isEqualByComparingTo("385");
+            org.assertj.core.api.Assertions.assertThat((BigDecimal) pricesAfterEdit.get("manual_price"))
+                    .isEqualByComparingTo("75.50");
+        }
+    }
+
+    @Test
     void allListEndpointsSupportOptionalCombinableFiltersWithPaginationAndSorting() throws Exception {
         User admin = userRepository.save(User.create(
                 "FilterAdmin", "Alpha", "filter.admin@example.com", null, "hash", Role.ADMIN));
         User supporter1 = userRepository.save(User.create(
-                "FilterFan", "Bravo", "filter.fan1@example.com", null, "hash", Role.SUPPORTER));
+                "FilterFan", "Bravo", "filter.fan1@example.com", "+212612349876", "hash", Role.SUPPORTER));
         User supporter2 = userRepository.save(User.create(
                 "OtherUser", "Charlie", "filter.fan2@example.com", null, "hash", Role.SUPPORTER));
         String adminToken = jwtService.generateToken(admin);
@@ -101,6 +223,11 @@ class ListFiltersIntegrationTest {
                 .andExpect(jsonPath("$.data.totalElements").value(1))
                 .andExpect(jsonPath("$.data.content[0].email").value("filter.fan1@example.com"));
 
+        stadiumRepository.save(Stadium.create("Stade Louis II", "Fontvieille", "Monaco"));
+        mockMvc.perform(get("/api/stadiums").param("name", "Stade Louis II"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].flagKey").value("mc"));
+
         // 2. Stadiums: name, city, country
         Stadium s1 = stadiumRepository.save(Stadium.create("Filter Grand Arena", "Casablanca", "Morocco"));
         Stadium s2 = stadiumRepository.save(Stadium.create("Filter Coastal Park", "Tangier", "Morocco"));
@@ -113,6 +240,33 @@ class ListFiltersIntegrationTest {
                 .andExpect(jsonPath("$.data.size").value(5))
                 .andExpect(jsonPath("$.data.totalElements").value(1))
                 .andExpect(jsonPath("$.data.content[0].id").value(s1.getId()));
+
+        for (String term : new String[]{" FAN1@EXAMPLE ", "612349876", "FilterFan Bravo"}) {
+            mockMvc.perform(get("/api/users").param("search", term).param("role", "SUPPORTER")
+                            .header("Authorization", "Bearer " + adminToken))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.totalElements").value(1))
+                    .andExpect(jsonPath("$.data.content[0].id").value(supporter1.getId()));
+        }
+        mockMvc.perform(get("/api/users").param("search", "fan1")
+                        .header("Authorization", "Bearer " + fan1Token))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/stadiums").param("country", "Morocco").param("search", "CASA"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].id").value(s1.getId()));
+        mockMvc.perform(get("/api/stadiums").param("search", "Morocco").param("size", "1")
+                        .param("page", "1").param("name", "Filter"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(2))
+                .andExpect(jsonPath("$.data.content[0].id").value(s2.getId()));
+        mockMvc.perform(get("/api/stadiums").param("search", "%_"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(0));
+        for (String term : new String[]{"pl", "england", "premier"}) {
+            mockMvc.perform(get("/api/competitions").param("search", term))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.content[*].code", hasItem("PL")));
+        }
 
         // 3. Zones: stadiumId, name (both /api/zones and /api/stadiums/{id}/zones)
         Zone z1 = zoneRepository.save(Zone.create(s1, "North VIP", 1, 3));
@@ -175,6 +329,23 @@ class ListFiltersIntegrationTest {
                         new PublishMatchRequest.ZonePrice(z1.getId(), new BigDecimal("110.00")),
                         new PublishMatchRequest.ZonePrice(z2.getId(), new BigDecimal("50.00"))
                 ), 4));
+
+        for (String path : new String[]{"/api/teams", "/api/competitions"}) {
+            mockMvc.perform(get(path).param("view", "options").param("size", "1"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.size").value(1))
+                    .andExpect(jsonPath("$.data.content[0].id").isNumber())
+                    .andExpect(jsonPath("$.data.content[0].name").isString())
+                    .andExpect(jsonPath("$.data.content[0].code").doesNotHaveJsonPath())
+                    .andExpect(jsonPath("$.data.content[0].stadiumId").doesNotHaveJsonPath());
+        }
+        mockMvc.perform(get("/api/matches").param("view", "options").param("size", "100"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[*].id", hasItem(m1.getId())))
+                .andExpect(jsonPath("$.data.content[*].id", org.hamcrest.Matchers.not(hasItem(m2.getId()))))
+                .andExpect(jsonPath("$.data.content[0].homeTeamName").isString())
+                .andExpect(jsonPath("$.data.content[0].awayTeamName").isString())
+                .andExpect(jsonPath("$.data.content[0].availableSeats").doesNotHaveJsonPath());
 
         for (String term : new String[]{"lions", "EAGLES", "Grand Arena", "Casablanca", "Premier"}) {
             mockMvc.perform(get("/api/matches").param("search", term).param("teamId", home.getId().toString()))
@@ -268,6 +439,19 @@ class ListFiltersIntegrationTest {
                 .andExpect(jsonPath("$.data.totalElements").value(1))
                 .andExpect(jsonPath("$.data.content[0].id").value(ticket.getId()));
 
+        for (String path : new String[]{"/api/orders", "/api/resale", "/api/resale/me",
+                "/api/resale/viewer", "/api/matches/" + m1.getId() + "/seats",
+                "/api/matches/" + m1.getId() + "/zones"}) {
+            mockMvc.perform(get(path).param("sort", "badField,asc")
+                            .header("Authorization", "Bearer " + fan1Token))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.fieldErrors.sort").isString());
+        }
+        mockMvc.perform(get("/api/orders").param("sort", "id,asc").param("size", "1")
+                        .param("page", "1").header("Authorization", "Bearer " + fan1Token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].id").value(pendingOrder.id()));
+
         // 10. Resale Listings: status, matchId, price range
         ResaleListingResponse listing = resaleService.createListing(
                 supporter1.getId(), new CreateResaleListingRequest(ticket.getId(), new BigDecimal("110.00")));
@@ -301,5 +485,34 @@ class ListFiltersIntegrationTest {
                 .andExpect(jsonPath("$.data.size").value(5))
                 .andExpect(jsonPath("$.data.totalElements").value(1))
                 .andExpect(jsonPath("$.data.content[0].id").value(listing.id()));
+
+        String summary = "/api/admin/kpi/summary";
+        mockMvc.perform(get(summary)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(summary).header("Authorization", "Bearer " + fan1Token))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get(summary).header("Authorization", "Bearer " + adminToken)
+                        .param("from", "2027-01-02").param("to", "2027-01-01"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.to").isString());
+        mockMvc.perform(get(summary).header("Authorization", "Bearer " + adminToken)
+                        .param("to", "1970-01-01"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.fillRate").value(0))
+                .andExpect(jsonPath("$.data.topMatches").isEmpty());
+
+        orderService.cancel(pendingOrder.id(), fan1Auth);
+        resaleService.payListing(listing.id(), supporter2.getId(), new PaymentRequest("filter-resale", true));
+        String day = kickoff1.toLocalDate().toString();
+        mockMvc.perform(get(summary).header("Authorization", "Bearer " + adminToken)
+                        .param("from", day).param("to", day))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.revenue").value(110.0))
+                .andExpect(jsonPath("$.data.ticketsSold").value(1))
+                .andExpect(jsonPath("$.data.fillRate").value(20.0))
+                .andExpect(jsonPath("$.data.cancellations").value(1))
+                .andExpect(jsonPath("$.data.cancellationRate").value(50.0))
+                .andExpect(jsonPath("$.data.ticketsResold").value(1))
+                .andExpect(jsonPath("$.data.resaleVolume").value(110.0))
+                .andExpect(jsonPath("$.data.topMatches[0].matchId").value(m1.getId()));
     }
 }

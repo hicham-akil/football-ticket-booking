@@ -64,11 +64,15 @@ public class SecurityConfig {
                         .authenticationEntryPoint(authenticationEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login", "/api/auth/refresh").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/matches/**", "/api/competitions/**",
+                        .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login", "/api/auth/refresh",
+                                "/api/auth/forgot-password", "/api/auth/reset-password").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/payments/capabilities", "/api/matches/**", "/api/competitions/**",
                                 "/api/stadiums/**", "/api/zones/**", "/api/teams/**",
                                 "/api/resale", "/api/resale/{id:[0-9]+}").permitAll()
                         .requestMatchers("/actuator/health", "/error").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/matches/*/seats/lock", "/api/orders",
+                                "/api/orders/*/pay", "/api/resale/*/reserve", "/api/resale/*/pay")
+                            .hasRole("SUPPORTER")
                         .anyRequest().authenticated())
                 .addFilterBefore(authRateLimitFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);

@@ -1,12 +1,25 @@
 package com.backend.common;
 
 import com.backend.common.exception.InvalidFieldException;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 
 import java.util.Set;
 
 public final class ListSort {
     private ListSort() {}
+
+    public static Pageable stable(Pageable page) {
+        return stable(page, Sort.by("id"));
+    }
+
+    public static Pageable stable(Pageable page, Sort fallback) {
+        if (page.isUnpaged()) return page;
+        Sort sort = page.getSortOr(fallback);
+        if (sort.getOrderFor("id") == null) sort = sort.and(Sort.by("id"));
+        return PageRequest.of(page.getPageNumber(), page.getPageSize(), sort);
+    }
 
     public static void validate(Pageable pageable, String... fields) {
         var allowed = Set.of(fields);

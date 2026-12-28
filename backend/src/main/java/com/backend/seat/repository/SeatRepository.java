@@ -43,6 +43,16 @@ public interface SeatRepository extends JpaRepository<Seat, Integer> {
     @EntityGraph(attributePaths = {"zone"})
     Page<Seat> findByMatchIdAndZoneIdAndStatus(Integer matchId, Integer zoneId, SeatStatus status, Pageable pageable);
 
+    @EntityGraph(attributePaths = {"zone"})
+    @Query("""
+            SELECT s FROM Seat s WHERE s.match.id = :match AND (:zone IS NULL OR s.zone.id = :zone)
+            AND (:status IS NULL OR
+              (s.status = :status AND (s.status <> 'LOCKED' OR s.lockExpiresAt > :now))
+              OR (:status = com.backend.seat.enums.SeatStatus.AVAILABLE AND s.status = 'LOCKED' AND s.lockExpiresAt <= :now))
+            """)
+    Page<Seat> inventory(@Param("match") Integer match, @Param("zone") Integer zone,
+                         @Param("status") SeatStatus status, @Param("now") LocalDateTime now, Pageable pageable);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT s FROM Seat s WHERE s.id IN :seatIds AND s.match.id = :matchId ORDER BY s.id ASC")
     List<Seat> findByIdInAndMatchIdForUpdate(@Param("seatIds") Collection<Integer> seatIds,
@@ -54,7 +64,7 @@ public interface SeatRepository extends JpaRepository<Seat, Integer> {
                                         @Param("now") LocalDateTime now);
 
     @Modifying
-    @Query("UPDATE Seat s SET s.status = 'AVAILABLE', s.lockedBy = null, s.lockExpiresAt = null, s.pendingOrderId = null WHERE s.status = 'LOCKED' AND s.lockExpiresAt <= :now")
+    @Query("UPDATE Seat s SET s.status = 'AVAILABLE', s.lockedBy = null, s.lockExpiresAt = null, s.pendingOrderId = null, s.reservedPrice = null WHERE s.status = 'LOCKED' AND s.lockExpiresAt <= :now")
     int releaseExpiredLocks(@Param("now") LocalDateTime now);
 
     @Query(value = """
@@ -68,7 +78,7 @@ public interface SeatRepository extends JpaRepository<Seat, Integer> {
             FROM Seat s
             WHERE s.match.id = :matchId
             GROUP BY s.zone.id, s.zone.name
-            ORDER BY s.zone.name ASC
+            ORDER BY s.zone.name ASC, s.zone.id ASC
             """,
             countQuery = "SELECT COUNT(DISTINCT s.zone.id) FROM Seat s WHERE s.match.id = :matchId")
     Page<ZoneAvailabilityProjection> findZoneAvailability(@Param("matchId") Integer matchId,

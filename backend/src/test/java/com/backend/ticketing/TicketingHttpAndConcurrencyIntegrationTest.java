@@ -423,10 +423,11 @@ class TicketingHttpAndConcurrencyIntegrationTest {
         seatService.lockSeats(mid, owner.id(), new SeatLockRequest(last));
         var expired = orderService.createOrder(owner.id(), new CreateOrderRequest(mid, last));
         jdbcTemplate.update("UPDATE orders SET ordered_at = ? WHERE id = ?", LocalDateTime.now().minusHours(1), expired.id());
+        assertThat(orderService.getById(expired.id(), owner).status()).isEqualTo(OrderStatus.EXPIRED);
         var outcomes = race(() -> succeedsOrConflicts(() -> orderService.pay(expired.id(), owner,
                 new PaymentRequest("late-pay", true))), () -> succeedsOrConflicts(orderService::cancelExpiredPendingOrders));
         assertThat(outcomes).containsExactly(false, true);
-        assertThat(orderRepository.findById(expired.id()).orElseThrow().getStatus()).isEqualTo(OrderStatus.CANCELLED);
+        assertThat(orderRepository.findById(expired.id()).orElseThrow().getStatus()).isEqualTo(OrderStatus.EXPIRED);
         assertThat(ticketStore.findByOrderId(expired.id())).isEmpty();
     }
 
@@ -518,7 +519,7 @@ class TicketingHttpAndConcurrencyIntegrationTest {
                 LocalDateTime.now().minusMinutes(30), pending.id());
         orderService.cancelExpiredPendingOrders();
         Order cancelledOrder = orderRepository.findById(pending.id()).orElseThrow();
-        assertThat(cancelledOrder.getStatus()).isEqualTo(OrderStatus.CANCELLED);
+        assertThat(cancelledOrder.getStatus()).isEqualTo(OrderStatus.EXPIRED);
         assertThat(seatRepository.findById(seat1).orElseThrow().getStatus()).isEqualTo(SeatStatus.AVAILABLE);
 
         // 3. Expired resale reservation cleanup
@@ -536,13 +537,17 @@ class TicketingHttpAndConcurrencyIntegrationTest {
         assertThat(resaleService.reserveListing(listing.id(), user2.getId()).price())
                 .isEqualByComparingTo("60.00");
 
+        resaleService.payListing(listing.id(), user2.getId(), new PaymentRequest("expired-decline", false));
         jdbcTemplate.update("UPDATE resale_listings SET reserved_until = ? WHERE id = ?",
                 LocalDateTime.now().minusMinutes(5), listing.id());
+        assertThat(resaleService.getById(listing.id()).status()).isEqualTo(ResaleListingStatus.ACTIVE);
         resaleService.releaseExpiredReservations();
 
         ResaleListing released = resaleListingRepository.findById(listing.id()).orElseThrow();
         assertThat(released.getStatus()).isEqualTo(ResaleListingStatus.ACTIVE);
         assertThat(released.getBuyer()).isNull();
+        assertThat(released.getPaymentReference()).isNull();
+        assertThat(released.getPaymentStatus().name()).isEqualTo("NOT_ATTEMPTED");
         assertThat(ticketStore.findWithDetailsById(ticket.getId()).orElseThrow().getStatus())
                 .isEqualTo(TicketStatus.FOR_SALE);
     }

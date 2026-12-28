@@ -1,18 +1,18 @@
 import { Card } from "../../../shared/ui/card.jsx";
 import { StatusBadge } from "../../../shared/ui/badge.jsx";
 import { MatchTeams } from "../../../shared/ui/MatchTeams.jsx";
-import { money, date } from "../../../shared/lib/formatters.js";
+import { seatLabel, money, date } from "../../../shared/lib/formatters.js";
 
-export function Listing({ v, children }) {
+export function Listing({ v, children, status = v.status }) {
   return (
     <Card
       as="article"
       className="flex h-full flex-col items-center gap-2.5 p-5 text-center [overflow-wrap:anywhere]"
     >
-      <StatusBadge status={v.status} />
+      <StatusBadge status={status} />
       <MatchTeams match={v} />
       <p className="text-legend text-muted-foreground">
-        {date(v.kickoffAt)} · {v.zoneName} · {v.seatRow}/{v.seatNumber}
+        {date(v.kickoffAt)} · {seatLabel(v)}
       </p>
       <strong className="text-price font-extrabold tracking-price tabular-nums">
         {money(v.price)}
