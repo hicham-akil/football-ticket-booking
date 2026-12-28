@@ -35,8 +35,15 @@ public interface UserRepository extends JpaRepository<User, Integer> {
                    OR LOWER(u.lastName) LIKE LOWER(CONCAT('%', :name, '%'))
                    OR LOWER(CONCAT(u.firstName, ' ', u.lastName)) LIKE LOWER(CONCAT('%', :name, '%')))
               AND (:role IS NULL OR u.role = :role)
+              AND (:search IS NULL
+                   OR LOCATE(LOWER(:search), LOWER(u.firstName)) > 0
+                   OR LOCATE(LOWER(:search), LOWER(u.lastName)) > 0
+                   OR LOCATE(LOWER(:search), LOWER(u.email)) > 0
+                   OR LOCATE(LOWER(:search), LOWER(u.phone)) > 0
+                   OR LOCATE(LOWER(:search), LOWER(CONCAT(u.firstName, ' ', u.lastName))) > 0)
             """)
     Page<User> findByFilters(@Param("name") String name,
                              @Param("role") Role role,
+                             @Param("search") String search,
                              Pageable pageable);
 }

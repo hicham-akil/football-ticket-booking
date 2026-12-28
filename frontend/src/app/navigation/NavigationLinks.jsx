@@ -60,6 +60,7 @@ export function NavigationLinks({ user }) {
   const reduced = useReducedMotion();
   const { pathname } = useLocation();
   const links = [...publicLinks];
+  if (!user) links.push(supporterLinks[0]);
   if (user?.role === "SUPPORTER") links.push(...supporterLinks);
   if (STAFF_ROLES.includes(user?.role)) links.push(...staffLinks);
   if (user) links.push({ label: "Profile", to: PROFILE_ROUTE });

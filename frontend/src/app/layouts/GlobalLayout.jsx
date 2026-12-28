@@ -1,4 +1,8 @@
-import { Outlet } from "react-router-dom";
+import { PaymentCapabilities } from "../../shared/hooks/paymentCapabilities.js";
+import { useData } from "../../shared/hooks/useData.js";
+import { useEffect } from "react";
+import { rememberPage } from "../routes/lastPage.js";
+import { Outlet, useLocation } from "react-router-dom";
 import { NavBar } from "../navigation/NavBar.jsx";
 
 import { useAuth } from "../../features/auth/hooks/AuthContext.jsx";
@@ -9,6 +13,12 @@ import { useAction } from "../../shared/hooks/useAction.js";
 
 export function GlobalLayout() {
   const { warning, user } = useAuth();
+  const location = useLocation();
+  useEffect(() => {
+    rememberPage(location, user?.id);
+  }, [location, user?.id]);
+  const mode = useData("/payments/capabilities", { publicOnly: true });
+  const sandbox = mode.data?.sandbox === true;
   const retry = useAction();
 
   return (
@@ -31,10 +41,24 @@ export function GlobalLayout() {
             )}
           </p>
         )}
-        <Outlet />
+        {!sandbox && (!user || user.role === "SUPPORTER") && (
+          <p role="status" className="mb-4 rounded-control bg-soft p-3 text-meta">
+            {mode.loading
+              ? "Checking payment availability…"
+              : "Checkout is unavailable. You can still browse matches."}
+            {!mode.loading && (
+              <Button variant="outline" className="ml-3" onClick={mode.refresh}>
+                Check again
+              </Button>
+            )}
+          </p>
+        )}
+        <PaymentCapabilities.Provider value={sandbox}>
+          <Outlet />
+        </PaymentCapabilities.Provider>
       </main>
       <footer className="mt-auto border-t border-divider p-6 text-meta text-center text-muted-foreground">
-        FootPass · Official tickets · Simulated payment
+        FootPass · Official tickets{sandbox && " · Simulated payment"}
       </footer>
     </div>
   );

@@ -1,22 +1,27 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   CalendarDays,
+  TrendingUp,
   MapPin,
   QrCode,
   SlidersHorizontal,
   Ticket,
-  Trophy,
   Users,
 } from "lucide-react";
 import { KPI_ROUTE } from "../../../app/routes/Routes.jsx";
 import { useAuth } from "../../auth/hooks/AuthContext.jsx";
 import { ResourceManager } from "../components/ResourceManager.jsx";
+import { TeamPopularity } from "../components/TeamPopularity.jsx";
 import { Zones } from "../components/Zones.jsx";
-import { Teams } from "../components/Teams.jsx";
-import { MatchesAdmin } from "../components/MatchesAdmin.jsx";
 import { QRVerification } from "../components/QRVerification.jsx";
 import { buttonVariants, Button } from "../../../shared/ui/button.jsx";
+
+const MatchesAdmin = lazy(() =>
+  import("../components/MatchesAdmin.jsx").then((module) => ({
+    default: module.MatchesAdmin,
+  })),
+);
 
 export function AdminDashboard() {
   const { user } = useAuth();
@@ -24,11 +29,11 @@ export function AdminDashboard() {
   const tabs = [
     ["stadiums", "Stadiums", MapPin],
     ["zones", "Zones", SlidersHorizontal],
-    ["teams", "Teams", Trophy],
+    ["matches", "Matches and pricing", CalendarDays],
+    ["ratings", "Team popularity", TrendingUp],
     ["qr", "QR check-in", QrCode],
     ...(user.role === "ADMIN"
       ? [
-          ["matches", "Matches and pricing", CalendarDays],
           ["competitions", "Competitions", Ticket],
           ["users", "Users", Users],
         ]
@@ -52,14 +57,16 @@ export function AdminDashboard() {
           Power BI
         </Link>
       </div>
-      {tab === "qr" ? (
+      {tab === "ratings" ? (
+        <TeamPopularity />
+      ) : tab === "qr" ? (
         <QRVerification />
       ) : tab === "zones" ? (
         <Zones />
-      ) : tab === "teams" ? (
-        <Teams />
       ) : tab === "matches" ? (
-        <MatchesAdmin />
+        <Suspense fallback={<p role="status">Loading matches and pricing…</p>}>
+          <MatchesAdmin />
+        </Suspense>
       ) : (
         <ResourceManager key={tab} resource={tab} />
       )}

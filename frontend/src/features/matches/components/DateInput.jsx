@@ -202,7 +202,7 @@ export function DateInput({ label, name, defaultValue }) {
                   );
                 })}
               </div>
-              <div className="mt-2 flex justify-between border-t border-divider pt-2">
+              <div className="mt-2 flex justify-end gap-2 border-t border-divider pt-2">
                 <Button
                   type="button"
                   variant="ghost"

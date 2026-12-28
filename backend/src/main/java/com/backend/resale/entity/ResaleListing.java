@@ -74,6 +74,10 @@ public class ResaleListing {
     @Column(name = "updated_at", insertable = false, updatable = false)
     private LocalDateTime updatedAt;
 
+    public boolean expiredAt(LocalDateTime now) {
+        return status == ResaleListingStatus.RESERVED && reservedUntil != null && !reservedUntil.isAfter(now);
+    }
+
     public static ResaleListing create(Ticket ticket, User seller, BigDecimal price) {
         ResaleListing listing = new ResaleListing();
         listing.ticket = ticket;

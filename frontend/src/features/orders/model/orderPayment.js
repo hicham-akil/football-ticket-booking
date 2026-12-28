@@ -5,7 +5,7 @@ const orderState = z.object({
   id: z.number().int().positive(),
   userId: z.number().int().positive(),
   matchId: z.number().int().positive(),
-  status: z.enum(["PENDING", "PAID", "CANCELLED"]),
+  status: z.enum(["PENDING", "PAID", "CANCELLED", "EXPIRED"]),
   paymentStatus: z.enum(["NOT_ATTEMPTED", "DECLINED", "ACCEPTED", "REFUNDED"]),
   orderedAt: z.string().nullish(),
   expiresAt: z.string().nullish(),
@@ -46,9 +46,10 @@ function classify(data, order, userId) {
     return uncertain;
   }
 
+  if (state.status === "EXPIRED") return { outcome: "expired" };
   if (state.status === "CANCELLED") return { outcome: "cancelled" };
   if (state.status === "PAID" && state.paymentStatus === "ACCEPTED")
-    return { outcome: "paid" };
+    return { outcome: "paid", receipt: { ...order, ...state } };
   if (
     state.status !== "PENDING" ||
     !["NOT_ATTEMPTED", "DECLINED"].includes(state.paymentStatus)

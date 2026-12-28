@@ -57,7 +57,7 @@ class DemoFixturesTest {
             assertThat(match.getStadium()).isEqualTo(match.getHomeTeam().getStadium());
             var row = seats.inventory(List.of(match.getId()), LocalDateTime.now()).getFirst();
             assertThat(row.getAvailableSeats()).isEqualTo(64);
-            assertThat(row.getFromPrice()).isEqualByComparingTo(String.valueOf(60 + i * 10));
+            assertThat(row.getFromPrice()).isEqualByComparingTo(java.util.List.of("350", "250", "220", "200", "150").get(i));
         }
     }
 }

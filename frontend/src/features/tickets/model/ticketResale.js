@@ -11,13 +11,18 @@ export function resaleTicketId(values) {
   return validTicketId(id) ? id : null;
 }
 
+export function resaleLimit(ticket) {
+  const face = ticket?.originalPrice;
+  const paid = ticket?.pricePaid ?? face;
+  return Number.isFinite(face) && Number.isFinite(paid) ? Math.min(face, paid) : 0;
+}
+
 export function canResellTicket(ticket, id, now = Date.now()) {
   return (
     validTicketId(id) &&
     ticket?.id === id &&
     ticket.status === "VALID" &&
-    Number.isFinite(ticket.originalPrice) &&
-    ticket.originalPrice > 0 &&
+    resaleLimit(ticket) > 0 &&
     before(ticket.kickoffAt, 0, now)
   );
 }

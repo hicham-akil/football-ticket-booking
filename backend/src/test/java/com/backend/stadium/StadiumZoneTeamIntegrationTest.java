@@ -38,6 +38,7 @@ class StadiumZoneTeamIntegrationTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
     @Autowired private UserRepository userRepository;
+    @Autowired private com.backend.stadium.repository.StadiumRepository venues;
     @Autowired private TeamRepository teamRepository;
     @Autowired private JwtService jwtService;
 
@@ -114,19 +115,18 @@ class StadiumZoneTeamIntegrationTest {
                         .header("Authorization", "Bearer " + managementToken))
                 .andExpect(status().isConflict());
 
-        // Team assignment -> 200 and public GET /api/teams
-        Team team = teamRepository.save(Team.create(66001, "IRT Tangier", "IRT", "IRT", null, "Grand Stade", null));
+        // Imported team relationships remain readable without a manual assignment API.
+        Team team = teamRepository.save(Team.create(66001, "IRT Tangier", "IRT", "IRT", null, "Grand Stade", venues.findById(stadiumId).orElseThrow()));
         mockMvc.perform(patch("/api/teams/" + team.getId() + "/stadium")
                         .header("Authorization", "Bearer " + managementToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"stadiumId\":" + stadiumId + "}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("Team stadium assigned successfully"))
-                .andExpect(jsonPath("$.data.stadiumId").value(stadiumId));
+                .andExpect(status().is4xxClientError());
 
         mockMvc.perform(get("/api/teams/" + team.getId()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value("Team retrieved successfully"))
+                .andExpect(jsonPath("$.data.stadiumId").value(stadiumId))
                 .andExpect(jsonPath("$.data.stadiumName").value("Grand Stade"));
     }
 }

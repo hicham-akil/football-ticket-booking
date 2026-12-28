@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useIsPresent, useReducedMotion } from "motion/react";
 import { X } from "lucide-react";
 import { Button } from "./button.jsx";
+import { useFlash } from "../hooks/FlashContext.jsx";
 import { cn } from "../lib/utils.js";
 
 export function Modal({ open, onClose, title, description, className, children }) {
@@ -21,25 +22,31 @@ export function Modal({ open, onClose, title, description, className, children }
   );
 }
 
+let openDialogs = 0;
+let initialOverflow;
+
 function ModalDialog({ onClose, title, description, className, children }) {
   const dialog = useRef(null);
   const opener = useRef(null);
   const reduced = useReducedMotion();
   const present = useIsPresent();
+  const { setDialogs } = useFlash();
 
   useLayoutEffect(() => {
     const element = dialog.current;
     opener.current = document.activeElement;
     const root = document.documentElement;
-    const overflow = root.style.overflow;
     element.showModal();
+    setDialogs((current) => [...current, element]);
+    if (openDialogs++ === 0) initialOverflow = root.style.overflow;
     root.style.overflow = "hidden";
     return () => {
-      root.style.overflow = overflow;
+      setDialogs((current) => current.filter((dialog) => dialog !== element));
+      if (--openDialogs === 0) root.style.overflow = initialOverflow;
       if (element.open) element.close();
       opener.current?.focus?.({ preventScroll: true });
     };
-  }, []);
+  }, [setDialogs]);
 
   return (
     <dialog
@@ -96,6 +103,7 @@ function ModalDialog({ onClose, title, description, className, children }) {
             size="icon"
             aria-label="Close"
             title="Close"
+            disabled={!onClose}
             onClick={onClose}
           >
             <X aria-hidden="true" />
@@ -107,6 +115,42 @@ function ModalDialog({ onClose, title, description, className, children }) {
   );
 }
 
+export function useConfirmation() {
+  const [options, setOptions] = useState(null);
+  const pending = useRef(null);
+  useLayoutEffect(
+    () => () => {
+      pending.current?.(false);
+      pending.current = null;
+    },
+    [],
+  );
+
+  function ask(title, message, confirmLabel, destructive = false) {
+    if (pending.current) return Promise.resolve(false);
+    return new Promise((resolve) => {
+      pending.current = resolve;
+      setOptions({ title, message, confirmLabel, destructive });
+    });
+  }
+
+  function finish(answer) {
+    pending.current?.(answer);
+    pending.current = null;
+    setOptions(null);
+  }
+
+  return [
+    ask,
+    <ConfirmModal
+      {...options}
+      open={!!options}
+      onClose={() => finish(false)}
+      onConfirm={() => finish(true)}
+    />,
+  ];
+}
+
 export function ConfirmModal({
   open,
   onClose,
@@ -116,6 +160,7 @@ export function ConfirmModal({
   confirmLabel = "Delete",
   cancelLabel = "Cancel",
   busy = false,
+  destructive = true,
 }) {
   return (
     <Modal
@@ -129,7 +174,12 @@ export function ConfirmModal({
         <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
           {cancelLabel}
         </Button>
-        <Button type="button" variant="destructive" busy={busy} onClick={onConfirm}>
+        <Button
+          type="button"
+          variant={destructive ? "destructive" : "primary"}
+          busy={busy}
+          onClick={onConfirm}
+        >
           {confirmLabel}
         </Button>
       </div>

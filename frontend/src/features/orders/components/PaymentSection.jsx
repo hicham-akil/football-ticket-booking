@@ -16,8 +16,8 @@ export function PaymentSection({ disabled, onPay }) {
         Simulate approved payment
       </Button>
       <Button
-        variant="outline"
-        className="w-full border-white/25 text-canvas hover:bg-white/10 hover:text-canvas"
+        variant="inverseOutline"
+        className="w-full"
         disabled={disabled}
         onClick={() => onPay(false)}
       >

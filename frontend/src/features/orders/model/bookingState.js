@@ -28,6 +28,8 @@ function validOrder(order, userId) {
     validId(order.matchId) &&
     (order.userId == null || order.userId === userId) &&
     order.status === "PENDING" &&
+    (order.paymentStatus == null ||
+      ["DECLINED", "NOT_ATTEMPTED"].includes(order.paymentStatus)) &&
     validSeats(order.items, "seatId", order.matchId)
   );
 }
@@ -80,16 +82,14 @@ export function restoreBooking(userId, now = Date.now(), host = globalThis) {
   return booking;
 }
 
+export function needsReplacement(booking, order) {
+  return booking && booking.order?.id !== order.id && remaining(booking.expiresAt) !== 0;
+}
+
 export function resumeOrder(booking, order, userId, confirmReplace) {
   if (!validId(userId) || !validOrder(order, userId)) return null;
   const expiresAt = orderExpiry(order);
-  if (
-    booking &&
-    booking.order?.id !== order.id &&
-    remaining(booking.expiresAt) !== 0 &&
-    !confirmReplace()
-  )
-    return null;
+  if (needsReplacement(booking, order) && !confirmReplace()) return null;
   // The order may have expired while the confirmation was open.
   if (!(remaining(expiresAt) > 0)) return null;
   return {

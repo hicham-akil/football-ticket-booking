@@ -1,3 +1,4 @@
+import { useFlash } from "../../../shared/hooks/FlashContext.jsx";
 import { useState, useEffect, useRef } from "react";
 import { useAuth } from "../../auth/hooks/AuthContext.jsx";
 import { useBooking } from "../hooks/BookingContext.jsx";
@@ -8,16 +9,18 @@ import { unlockSeats } from "../../matches/api/matchService.js";
 import {
   createOrder,
   getOrder,
-  orderHistory,
+  orderByRequest,
+  orderKey,
   processOrderPayment,
 } from "../api/orderService.js";
-import { createdOrder, matchingOrder } from "../model/orderSafety.js";
+import { createdOrder, belongsToBooking } from "../model/orderSafety.js";
 
 export function useCheckout() {
   const { booking, setBooking } = useBooking(),
     now = useNow(),
     action = useAction();
   const { user } = useAuth();
+  const flash = useFlash();
   const mounted = useRef(false);
 
   useEffect(() => {
@@ -28,13 +31,28 @@ export function useCheckout() {
   }, []);
 
   const uncertain = booking?.uncertain;
+  const [receipt, setReceipt] = useState(null);
   const [notice, setNotice] = useState("");
+  const [noticeTone, setNoticeTone] = useState("warning");
   const secondsLeft = remaining(booking?.expiresAt, now);
   const active = secondsLeft > 0;
   const seats = booking?.seats || [];
   const order = booking?.order;
 
   async function adopt(o, expected) {
+    if (
+      belongsToBooking(o, expected, user.id) &&
+      (o.status === "EXPIRED" ||
+        o.status === "CANCELLED" ||
+        (o.status === "PAID" && o.paymentStatus === "ACCEPTED"))
+    ) {
+      if (setBooking(null, expected) && mounted.current) {
+        if (o.status === "PAID") setReceipt(o);
+        else if (o.status === "EXPIRED") flash.warning("The payment window has closed.");
+        else flash.info("Order cancelled.");
+      }
+      return;
+    }
     if (!createdOrder(o, expected, user.id))
       throw new Error("Order unconfirmed. Review My orders before continuing.");
     if (!orderExpiry(o)) {
@@ -43,36 +61,47 @@ export function useCheckout() {
       if (fresh?.id === o.id && createdOrder(fresh, expected, user.id)) o = fresh;
     }
     const expiresAt = orderExpiry(o);
-    if (setBooking({ ...expected, order: o, expiresAt, uncertain: !expiresAt }, expected))
-      setNotice(
-        expiresAt
-          ? "Order confirmed. Check the payment deadline."
-          : "Check your order status.",
-      );
+    if (
+      setBooking({ ...expected, order: o, expiresAt, uncertain: !expiresAt }, expected)
+    ) {
+      if (expiresAt) flash.success("Order confirmed. Check the payment deadline.");
+      else setNotice("Check your order status.");
+    }
   }
 
   async function recover(expected) {
-    const match = matchingOrder(await orderHistory(), expected, user.id);
-    if (!match)
-      throw new Error("No unique order found. Review My orders before continuing.");
-    await adopt(match, expected);
+    const key = orderKey(
+      expected.matchId,
+      expected.expiresAt,
+      expected.seats.map((s) => s.id),
+    );
+    try {
+      await adopt(await orderByRequest(key), expected);
+    } catch (error) {
+      if (error.response?.status === 404)
+        throw new Error(
+          "Order not found yet. Check again before placing another order.",
+          { cause: error },
+        );
+      throw error;
+    }
   }
 
-  async function create() {
-    if (!(remaining(booking.expiresAt) > 0) || uncertain) return;
+  async function create(held = booking) {
+    if (!(remaining(held.expiresAt) > 0) || held.uncertain) return;
     setNotice("");
-    const attempt = { ...booking, uncertain: true, attemptedAt: Date.now() };
-    if (!setBooking(attempt)) return;
+    const attempt = { ...held, uncertain: true, attemptedAt: Date.now() };
+    if (!setBooking(attempt, held)) return;
     let result;
     try {
       result = await createOrder(
-        { matchId: booking.matchId, seatIds: seats.map((seat) => seat.id) },
-        booking.expiresAt,
+        { matchId: held.matchId, seatIds: held.seats.map((seat) => seat.id) },
+        held.expiresAt,
       );
     } catch (error) {
       const code = error.response?.status;
       if (code >= 400 && code < 500 && code !== 408) {
-        setBooking(booking, attempt);
+        setBooking(held, attempt);
         throw error;
       }
       return recover(attempt);
@@ -93,13 +122,23 @@ export function useCheckout() {
     });
     if (!mounted.current) return;
 
+    setNoticeTone(
+      result.outcome === "declined"
+        ? "error"
+        : result.outcome === "pending"
+          ? "info"
+          : "warning",
+    );
+    if (result.outcome === "expired" && !result.order) {
+      if (setBooking(null, attempt)) flash.warning("The payment window has closed.");
+      return;
+    }
     if (result.outcome === "paid" || result.outcome === "cancelled") {
-      setBooking(null, attempt);
-      setNotice(
-        result.outcome === "paid"
-          ? "Payment confirmed. Your tickets are ready."
-          : "Order cancelled.",
-      );
+      if (!setBooking(null, attempt)) return;
+      if (result.outcome === "paid") {
+        setReceipt(result.receipt);
+        flash.success("Payment confirmed. Your tickets are ready.");
+      } else flash.info("Order cancelled.");
     } else if (result.order) {
       setBooking(
         {
@@ -132,25 +171,25 @@ export function useCheckout() {
       setBooking(next.length ? { ...booking, seats: next } : null);
     });
   const expire = () => {
-    setNotice("Reservation expired. If you placed an order, check your order history.");
+    setNoticeTone("warning");
+    setNotice(
+      order
+        ? "The payment deadline has passed. Check My orders."
+        : "Reservation expired. If you placed an order, check your order history.",
+    );
   };
-  const clearUnverified = () => {
-    if (
-      confirm(
-        "Clear this local cart? This does not release server holds or cancel orders.",
-      )
-    )
-      setBooking(null);
-  };
+  const clearUnverified = () => setBooking(null);
   const clearExpired = () => setBooking(null);
   return {
     booking,
+    receipt,
     secondsLeft,
     order,
     seats,
     active,
     uncertain,
     notice,
+    noticeTone,
     action,
     removeSeat,
     expire,

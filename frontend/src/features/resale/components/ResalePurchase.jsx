@@ -1,3 +1,5 @@
+import { useSandboxPayments } from "../../../shared/hooks/paymentCapabilities.js";
+import { useFlash } from "../../../shared/hooks/FlashContext.jsx";
 import { useState } from "react";
 import {
   CalendarDays,
@@ -15,7 +17,6 @@ import { useData } from "../../../shared/hooks/useData.js";
 import { useNow } from "../../../shared/hooks/useNow.js";
 import { Feedback, Status } from "../../../shared/ui/Status.jsx";
 import { useAction } from "../../../shared/hooks/useAction.js";
-import { useFlash } from "../../../shared/hooks/FlashContext.jsx";
 import { Countdown } from "../../../shared/ui/countdown.jsx";
 import { ActionError } from "../../../shared/ui/ActionError.jsx";
 import { Card } from "../../../shared/ui/card.jsx";
@@ -36,14 +37,15 @@ import { Button, buttonVariants } from "../../../shared/ui/button.jsx";
 
 export function ResalePurchase({ id }) {
   const { user } = useAuth();
+  const flash = useFlash();
   const listingState = useData(user ? viewerListingPath(id) : listingPath(id), {
       poll: 5000,
       publicOnly: !user,
     }),
     now = useNow(),
-    action = useAction(),
-    flash = useFlash();
+    action = useAction();
   const v = listingState.data?.id === Number(id) ? listingState.data : null;
+  const sandbox = useSandboxPayments();
   const { canReserve, canPay, purchased } = resaleState(v, id, user, now);
   // Scope feedback to the attempted reservation, never cache a listing snapshot.
   const [attempt, setAttempt] = useState(null);
@@ -69,11 +71,10 @@ export function ResalePurchase({ id }) {
             paymentReference: paymentReference(),
             accepted,
           });
-          if (accepted) flash.success("Resale ticket purchased!");
-          else flash.error("Resale payment was declined.");
         } else {
-          await reserveListing(id);
-          flash.success("Listing reserved for 10 minutes.");
+          const result = await reserveListing(id);
+          if (result?.id === Number(id) && result.status === "RESERVED")
+            flash.success("Resale ticket reserved.");
         }
       } finally {
         // Invalidate any in-flight poll, including after a lost write response.
@@ -93,9 +94,9 @@ export function ResalePurchase({ id }) {
       </Link>
       <Status state={listingState} layout="detail" subject="listing details" />
       {listingState.error && attempt && action.error && (
-        <p role="status" className="text-meta text-warning">
+        <Feedback tone="warning" timed={false}>
           Outcome unknown. Refresh the listing before trying again.
-        </p>
+        </Feedback>
       )}
       {!listingState.loading && !listingState.error && !v && (
         <p role="alert" className="text-meta text-danger">
@@ -171,7 +172,9 @@ export function ResalePurchase({ id }) {
               </li>
               <li className="flex items-center gap-2">
                 <Check size={14} aria-hidden="true" className="shrink-0 text-ink-soft" />
-                Simulated payment, no real card details
+                {sandbox
+                  ? "Simulated payment, no real card details"
+                  : "Checkout unavailable"}
               </li>
             </ul>
           </Card>
@@ -183,7 +186,7 @@ export function ResalePurchase({ id }) {
                 {money(v.price)}
               </strong>
             </div>
-            {canReserve && (
+            {sandbox && canReserve && (
               <Button
                 variant="inverse"
                 className="w-full"
@@ -193,7 +196,7 @@ export function ResalePurchase({ id }) {
                 Reserve for 10 minutes
               </Button>
             )}
-            {canPay && (
+            {sandbox && canPay && (
               <div className="grid gap-2">
                 <Countdown
                   expiry={v.reservedUntil}
@@ -208,8 +211,8 @@ export function ResalePurchase({ id }) {
                   Simulate approved payment
                 </Button>
                 <Button
-                  variant="outline"
-                  className="w-full border-white/25 text-canvas hover:bg-white/10 hover:text-canvas"
+                  variant="inverseOutline"
+                  className="w-full"
                   disabled={action.busy}
                   onClick={() => submit(false)}
                 >

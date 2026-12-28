@@ -106,8 +106,8 @@ test("domain mutations preserve verbs, payloads and empty responses", async (t) 
   ]);
 });
 
-test("English formatting retains MAD, unknown dates and server validation details", () => {
-  assert.match(money(200), /MAD\s*200\.00/);
+test("English formatting retains DH, unknown dates and server validation details", () => {
+  assert.match(money(200), /200\.00\s*DH/);
   assert.equal(date(null), "Date to be confirmed");
   assert.equal(
     errorText({ response: { status: 429, headers: { "retry-after": "15" } } }),

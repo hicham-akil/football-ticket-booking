@@ -19,9 +19,14 @@ public record PublishMatchRequest(
         // optional: when null the match keeps its current limit (4 by default)
         @Min(value = 1, message = "Max tickets per user must be at least 1")
         @Max(value = 10, message = "Max tickets per user must not exceed 10")
-        Integer maxTicketsPerUser
-
+        Integer maxTicketsPerUser,
+        String pricingRevision,
+        List<@NotNull Integer> automaticZoneIds
 ) {
+    public PublishMatchRequest(List<ZonePrice> zonePrices, Integer maxTicketsPerUser) {
+        this(zonePrices, maxTicketsPerUser, null, null);
+    }
+
     public record ZonePrice(
 
             @NotNull(message = "Zone id is required")

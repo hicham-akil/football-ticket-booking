@@ -1,11 +1,11 @@
 import { Field, Input } from "../../../shared/ui/controls.jsx";
 import { Card } from "../../../shared/ui/card.jsx";
 import { useEffect, useRef, useState } from "react";
-import { money, matchName } from "../../../shared/lib/formatters.js";
+import { seatLabel, money, matchName } from "../../../shared/lib/formatters.js";
 import { get } from "../../../shared/api/services.js";
 import { matchPath } from "../../matches/api/matchService.js";
 import { bookingOpen, priceOK } from "../../../shared/lib/rules.js";
-import { canResellTicket } from "../model/ticketResale.js";
+import { canResellTicket, resaleLimit } from "../model/ticketResale.js";
 import { ticketPath } from "../api/ticketService.js";
 import { createListing } from "../../resale/api/resaleService.js";
 import { useData } from "../../../shared/hooks/useData.js";
@@ -27,7 +27,8 @@ export function ResaleForm({ ticketId, listedTicket, loading, onClose, onPublish
     publicOnly: true,
   });
   const [draft, setDraft] = useState(null);
-  const price = draft ?? String(ticket?.originalPrice ?? "");
+  const maximum = resaleLimit(ticket);
+  const price = draft ?? String(maximum);
   const action = useAction();
   const flash = useFlash();
   const now = useNow();
@@ -40,7 +41,7 @@ export function ResaleForm({ ticketId, listedTicket, loading, onClose, onPublish
   }, []);
 
   function publish() {
-    if (!canResellTicket(ticket, ticketId) || !priceOK(price, ticket.originalPrice)) {
+    if (!canResellTicket(ticket, ticketId) || !priceOK(price, maximum)) {
       return;
     }
     action.run(async () => {
@@ -81,24 +82,22 @@ export function ResaleForm({ ticketId, listedTicket, loading, onClose, onPublish
       <h2 className="m-0">List for resale</h2>
       <p className="text-meta font-semibold">{matchName(ticket)}</p>
       <p className="text-legend text-muted-foreground">
-        Ticket #{ticket.id} · {ticket.zoneName} · {ticket.seatRow}/{ticket.seatNumber}
+        Ticket #{ticket.id} · {seatLabel(ticket)}
       </p>
-      <p className="text-meta text-ink-soft">
-        Maximum price: {money(ticket.originalPrice)}
-      </p>
+      <p className="text-meta text-ink-soft">Maximum price: {money(maximum)}</p>
       <Status state={match} layout="detail" subject="match details" />
       {!match.loading && !match.error && !bookingOpen(match.data, now) && (
         <p role="alert" className="text-meta text-danger">
           This match is unavailable for resale.
         </p>
       )}
-      <Field label="Price (MAD)" className="max-w-xs">
+      <Field label="Price (DH)" className="max-w-xs">
         <Input
           type="number"
           min="0.01"
           step="0.01"
           autoFocus
-          max={ticket.originalPrice}
+          max={maximum}
           disabled={action.busy}
           value={price}
           onChange={(e) => setDraft(e.target.value)}
@@ -108,9 +107,7 @@ export function ResaleForm({ ticketId, listedTicket, loading, onClose, onPublish
       <div className="flex flex-wrap gap-2 pt-1">
         <Button
           disabled={
-            action.busy ||
-            !bookingOpen(match.data, now) ||
-            !priceOK(price, ticket.originalPrice)
+            action.busy || !bookingOpen(match.data, now) || !priceOK(price, maximum)
           }
           onClick={publish}
         >

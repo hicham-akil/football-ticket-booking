@@ -7,7 +7,7 @@ import { MatchTeams } from "../../../shared/ui/MatchTeams.jsx";
 import { MY_TICKETS_ROUTE, TICKET_DETAILS_ROUTE } from "../../../app/routes/Routes.jsx";
 import { useAuth } from "../../auth/hooks/AuthContext.jsx";
 import { useNow } from "../../../shared/hooks/useNow.js";
-import { money, date } from "../../../shared/lib/formatters.js";
+import { seatLabel, money, date } from "../../../shared/lib/formatters.js";
 import { qrOK } from "../../../shared/lib/rules.js";
 import { canResellTicket, validTicketId } from "../model/ticketResale.js";
 import { Button } from "../../../shared/ui/button.jsx";
@@ -33,11 +33,9 @@ export function TicketCard({ t, stale = false, detail = false }) {
         {date(t.kickoffAt)}
         {t.stadiumName && " · " + t.stadiumName}
       </p>
-      <p className="text-legend text-muted-foreground">
-        {t.zoneName} · {t.seatRow}/{t.seatNumber}
-      </p>
+      <p className="text-legend text-muted-foreground">{seatLabel(t)}</p>
       <strong className="mt-1 text-price font-extrabold tracking-price tabular-nums">
-        {money(t.originalPrice)}
+        {money(t.pricePaid ?? t.originalPrice)}
       </strong>
       {validTicketId(t.id) && (
         <Link
@@ -56,7 +54,12 @@ export function TicketCard({ t, stale = false, detail = false }) {
           data-slot="ticket-qr"
           className="my-2 w-fit rounded-control border border-dashed border-divider bg-canvas p-3 text-ink"
         >
-          <QRCodeSVG value={t.qrToken} size={150} />
+          <QRCodeSVG
+            value={t.qrToken}
+            size={150}
+            role="img"
+            aria-label={`Entry QR code for ticket ${t.id}`}
+          />
         </div>
       ) : (
         <p className="my-2 text-legend text-muted-foreground">

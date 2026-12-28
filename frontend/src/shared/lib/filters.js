@@ -37,6 +37,14 @@ export function filterQuery(search, resale = false) {
       error = "Minimum price must not exceed maximum price.";
   } else {
     query.set("published", "true");
+    const text = search.get("search")?.trim();
+    if (text) query.set("search", text);
+    if (search.get("availableOnly") === "true") query.set("availableOnly", "true");
+    const max = search.get("maxPrice");
+    if (max) {
+      if (/^\d{1,8}(\.\d{1,2})?$/.test(max)) query.set("maxPrice", max);
+      else error = "Enter a nonnegative maximum price with up to two decimals.";
+    }
     for (const key of ["from", "to"]) {
       const value = search.get(key);
       if (!value) continue;

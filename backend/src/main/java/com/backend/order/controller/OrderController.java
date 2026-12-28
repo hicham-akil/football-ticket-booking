@@ -43,6 +43,12 @@ public class OrderController {
                 orderService.getMyOrders(user.id(), status, paymentStatus, pageable));
     }
 
+    @GetMapping("/by-request")
+    public ApiResponse<OrderResponse> byRequest(@AuthenticationPrincipal AuthenticatedUser user,
+                                                @RequestHeader("Idempotency-Key") String key) {
+        return ApiResponse.of("Order retrieved successfully", orderService.byRequest(user.id(), key));
+    }
+
     @GetMapping("/{id}")
     public ApiResponse<OrderResponse> getById(
             @PathVariable Integer id,

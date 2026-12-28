@@ -1,10 +1,10 @@
 import { useAuth } from "../../auth/hooks/AuthContext.jsx";
 import { filterQuery } from "../../../shared/lib/filters.js";
-import { Link, useSearchParams, generatePath } from "react-router-dom";
+import { Link, useLocation, useSearchParams, generatePath } from "react-router-dom";
 import { RESALE_DETAILS_ROUTE } from "../../../app/routes/Routes.jsx";
 import { list } from "../../../shared/api/services.js";
 import { useData } from "../../../shared/hooks/useData.js";
-import { Status } from "../../../shared/ui/Status.jsx";
+import { Feedback, Status } from "../../../shared/ui/Status.jsx";
 import { PaginationBar } from "../../../shared/ui/pagination.jsx";
 import { matchesPath } from "../../matches/api/matchService.js";
 import { resalePath } from "../api/resaleService.js";
@@ -14,6 +14,7 @@ import { buttonVariants } from "../../../shared/ui/button.jsx";
 
 export function Marketplace() {
   const { user } = useAuth();
+  const location = useLocation();
   const [search, setSearch] = useSearchParams();
   const { page, query, error } = filterQuery(search, true);
   const listingsState = useData(error ? null : resalePath(query, !!user), {
@@ -28,7 +29,9 @@ export function Marketplace() {
     <>
       <h1>Official resale</h1>
       <ResaleFilters search={search} setSearch={setSearch} matches={matches} />
-      {error && <p role="alert">{error}</p>}
+      <Feedback key={location.key} tone="error" timed>
+        {error}
+      </Feedback>
       <Status
         state={listingsState}
         layout="grid"

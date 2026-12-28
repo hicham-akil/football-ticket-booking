@@ -35,6 +35,21 @@ public final class MatchSpecifications {
         };
     }
 
+    public static Specification<Match> available(LocalDateTime now, java.math.BigDecimal maxPrice) {
+        return (root, query, cb) -> {
+            var available = query.subquery(Integer.class);
+            var seat = available.from(com.backend.seat.entity.Seat.class);
+            var status = seat.get("status");
+            available.select(cb.literal(1)).where(
+                    cb.equal(seat.get("match"), root),
+                    cb.or(cb.equal(status, com.backend.seat.enums.SeatStatus.AVAILABLE),
+                            cb.and(cb.equal(status, com.backend.seat.enums.SeatStatus.LOCKED),
+                                    cb.lessThanOrEqualTo(seat.get("lockExpiresAt"), now))),
+                    maxPrice == null ? cb.conjunction() : cb.le(seat.get("price"), maxPrice));
+            return cb.exists(available);
+        };
+    }
+
     public static Specification<Match> published(boolean published) {
         return (root, query, cb) -> cb.equal(root.get("published"), published);
     }

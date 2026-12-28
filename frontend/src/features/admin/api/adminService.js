@@ -1,5 +1,8 @@
 import { get, post, patch, put, del } from "../../../shared/api/services.js";
 
+export const popularityPath = "/admin/team-popularity";
+export const savePopularity = (id, body) => put(popularityPath + "/" + id, body);
+
 export const stadiumsPath = "/stadiums";
 
 export const stadiumZonesPath = (id) => stadiumsPath + "/" + id + "/zones";
@@ -23,8 +26,13 @@ export function saveResource(resource, parentId, id, data) {
 
 export const deleteResource = (resource, id) => del("/" + resource + "/" + id);
 
-export const assignStadium = (teamId, data) =>
-  patch("/teams/" + teamId + "/stadium", data);
+const pricingPath = (id) => "/admin/stadiums/" + id + "/pricing";
+export const loadTemplate = (id) => get(pricingPath(id));
+export const saveTemplate = (id, payload) => put(pricingPath(id), payload);
+export const publishBatch = (matches) => post("/admin/matches/bulk-publish", { matches });
+
+export const matchPricingPath = (id) => "/admin/matches/" + id + "/pricing";
+export const saveMatchPrices = (id, data) => put(matchPricingPath(id), data);
 
 export const publishMatch = (id, data) => post("/admin/matches/" + id + "/publish", data);
 
@@ -38,3 +46,8 @@ export const syncMatches = () => post("/admin/sync/football-data");
 export const reportEndpoint = import.meta.env?.VITE_POWERBI_EMBED_ENDPOINT;
 
 export const getReport = () => get(reportEndpoint);
+
+export const summaryPath = "/admin/kpi/summary";
+
+export const getKpiSummary = ({ from, to, signal } = {}) =>
+  get(summaryPath, { params: { from, to }, signal });

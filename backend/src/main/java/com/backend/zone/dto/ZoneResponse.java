@@ -7,6 +7,6 @@ public record ZoneResponse(
         String name,
         Integer rowCount,
         Integer seatsPerRow,
-        Integer totalSeats
-
+        Integer totalSeats,
+        com.backend.zone.entity.Zone.Category category
 ) {}

@@ -9,6 +9,11 @@ export function ReservationTimer({ secondsLeft, order, expiresAt, onExpire }) {
         : "We could not confirm how long your seats are held."}
     </p>
   ) : (
-    <Countdown expiry={expiresAt} onExpire={onExpire} />
+    <Countdown
+      expiry={expiresAt}
+      onExpire={onExpire}
+      label={order ? "Time left to pay" : "Seat hold remaining"}
+      expired={order ? "Payment window closed" : "Reservation expired"}
+    />
   );
 }

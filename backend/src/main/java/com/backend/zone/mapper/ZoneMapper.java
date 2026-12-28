@@ -15,7 +15,7 @@ public final class ZoneMapper {
                 zone.getName(),
                 zone.getRowCount(),
                 zone.getSeatsPerRow(),
-                zone.getRowCount() * zone.getSeatsPerRow()
+                zone.getRowCount() * zone.getSeatsPerRow(), zone.getCategory()
         );
     }
 }

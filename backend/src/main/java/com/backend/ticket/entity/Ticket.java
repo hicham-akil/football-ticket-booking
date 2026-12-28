@@ -39,6 +39,9 @@ public class Ticket {
     @Column(name = "original_price", nullable = false, precision = 10, scale = 2)
     private BigDecimal originalPrice;
 
+    @Column(name = "price_paid", nullable = false, precision = 10, scale = 2)
+    private BigDecimal pricePaid;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private TicketStatus status = TicketStatus.VALID;
@@ -61,6 +64,7 @@ public class Ticket {
         ticket.seat = seat;
         ticket.owner = owner;
         ticket.originalPrice = originalPrice;
+        ticket.pricePaid = originalPrice;
         ticket.status = TicketStatus.VALID;
         ticket.qrToken = qrToken;
         return ticket;

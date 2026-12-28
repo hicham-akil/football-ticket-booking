@@ -100,7 +100,12 @@ export async function reserveSeats({ match, zoneId, selected, allPages, post, si
 
   let response;
   try {
-    response = await post(path + "/lock", { seatIds });
+    response = await post(path + "/lock", {
+      seatIds,
+      expectedPrices: Object.fromEntries(
+        fresh.map((seat) => [seat.id, Number(seat.price)]),
+      ),
+    });
   } catch (error) {
     const status = error.response?.status;
     if (status === 409) return { outcome: "conflict" };

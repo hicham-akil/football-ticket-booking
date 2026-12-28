@@ -52,10 +52,12 @@ public class UserService {
         return userMapper.toResponse(saved);
     }
 
-    public PagedResponse<UserResponse> getAll(String name, Role role, Pageable pageable) {
+    public PagedResponse<UserResponse> getAll(String name, Role role, String search, Pageable pageable) {
         ListSort.validate(pageable, "id", "firstName", "lastName", "email", "phone", "role", "createdAt", "updatedAt");
+        pageable = ListSort.stable(pageable);
         String normalizedName = (name != null && !name.isBlank()) ? name.trim() : null;
-        return PagedResponse.from(userRepository.findByFilters(normalizedName, role, pageable)
+        return PagedResponse.from(userRepository.findByFilters(normalizedName, role,
+                        search == null || search.isBlank() ? null : search.trim(), pageable)
                 .map(userMapper::toResponse));
     }
 

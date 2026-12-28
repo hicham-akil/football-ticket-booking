@@ -54,6 +54,7 @@ public class FootballDataSyncService {
     private final CacheManager cacheManager;
     private final StringRedisTemplate redisTemplate;
     private final Clock clock;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     private final AtomicBoolean syncRunning = new AtomicBoolean(false);
 
@@ -152,7 +153,10 @@ public class FootballDataSyncService {
             syncRunning.set(false);
         }
 
-        return new SyncReport(clock.instant(), competitionsProcessed, teamsUpserted, matchesUpserted, matchesSkipped, false);
+        SyncReport report = new SyncReport(clock.instant(), competitionsProcessed, teamsUpserted,
+                matchesUpserted, matchesSkipped, false);
+        if (teamsUpserted > 0 || matchesUpserted > 0) events.publishEvent(report);
+        return report;
     }
 
     private int upsertTeams(List<ApiTeam> apiTeams) {

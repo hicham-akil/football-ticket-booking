@@ -23,6 +23,7 @@ export const statusBadgeMap = {
   PAID: { tone: "success", icon: Check, label: "Paid" },
   ACCEPTED: { tone: "success", icon: Check, label: "Payment accepted" },
   ACTIVE: { tone: "success", icon: Tag, label: "Active" },
+  EXPIRED: { tone: "warning", icon: Clock3, label: "Expired" },
   PENDING: { tone: "warning", icon: Clock3, label: "Pending" },
   RESERVED: { tone: "warning", icon: Clock3, label: "Reserved" },
   LOCKED: { tone: "warning", icon: Clock3, label: "Held" },

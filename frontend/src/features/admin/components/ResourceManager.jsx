@@ -45,11 +45,11 @@ const fields = {
     ["name", "Name"],
     ["rowCount", "Number of rows", "number"],
     ["seatsPerRow", "Seats per row", "number"],
+    ["category", "Seat category", ["STANDARD", "PREMIUM", "VIP"]],
   ],
 };
 
-const STADIUM_COUNTRIES = ["England", "Spain", "Germany", "Italy", "France"];
-const PAGE_SIZE = 10;
+const STADIUM_COUNTRIES = ["England", "Spain", "Germany", "Italy", "France", "Monaco"];
 
 export function ResourceManager({ resource, parentId }) {
   const inlineForm = resource === "stadiums" || resource === "competitions";
@@ -62,13 +62,17 @@ export function ResourceManager({ resource, parentId }) {
     [search, setSearch] = useState(""),
     [countryFilter, setCountryFilter] = useState(""),
     [roleFilter, setRoleFilter] = useState("");
-  const filtering = Boolean(
-    search.trim() || (isStadiums && countryFilter) || (isUsers && roleFilter),
+  const path = resourcesPath(
+    resource,
+    parentId,
+    page,
+    resource === "zones" ? search : "",
   );
-  const resourcesState = useData(
-    resourcesPath(resource, parentId, filtering ? 0 : page),
-    filtering ? { all: true } : undefined,
-  );
+  const filters = new URLSearchParams();
+  if (resource !== "zones" && search.trim()) filters.set("search", search.trim());
+  if (isUsers && roleFilter) filters.set("role", roleFilter);
+  if (isStadiums && countryFilter) filters.set("country", countryFilter);
+  const resourcesState = useData(path + (filters.size ? "&" + filters : ""));
   const action = useAction();
   const flash = useFlash();
   const [notice, setNotice] = useState("");
@@ -80,32 +84,7 @@ export function ResourceManager({ resource, parentId }) {
     (!current || fields[resource].some(([key]) => current[key] !== editing[key]));
   const [version, setVersion] = useState(0);
 
-  const filteredItems = list(resourcesState.data ?? resourcesState.stale).filter((v) => {
-    if (isUsers && roleFilter && v.role !== roleFilter) return false;
-    if (
-      isStadiums &&
-      countryFilter &&
-      v.country?.toLowerCase() !== countryFilter.toLowerCase()
-    )
-      return false;
-    const q = search.trim().toLowerCase();
-    if (!q) return true;
-    return [v.name, v.city, v.country, v.code, v.firstName, v.lastName, v.email, v.phone]
-      .filter(Boolean)
-      .some((val) => String(val).toLowerCase().includes(q));
-  });
-  const totalPages = filtering
-    ? Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE))
-    : (resourcesState.data?.totalPages ?? 1);
-  const safePage = filtering ? Math.min(page, totalPages - 1) : page;
-  const items = filtering
-    ? filteredItems.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE)
-    : filteredItems;
-  const paginationData = filtering
-    ? resourcesState.data
-      ? { totalPages, last: safePage >= totalPages - 1 }
-      : undefined
-    : resourcesState.data;
+  const items = list(resourcesState.data ?? resourcesState.stale);
 
   function openCreate() {
     setEditing(null);
@@ -165,7 +144,10 @@ export function ResourceManager({ resource, parentId }) {
               <Select
                 name={name}
                 defaultValue={editing?.[name] || type[0]}
-                options={type.map((v) => ({ value: v, label: enumLabel(v) }))}
+                options={type.map((v) => ({
+                  value: v,
+                  label: v === "VIP" ? v : enumLabel(v),
+                }))}
               />
             ) : (
               <Input
@@ -187,7 +169,17 @@ export function ResourceManager({ resource, parentId }) {
             )}
           </Field>
         ))}
-        <div className="flex flex-wrap gap-2 pt-1">
+        <div className={"flex flex-wrap gap-2 pt-1" + (inlineForm ? "" : " justify-end")}>
+          {!inlineForm && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={action.busy}
+              onClick={closeModal}
+            >
+              Cancel
+            </Button>
+          )}
           <Button disabled={action.busy || !resourcesState.data || !!changed}>
             Save
           </Button>
@@ -199,16 +191,6 @@ export function ResourceManager({ resource, parentId }) {
               onClick={() => edit(null)}
             >
               New item
-            </Button>
-          )}
-          {!inlineForm && (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={action.busy}
-              onClick={closeModal}
-            >
-              Cancel
             </Button>
           )}
         </div>
@@ -320,17 +302,16 @@ export function ResourceManager({ resource, parentId }) {
           state={resourcesState}
           subject={resource}
           showStale
-          empty="No records on this page."
+          empty={
+            search.trim() || filters.size
+              ? "No matching records."
+              : "No records on this page."
+          }
         />
-        <ActionError action={action} />
+        {!modalOpen && <ActionError action={action} />}
         <Feedback tone="success">{notice}</Feedback>
 
-        {items.length === 0 &&
-        list(resourcesState.data ?? resourcesState.stale).length > 0 ? (
-          <p role="status" className="py-6 text-center text-meta text-muted-foreground">
-            No matching records on this page.
-          </p>
-        ) : isUsers && items.length > 0 ? (
+        {isUsers && items.length > 0 ? (
           <div className="overflow-x-auto rounded-panel border border-divider">
             <table className="w-full border-collapse text-left text-meta">
               <thead className="border-b border-divider bg-soft/60 text-legend font-semibold text-ink-soft">
@@ -394,8 +375,8 @@ export function ResourceManager({ resource, parentId }) {
         )}
 
         <PaginationBar
-          data={paginationData}
-          page={safePage}
+          data={resourcesState.data}
+          page={page}
           disabled={action.busy}
           setPage={(next) => {
             edit(null);
@@ -410,6 +391,7 @@ export function ResourceManager({ resource, parentId }) {
         </Card>
       ) : (
         <Modal open={modalOpen} onClose={closeModal} title={editing ? "Edit" : "Create"}>
+          <ActionError action={action} />
           {formContent}
         </Modal>
       )}
@@ -430,6 +412,7 @@ export function ResourceManager({ resource, parentId }) {
             setNotice("");
             await deleteResource(resource, target.id);
             setDeleting(null);
+            if (items.length === 1 && page > 0) setPage(page - 1);
             setNotice("Record deleted.");
             flash.success("Item deleted.");
             if (editing?.id === target.id) {

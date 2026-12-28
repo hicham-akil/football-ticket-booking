@@ -26,6 +26,7 @@ public class MatchAdminController {
 
     private final MatchAdminService matchAdminService;
 
+    @PreAuthorize("hasAnyRole('ADMIN','MANAGEMENT')")
     @PostMapping("/{id}/publish")
     public ApiResponse<PublishMatchResponse> publish(@PathVariable Integer id,
                                         @Valid @RequestBody PublishMatchRequest request) {

@@ -1,3 +1,8 @@
+import { useAuth } from "../../auth/hooks/AuthContext.jsx";
+import { useNow } from "../../../shared/hooks/useNow.js";
+import { before, timestamp } from "../../../shared/lib/rules.js";
+import { useConfirmation } from "../../../shared/ui/modal.jsx";
+import { BulkPublish } from "./BulkPublish.jsx";
 import { Search } from "lucide-react";
 import { Select } from "../../../shared/ui/select.jsx";
 import { Field, Input } from "../../../shared/ui/controls.jsx";
@@ -33,66 +38,51 @@ const statuses = [
 const PAGE_SIZE = 10;
 
 export function MatchesAdmin() {
+  const admin = useAuth().user.role === "ADMIN";
+  const now = useNow();
   const [published, setPublished] = useState(false),
     [statusFilter, setStatusFilter] = useState(""),
     [search, setSearch] = useState(""),
     [page, setPage] = useState(0),
     [selectedId, setSelectedId] = useState(null),
     [notice, setNotice] = useState("");
+  const [upcoming, setUpcoming] = useState("");
   const filtering = Boolean(statusFilter || search.trim());
-  const matchesState = useData(
-    filtering
-      ? matchesPath(`published=${published}`)
-      : matchesPath(`published=${published}&page=${page}&size=${PAGE_SIZE}`),
-    filtering ? { all: true } : undefined,
-  );
+  const params = new URLSearchParams({ published, page, size: PAGE_SIZE });
+  if (upcoming) params.set("from", upcoming);
+  if (statusFilter) params.set("status", statusFilter);
+  if (search.trim()) params.set("search", search.trim());
+  const matchesState = useData(matchesPath(params));
   const selected = list(matchesState.data).find(
-    (match) => selectedId != null && match.id === selectedId && !match.published,
+    (match) => selectedId != null && match.id === selectedId,
   );
   const action = useAction();
+  const [ask, confirmation] = useConfirmation();
   const flash = useFlash();
-  const filteredMatches = list(matchesState.data ?? matchesState.stale).filter(
-    (match) => {
-      if (statusFilter && match.status !== statusFilter) return false;
-      const q = search.trim().toLowerCase();
-      if (!q) return true;
-      return [match.homeTeamName, match.awayTeamName, match.stadiumName]
-        .filter(Boolean)
-        .some((val) => val.toLowerCase().includes(q));
-    },
-  );
-  const totalPages = filtering
-    ? Math.max(1, Math.ceil(filteredMatches.length / PAGE_SIZE))
-    : (matchesState.data?.totalPages ?? 1);
-  const safePage = filtering ? Math.min(page, totalPages - 1) : page;
-  const visibleMatches = filtering
-    ? filteredMatches.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE)
-    : filteredMatches;
-  const paginationData = filtering
-    ? matchesState.data
-      ? { totalPages, last: safePage >= totalPages - 1 }
-      : undefined
-    : matchesState.data;
+  const visibleMatches = list(matchesState.data ?? matchesState.stale);
   return (
     <div className="grid gap-5">
+      {confirmation}
       <Card as="section" className="grid gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="m-0">Imported matches</h2>
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              disabled={action.busy}
-              onClick={() =>
-                action.run(async () => {
-                  setNotice("");
-                  await syncMatches();
-                  setNotice("Sync requested. Refresh in a few moments.");
-                  flash.info("Football data sync started.");
-                  matchesState.refresh();
-                })
-              }
-            >
-              Sync football data
-            </Button>
+            {admin && (
+              <Button
+                disabled={action.busy}
+                onClick={() =>
+                  action.run(async () => {
+                    setNotice("");
+                    await syncMatches();
+                    setNotice("Sync requested. Refresh in a few moments.");
+                    flash.info("Football data sync started.");
+                    matchesState.refresh();
+                  })
+                }
+              >
+                Sync football data
+              </Button>
+            )}
             {!matchesState.error && (
               <Button
                 variant="outline"
@@ -111,6 +101,7 @@ export function MatchesAdmin() {
               value={String(published)}
               onValueChange={(next) => {
                 setNotice("");
+                setUpcoming("");
                 setPublished(next === "true");
                 setPage(0);
                 setSelectedId(null);
@@ -158,9 +149,48 @@ export function MatchesAdmin() {
           state={matchesState}
           subject="matches"
           showStale
-          empty="No matches with this publication status."
+          empty={
+            filtering
+              ? "No matches match these filters."
+              : "No matches with this publication status."
+          }
         />
+        {!published && (
+          <label className="flex items-center gap-2 text-control">
+            <input
+              type="checkbox"
+              checked={!!upcoming}
+              disabled={action.busy}
+              onChange={(e) => {
+                setUpcoming(
+                  e.target.checked ? new Date().toISOString().slice(0, 19) : "",
+                );
+                setPage(0);
+                setSelectedId(null);
+              }}
+            />
+            Upcoming only
+          </label>
+        )}
         <ActionError action={action} />
+        {!published && matchesState.data && (
+          <BulkPublish
+            key={params.toString()}
+            matches={visibleMatches}
+            action={action}
+            onDone={(results) => {
+              setSelectedId(null);
+              flash.success(
+                "Published " +
+                  results.length +
+                  " matches and generated " +
+                  results.reduce((total, r) => total + r.seatsCreated, 0) +
+                  " seats.",
+              );
+              matchesState.refresh();
+            }}
+          />
+        )}
         <div className="grid gap-3">
           {visibleMatches.map((match) => (
             <article
@@ -172,42 +202,75 @@ export function MatchesAdmin() {
                 <p className="text-center text-legend text-muted-foreground">
                   {date(match.kickoffAt)} · {match.stadiumName || "Stadium not set"}
                 </p>
+                <p className="text-center text-meta">
+                  {match.published
+                    ? "Published"
+                    : !before(match.kickoffAt, 3, now)
+                      ? "Unpublished · Publication closed (3 hours before kickoff)"
+                      : !match.stadiumName
+                        ? "Unpublished · Stadium required"
+                        : match.publicationStatus === "NO_ZONES"
+                          ? "Unpublished · Configure stadium zones first"
+                          : match.publicationStatus === "INVALID_STATUS"
+                            ? "Unpublished · Match must be scheduled or timed"
+                            : "Unpublished · Ready for publication until " +
+                              date(
+                                new Date(
+                                  timestamp(match.kickoffAt) - 10800000,
+                                ).toISOString(),
+                              )}
+                </p>
               </div>
               <div className="flex flex-wrap items-end gap-2">
-                <form
-                  key={match.status}
-                  className="flex flex-wrap items-end gap-2"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (!matchesState.data || action.busy) return;
-                    const status = new FormData(e.currentTarget).get("status");
-                    action.run(async () => {
-                      setNotice("");
-                      await updateMatchStatus(match.id, status);
-                      setNotice("Match status updated.");
-                      flash.success("Match status saved.");
-                      matchesState.refresh();
-                    });
-                  }}
-                >
-                  <Field label="Status" className="w-44">
-                    <Select
-                      name="status"
-                      defaultValue={match.status}
+                {admin && (
+                  <form
+                    key={match.status}
+                    className="flex flex-wrap items-end gap-2"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (!matchesState.data || action.busy) return;
+                      const status = new FormData(e.currentTarget).get("status");
+                      action.run(async () => {
+                        setNotice("");
+                        await updateMatchStatus(match.id, status);
+                        setNotice("Match status updated.");
+                        flash.success("Match status saved.");
+                        matchesState.refresh();
+                      });
+                    }}
+                  >
+                    <Field label="Status" className="w-44">
+                      <Select
+                        name="status"
+                        defaultValue={match.status}
+                        disabled={action.busy || !matchesState.data}
+                        options={statuses.map((x) => ({ value: x, label: enumLabel(x) }))}
+                      />
+                    </Field>
+                    <Button
+                      variant="outline"
                       disabled={action.busy || !matchesState.data}
-                      options={statuses.map((x) => ({ value: x, label: enumLabel(x) }))}
-                    />
-                  </Field>
-                  <Button variant="outline" disabled={action.busy || !matchesState.data}>
-                    Update
-                  </Button>
-                </form>
-                {match.published ? (
+                    >
+                      Update
+                    </Button>
+                  </form>
+                )}
+                {admin && match.published && (
                   <Button
                     variant="outline"
                     disabled={action.busy || !matchesState.data}
-                    onClick={() => {
-                      if (confirm("Unpublish this match?"))
+                    onClick={async () => {
+                      if (
+                        await ask(
+                          "Unpublish match?",
+                          match.homeTeamName +
+                            " vs " +
+                            match.awayTeamName +
+                            " will be removed from the public catalogue.",
+                          "Unpublish",
+                          true,
+                        )
+                      )
                         action.run(async () => {
                           setNotice("");
                           await unpublishMatch(match.id);
@@ -219,40 +282,38 @@ export function MatchesAdmin() {
                   >
                     Unpublish
                   </Button>
-                ) : (
-                  <Button
-                    disabled={action.busy || !matchesState.data}
-                    onClick={() => {
-                      setNotice("");
-                      setSelectedId(match.id);
-                    }}
-                  >
-                    Set prices
-                  </Button>
                 )}
+                <Button
+                  disabled={
+                    action.busy ||
+                    !matchesState.data ||
+                    ["NO_ZONES", "NO_STADIUM"].includes(match.publicationStatus)
+                  }
+                  onClick={() => {
+                    setNotice("");
+                    setSelectedId(match.id);
+                  }}
+                >
+                  {match.published ? "Edit prices" : "Set prices"}
+                </Button>
               </div>
             </article>
           ))}
         </div>
-        {filtering && !matchesState.loading && visibleMatches.length === 0 && (
-          <p role="status" className="py-6 text-center text-meta text-muted-foreground">
-            No matches match these filters.
-          </p>
-        )}
-        <PaginationBar data={paginationData} page={safePage} setPage={setPage} />
+        <PaginationBar data={matchesState.data} page={page} setPage={setPage} />
       </Card>
-      {selected && (
-        <PublishForm
-          key={selected.id}
-          match={selected}
-          onDone={() => {
-            setNotice("Match published.");
-            flash.success("Match published and seats generated.");
-            setSelectedId(null);
-            matchesState.refresh();
-          }}
-        />
-      )}
+      <PublishForm
+        refreshing={selectedId != null && matchesState.loading}
+        match={selected}
+        onClose={() => setSelectedId(null)}
+        onRefresh={matchesState.refresh}
+        onDone={() => {
+          setNotice("Match published.");
+          flash.success("Match published and seats generated.");
+          setSelectedId(null);
+          matchesState.refresh();
+        }}
+      />
     </div>
   );
 }

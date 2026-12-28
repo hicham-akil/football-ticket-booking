@@ -1,9 +1,6 @@
 import { timestamp } from "./rules.js";
 
 const dirhams = new Intl.NumberFormat("en-MA", {
-  style: "currency",
-  currency: "MAD",
-  currencyDisplay: "code",
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });
@@ -13,7 +10,7 @@ export function money(value) {
   if (typeof amount === "string" && !/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(amount))
     return "—";
   if (typeof amount !== "string" && !Number.isFinite(amount)) return "—";
-  return Number.isFinite(Number(amount)) ? dirhams.format(amount) : "—";
+  return Number.isFinite(Number(amount)) ? dirhams.format(amount) + " DH" : "—";
 }
 
 const calendar = { day: "numeric", month: "short", year: "numeric" };
@@ -50,6 +47,7 @@ const labels = {
   CANCELLED: "Cancelled",
   AWARDED: "Awarded",
   PENDING: "Pending",
+  EXPIRED: "Expired",
   PAID: "Paid",
   NOT_ATTEMPTED: "Not attempted",
   ACCEPTED: "Accepted",
@@ -70,6 +68,18 @@ export function enumLabel(value) {
   return typeof value === "string" && Object.hasOwn(labels, value)
     ? labels[value]
     : "Unknown";
+}
+
+export function seatLabel(seat) {
+  return (
+    [
+      seat.zoneName,
+      seat.seatRow != null && "Row " + seat.seatRow,
+      seat.seatNumber != null && "Seat " + seat.seatNumber,
+    ]
+      .filter(Boolean)
+      .join(" · ") || "Seat details unavailable"
+  );
 }
 
 export const matchName = (m) =>

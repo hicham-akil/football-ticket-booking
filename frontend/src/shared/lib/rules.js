@@ -30,6 +30,10 @@ export const bookingOpen = (m, now = Date.now()) =>
   ["SCHEDULED", "TIMED"].includes(m.status) &&
   before(m.kickoffAt, 0, now);
 
+// Resale can remain available when all primary seats are taken.
+export const primaryBookingOpen = (match, now) =>
+  bookingOpen(match, now) && match.bookable !== false && match.availableSeats !== 0;
+
 export const seatAvailable = (s, now = Date.now()) =>
   s.status === "AVAILABLE" ||
   (s.status === "LOCKED" && remaining(s.lockExpiresAt, now) === 0);

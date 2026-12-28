@@ -25,8 +25,9 @@ public class StadiumController {
             @RequestParam(required = false) String name,
             @RequestParam(required = false) String city,
             @RequestParam(required = false) String country,
+            @RequestParam(required = false) String search,
             @PageableDefault(size = 5, sort = "id") Pageable pageable) {
-        return ApiResponse.of("Stadiums retrieved successfully", stadiumService.getAll(name, city, country, pageable));
+        return ApiResponse.of("Stadiums retrieved successfully", stadiumService.getAll(name, city, country, search, pageable));
     }
 
     @GetMapping("/{id}")

@@ -10,6 +10,7 @@ const match = {
   homeTeamName: "Rabat FC",
   awayTeamName: "Atlas FC",
   stadiumName: "Test stadium",
+  maxTicketsPerUser: 2,
   kickoffAt: future(200),
   status: "TIMED",
   published: true,
@@ -81,19 +82,38 @@ const account = (email, role = "SUPPORTER") => ({
   const width = Number(process.env.SMOKE_WIDTH || 1440);
   const p = await browser.newPage({ viewport: { width, height: 900 } });
   const errors = [];
+  p.on("dialog", async (dialog) => {
+    errors.push("Unexpected browser dialog: " + dialog.message());
+    await dialog.dismiss();
+  });
+  const dialogButton = (title, name) =>
+    p.getByRole("dialog", { name: title }).getByRole("button", { name, exact: true });
   const registrations = [];
   let rejectedLogins = 0;
   const loginGate = Promise.withResolvers();
   const resaleRequests = [];
+  let sandbox = true,
+    soldOut = false;
   let pagedSeats = false;
   let failTickets = false;
   let ticketGate, profileGate;
   let failProfile = false,
     failTeamOptions = false;
   const publications = [];
+  let pricing;
+  let draftQuote;
+  let clubRating = 5;
+  const batches = [];
   const venues = [
     { id: 7, name: "City Stadium", city: "Rabat", country: "MA" },
     { id: 8, name: "City Stadium", city: "Tangier", country: "MA" },
+    {
+      id: 9,
+      name: "Stade Louis II",
+      city: "Fontvieille",
+      country: "Monaco",
+      flagKey: "mc",
+    },
   ];
   const draftMatch = {
     ...match,
@@ -143,6 +163,7 @@ const account = (email, role = "SUPPORTER") => ({
     releaseRead;
   const resalePayments = [];
   let withdrawals = 0;
+  let interruptedKey;
   p.on("pageerror", (e) => {
     errors.push(e.message);
     console.error(e.message);
@@ -154,6 +175,7 @@ const account = (email, role = "SUPPORTER") => ({
     // Expected fixture failures exercise conflicts, reconciliation and token renewal.
     if (/409|ERR_FAILED/.test(text) && url.endsWith("/api/matches/1/seats/lock")) return;
     if (/ERR_FAILED/.test(text) && /\/api\/orders\/7(\/pay)?$/.test(url)) return;
+    if (/ERR_FAILED/.test(text) && url.endsWith("/api/orders") && interruptedKey) return;
     if (/401/.test(text) && url.includes("/api/orders?")) return;
     if (/ERR_FAILED|403/.test(text) && url.includes("/api/tickets/me?")) return;
     if (/ERR_FAILED/.test(text) && url.includes("/api/teams?")) return;
@@ -185,6 +207,13 @@ const account = (email, role = "SUPPORTER") => ({
           contentType: "application/json",
           body: JSON.stringify({ message: "OK", data }),
         });
+      if (path === "/auth/forgot-password") return ok(null, 202);
+      if (path === "/auth/reset-password") {
+        assert.equal(body.code, "a".repeat(32));
+        assert.equal(body.password, "Updated123!");
+        return ok(null);
+      }
+      if (path === "/payments/capabilities") return ok({ sandbox });
       const empty = () => r.fulfill({ status: 204, body: "" });
       if (method === "POST" && ["/auth/login", "/auth/register"].includes(path)) {
         assert.equal(typeof body.password, "string");
@@ -280,14 +309,131 @@ const account = (email, role = "SUPPORTER") => ({
         failListingRead = true;
         return r.abort("failed");
       }
+      if (path === "/admin/team-popularity")
+        return ok({
+          teams: [
+            {
+              id: 66,
+              name: "Manchester United FC",
+              rating: clubRating,
+              leagues: ["Premier League"],
+              crestUrl: "/auth.svg",
+            },
+            { id: 81, name: "Barcelona", rating: 5, leagues: ["La Liga"] },
+          ],
+          factors: { 1: 0.8, 2: 0.9, 3: 1, 4: 1.2, 5: 1.4 },
+        });
+      if (path === "/admin/team-popularity/66") {
+        assert.equal(method, "PUT");
+        assert.deepEqual(body, { rating: 4, previous: 5 });
+        clubRating = body.rating;
+        return ok({ id: 66, name: "Manchester United FC", rating: clubRating });
+      }
+      if (path === "/admin/kpi/summary")
+        return ok({
+          revenue: 4321,
+          ticketsSold: 31,
+          fillRate: 15.5,
+          cancellationRate: 0,
+          ticketsResold: 2,
+          resaleRate: 6.45,
+        });
       if (path === "/matches") {
         if (u.searchParams.get("published") === "false")
           return ok(pageOf(draftMatch.published ? [] : [draftMatch]));
+        if (draftMatch.published && u.searchParams.get("published") === "true")
+          return ok(pageOf([draftMatch]));
         return ok(pageOf([match]));
       }
-      if (path === "/stadiums") return ok(pageOf(venues));
+      if (path === "/stadiums") {
+        const term = u.searchParams.get("search");
+        return ok(pageOf(term ? venues.filter((v) => v.city.includes(term)) : venues));
+      }
       if (path === "/stadiums/7/zones") return ok(pageOf([north]));
       if (path === "/stadiums/8/zones") return ok(pageOf(eastZones));
+      if (path === "/admin/matches/2/pricing") {
+        const zone = draftMatch.stadiumCity === "Rabat" ? north : east;
+        if (draftMatch.published) {
+          if (method === "PUT") {
+            assert.deepEqual(body, {
+              zonePrices: [{ zoneId: 31, price: 60 }],
+              pricingRevision: "published-1",
+              automaticZoneIds: [31],
+            });
+            draftQuote = {
+              revision: "published-2",
+              published: true,
+              zonePrices: [
+                {
+                  zoneId: 31,
+                  name: "East",
+                  category: "STANDARD",
+                  price: 60,
+                  automaticPrice: 60,
+                  manual: false,
+                },
+              ],
+            };
+          }
+          return ok(draftQuote);
+        }
+        if (method === "PUT") {
+          assert.deepEqual(body, {
+            zonePrices: [{ zoneId: 31, price: 85 }],
+            pricingRevision: "auto-1",
+            automaticZoneIds: [],
+          });
+          draftQuote = {
+            revision: "draft-2",
+            published: false,
+            zonePrices: [
+              {
+                zoneId: 31,
+                name: "East",
+                category: "STANDARD",
+                price: 85,
+                automaticPrice: 60,
+                manual: true,
+              },
+            ],
+          };
+        }
+        return ok(
+          draftQuote ?? {
+            revision: "auto-1",
+            published: false,
+            zonePrices: [
+              {
+                zoneId: zone.id,
+                name: zone.name,
+                category: "STANDARD",
+                price: 60,
+                automaticPrice: 60,
+                manual: false,
+              },
+            ],
+          },
+        );
+      }
+      if (path === "/admin/stadiums/8/pricing") {
+        if (method === "PUT")
+          pricing = {
+            ...body,
+            revision: "revision-1",
+            zonePrices: body.zonePrices.map((line) => ({
+              ...line,
+              name: "East",
+              rows: 10,
+              seatsPerRow: 10,
+            })),
+          };
+        return ok(pricing);
+      }
+      if (path === "/admin/matches/bulk-publish") {
+        batches.push(body);
+        draftMatch.published = true;
+        return ok([{ matchId: 2, seatsCreated: 100 }]);
+      }
       if (path === "/matches/2") return ok(draftMatch);
       if (path === "/admin/matches/2/publish") {
         assert.equal(method, "POST");
@@ -306,9 +452,18 @@ const account = (email, role = "SUPPORTER") => ({
               zoneName: "North",
               price: 100,
               totalSeats: 2,
-              availableSeats: 2,
+              availableSeats: soldOut ? 0 : 2,
               lockedSeats: 0,
               soldSeats: 0,
+            },
+            {
+              zoneId: 3,
+              zoneName: "South",
+              price: 90,
+              totalSeats: 1,
+              availableSeats: 0,
+              lockedSeats: 0,
+              soldSeats: 1,
             },
           ]),
         );
@@ -322,7 +477,7 @@ const account = (email, role = "SUPPORTER") => ({
       }
       if (path === "/matches/1/seats/lock") {
         assert.equal(method, "POST");
-        assert.deepEqual(body, { seatIds: [1, 2] });
+        assert.deepEqual(body, { seatIds: [1, 2], expectedPrices: { 1: 100, 2: 100 } });
         locks++;
         if (locks === 1) {
           sold = true;
@@ -356,7 +511,17 @@ const account = (email, role = "SUPPORTER") => ({
           totalAmount: 200,
           items: seats.map((s) => ({ ...s, seatId: s.id })),
         };
+        if (pagedSeats) {
+          interruptedKey = req.headers()["idempotency-key"];
+          assert.ok(interruptedKey);
+          return r.abort("failed");
+        }
         return ok({ ...order, orderedAt: null }, 201);
+      }
+      if (path === "/orders/by-request") {
+        assert.equal(method, "GET");
+        assert.equal(req.headers()["idempotency-key"], interruptedKey);
+        return ok({ ...order, orderedAt: null });
       }
       if (path === "/orders/7" && method === "GET") {
         checks++;
@@ -426,6 +591,12 @@ const account = (email, role = "SUPPORTER") => ({
           kickoffAt: match.kickoffAt,
         };
         return ok(listing, 201);
+      }
+      if (path === "/resale/purchases") {
+        assert.ok(req.headers().authorization);
+        return ok(
+          pageOf(buyerListing.status === "SOLD" ? [listingView(buyerListing, true)] : []),
+        );
       }
       if (path === "/resale/me" || path === "/resale/viewer" || path === "/resale") {
         const signedIn = path !== "/resale";
@@ -510,6 +681,7 @@ const account = (email, role = "SUPPORTER") => ({
         ["Matches", "/matches"],
         ["Resale", "/resale"],
       ];
+      if (!role) destinations.push(["Cart", "/cart"]);
       if (role === "SUPPORTER") {
         destinations.push(
           ["Cart", "/cart"],
@@ -551,6 +723,8 @@ const account = (email, role = "SUPPORTER") => ({
       const row = {
         ...match,
         id: index + 1,
+        availableSeats: 3,
+        fromPrice: 350,
         kickoffAt: future(index === 0 ? 200 : 100),
         homeTeamCrestUrl: "/auth.svg",
         awayTeamCrestUrl: "data:image/svg+xml,<svg/>",
@@ -581,6 +755,16 @@ const account = (email, role = "SUPPORTER") => ({
     );
     await weeklyRows.first().locator('img[src="/auth.svg"]').waitFor();
     await weeklyRows.first().getByText("AF", { exact: true }).waitFor();
+    await weeklyRows
+      .first()
+      .getByText(/3 seats available.*350/)
+      .waitFor();
+    await p.unroute(weekRequest);
+    await p.route(weekRequest, (route) =>
+      route.fulfill({ json: { data: { content: [], last: true, totalPages: 0 } } }),
+    );
+    await p.reload();
+    await p.getByRole("heading", { name: "Next available matches" }).waitFor();
     await p.unroute(weekRequest);
 
     // A failed attempt and a reload must keep the same history entry.
@@ -617,6 +801,13 @@ const account = (email, role = "SUPPORTER") => ({
     const pendingLogin = p.waitForRequest((req) => req.url().endsWith("/api/auth/login"));
     await p.waitForURL(root + "login");
     await checkNavigation(null, "Sign in");
+    await p.getByRole("button", { name: "Forgot password?" }).click();
+    await p.getByLabel("Email", { exact: true }).fill("test@example.com");
+    await p.getByRole("button", { name: "Send reset code" }).click();
+    await p.getByLabel("Reset code", { exact: true }).fill("a".repeat(32));
+    await p.locator('input[name="password"]').fill("Updated123!");
+    await p.getByRole("button", { name: "Update password" }).click();
+    await p.getByRole("button", { name: "Continue" }).waitFor();
     await login("rejected@example.com");
     await pendingLogin;
     const busyLogin = p.getByRole("button", { name: "Please wait…" });
@@ -730,8 +921,8 @@ const account = (email, role = "SUPPORTER") => ({
     assert.equal(await endDate.inputValue(), "2026-01-01");
     await p.goto(root + "resale?minPrice=30&maxPrice=20");
     await p.getByText("Minimum price must not exceed maximum price.").waitFor();
-    const minimum = p.getByLabel("Minimum price (MAD)", { exact: true });
-    await p.getByLabel("Maximum price (MAD)", { exact: true }).waitFor();
+    const minimum = p.getByLabel("Minimum price (DH)", { exact: true });
+    await p.getByLabel("Maximum price (DH)", { exact: true }).waitFor();
     await p
       .locator('select[name="matchId"] option[value="1"]')
       .waitFor({ state: "attached" });
@@ -745,16 +936,36 @@ const account = (email, role = "SUPPORTER") => ({
     assert.equal(new URL((await resaleQuery).url()).searchParams.get("minPrice"), "0");
     assert.equal(await minimum.inputValue(), "0");
     const matchUrl = root + "matches/1?zone=2#seats";
-    pagedSeats = true;
+    sandbox = false;
     await p.goto(matchUrl);
+    await p.getByText(/Checkout is unavailable/).waitFor();
+    await p.getByTestId("selection-summary").waitFor();
+    assert.equal(await p.getByText("Add to cart").count(), 0);
+    sandbox = true;
+    await p.getByRole("button", { name: "Check again" }).click();
+    await p.getByText("Add to cart").waitFor();
+    soldOut = true;
+    await p.reload();
+    await p.getByText(/No seats available. Check official resale/).waitFor();
+    assert.equal(await p.getByText("Add to cart").count(), 0);
+    soldOut = false;
+    pagedSeats = true;
+    await p.reload();
     await p.getByRole("button", { name: /Row A, seat 1/ }).click();
     await checkNavigation(null, "Matches");
-    const zone = p.getByRole("button", { name: /North.*MAD/, pressed: true });
+    const zone = p.getByRole("button", { name: /North.*DH/, pressed: true });
     assert.equal(await zone.isVisible(), true);
     const pager = p.getByRole("navigation", { name: "Pagination" });
     const nextPage = pager.getByRole("button", { name: "Next" });
     const previousPage = pager.getByRole("button", { name: "Previous" });
     assert.equal(await previousPage.isDisabled(), true);
+    await p.getByRole("button", { name: /South.*DH/ }).click();
+    await dialogButton(/Change zone/, "Cancel").click();
+    await p
+      .getByTestId("selection-summary")
+      .getByText("1 seat", { exact: true })
+      .waitFor();
+    await p.locator("dialog[open]").waitFor({ state: "detached" });
     await nextPage.focus();
     await p.keyboard.press("Shift+Tab");
     await p.keyboard.press("Tab");
@@ -768,23 +979,50 @@ const account = (email, role = "SUPPORTER") => ({
       "PASS: busy and retry, filter submission and history, zone state and keyboard pagination.",
     );
     await p.getByTestId("selection-summary").getByText("2 seats").waitFor();
-    await p.getByRole("link", { name: "Sign in as a supporter" }).click();
-    const freshSeats = p.waitForResponse(
-      (r) => r.url().includes("/api/matches/1/seats?") && r.ok(),
-    );
-    await login();
-    await p.waitForURL(matchUrl);
-    await freshSeats;
+    await p.getByRole("button", { name: "Add to cart" }).click();
+    await p.waitForURL(root + "cart");
+    await p.reload();
+    await p.getByRole("link", { name: "Review seats" }).click();
     await p.getByTestId("selection-summary").getByText("2 seats").waitFor();
+    await p.reload();
+    await p.getByTestId("selection-summary").getByText("2 seats").waitFor();
+    assert.match(await p.getByTestId("selection-summary").textContent(), /200\.00\s*DH/);
+    assert.equal(
+      await p.getByRole("button", { name: /Row A, seat 2/ }).getAttribute("aria-pressed"),
+      "true",
+    );
+    await p.getByRole("button", { name: "Add to cart" }).click();
+    await p.waitForURL(root + "cart");
+    assert.equal(locks, 0);
+    await p.getByRole("button", { name: "Pay", exact: true }).click();
+    const authModal = p.getByRole("dialog", { name: "Sign in to pay" });
+    await authModal.waitFor();
+    assert.equal(p.url(), root + "cart");
+    await authModal.getByRole("button", { name: "Create an account" }).click();
+    await p.getByLabel("First name").waitFor();
+    await p.getByRole("button", { name: "Already have an account?" }).click();
+    await authModal.getByLabel("Email", { exact: true }).fill("test@example.com");
+    await authModal.getByLabel("Password", { exact: true }).fill("Example123!");
+    locks = 2; // Use the successful lock fixture before the signed-in conflict scenarios.
+    await authModal.getByRole("button", { name: "Continue" }).click();
+    await p.getByText("Sandbox payment", { exact: true }).waitFor();
+    assert.equal(p.url(), root + "cart");
+    assert.equal(locks, 3);
+    assert.equal(payments, 0);
+    assert.ok(interruptedKey);
+    await p.getByText("Time left to pay", { exact: false }).waitFor();
     pagedSeats = false;
-    await p.getByRole("button", { name: "Reserve seats" }).waitFor();
+    assert.equal(checks, 1, "Guest checkout confirms the order deadline exactly once");
+    checks = 0;
+    locks = 0;
+    order = null;
     await signOut.click();
-    await p.getByRole("link", { name: "Sign in as a supporter" }).waitFor();
+    await p.evaluate(() => sessionStorage.removeItem("footpass.booking.11"));
     console.log(
       "PASS: login retry, history, role restrictions, safe redirects and fresh seats.",
     );
 
-    await p.goto(root + "cart");
+    await p.goto(root + "orders");
     await p.waitForURL(root + "login");
     await p.getByRole("link", { name: "Create an account" }).click();
     await p.getByLabel("First name").waitFor();
@@ -860,7 +1098,7 @@ const account = (email, role = "SUPPORTER") => ({
         "rgb(185, 28, 28)",
       );
       await submit.click();
-      await p.waitForURL(root + (value ? "cart" : "matches"));
+      await p.waitForURL(root + (value ? "orders" : "matches"));
       const body = registrations.at(-1);
       if (value) assert.equal(body.phone, value);
       else assert.equal(Object.hasOwn(body, "phone"), false);
@@ -873,6 +1111,10 @@ const account = (email, role = "SUPPORTER") => ({
     );
     await p.goto(root + "missing-page");
     await p.getByRole("heading", { name: "Page not found" }).waitFor();
+    await p.getByText("404", { exact: true }).waitFor();
+    assert.equal(await p.locator("nav,footer").count(), 0);
+    await p.getByRole("link", { name: "Browse matches" }).click();
+    await p.waitForURL(root + "matches");
     await p.goto(root);
     await p.getByRole("link", { name: "View match" }).waitFor();
     const layout = await p.evaluate(() => {
@@ -991,13 +1233,23 @@ const account = (email, role = "SUPPORTER") => ({
     await p.getByRole("article").getByText("Sold", { exact: true }).waitFor();
     await p.reload();
     await purchased.waitFor();
+    await p.goto(root + "orders");
+    await p.getByRole("button", { name: "Resale purchases" }).click();
+    await p.getByRole("article").getByText("Paid", { exact: true }).waitFor();
+    assert.equal(await p.getByText("Resume purchase").count(), 0);
+    await p.goto(root + "resale/8");
+    await purchased.waitFor();
     assert.deepEqual(resalePayments, [false, true]);
     assert.equal(reserveCount, 2);
     console.log(
       "PASS: resale refresh race, buyer change, expiry, decline, lost response and sale.",
     );
+    const previousUrl = p.url();
     await p.goto(root + "admin");
     await p.getByRole("heading", { name: "Access denied" }).waitFor();
+    await p.getByText("403", { exact: true }).waitFor();
+    assert.equal(await p.locator("nav,footer").count(), 0);
+    await p.waitForURL(previousUrl, { timeout: 6500 });
     await p.goto(root + "login");
     await p.waitForURL(root + "matches");
     await p.getByRole("link", { name: "View match" }).click();
@@ -1024,22 +1276,25 @@ const account = (email, role = "SUPPORTER") => ({
     assert.equal(await seat1.getAttribute("aria-pressed"), "true");
     assert.equal(await seat2.isDisabled(), true);
     assert.equal(await summary.locator("strong").textContent(), "1 seat");
-    assert.match(await summary.locator("span").textContent(), /MAD\s*100\.00/);
+    assert.match(await summary.locator("span").textContent(), /100\.00\s*DH/);
     sold = false;
     await seat2.click();
     await reserve.click();
     await p.getByText(/Reservation unconfirmed/).waitFor();
+    assert.equal(await p.getByText("Seats reserved for 10 minutes.").count(), 0);
+    await p.getByText(/Select up to 2 per request/).waitFor();
     await summary.getByText("2 seats").waitFor();
-    assert.match(await summary.locator("span").textContent(), /MAD\s*200\.00/);
+    assert.match(await summary.locator("span").textContent(), /200\.00\s*DH/);
     assert.equal(locks, 2);
     await reserve.click();
     await p.getByRole("heading", { name: "My cart" }).waitFor();
     assert.equal(locks, 3);
     assert.match(
       await p.getByRole("heading", { name: /Total/ }).textContent(),
-      /MAD\s*200\.00/,
+      /200\.00\s*DH/,
     );
     await p.reload();
+    await p.getByText("Seat hold remaining", { exact: false }).waitFor();
     await p.getByRole("button", { name: "Create order" }).click();
     const accept = p.getByRole("button", { name: "Simulate approved payment" });
     const verify = p.getByRole("button", { name: "Check order status" });
@@ -1048,6 +1303,7 @@ const account = (email, role = "SUPPORTER") => ({
     const checksBeforePayment = checks;
     await accept.click();
     await verify.waitFor();
+    assert.equal(await p.getByText("Payment approved! Tickets issued.").count(), 0);
     assert.equal(await accept.isDisabled(), true);
     await p.reload();
     await verify.waitFor();
@@ -1061,8 +1317,11 @@ const account = (email, role = "SUPPORTER") => ({
     await p
       .getByText("Payment declined. You can try again before the order expires.")
       .waitFor();
+    await p.getByRole("alert").filter({ hasText: "Payment declined" }).waitFor();
     await p.getByRole("button", { name: "Simulate approved payment" }).click();
     await p.getByText("Payment confirmed. Your tickets are ready.").waitFor();
+    await p.getByRole("heading", { name: "Payment confirmed" }).waitFor();
+    assert.equal(await p.getByText("No active reservation.").count(), 0);
     ticketGate = Promise.withResolvers();
     await p.getByRole("link", { name: "My tickets", exact: true }).click();
     await p.getByText("Loading tickets…").waitFor();
@@ -1127,6 +1386,12 @@ const account = (email, role = "SUPPORTER") => ({
     await p.waitForURL(root + "tickets/21");
     await p.locator('article [data-slot="ticket-qr"] svg').waitFor();
     await checkNavigation("SUPPORTER", "Tickets");
+    tickets[0].pricePaid = 85;
+    await p.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await p
+      .getByRole("article")
+      .getByText(/85\.00\s*DH/)
+      .waitFor();
     tickets[0].status = "USED";
     await p.evaluate(() => window.dispatchEvent(new Event("focus")));
     await p.getByText(/QR code is unavailable/).waitFor();
@@ -1134,11 +1399,12 @@ const account = (email, role = "SUPPORTER") => ({
     await p.evaluate(() => window.dispatchEvent(new Event("focus")));
     await p.locator('article [data-slot="ticket-qr"] svg').waitFor();
     const resell = p.getByRole("button", { name: "Resell" });
-    const price = p.getByLabel("Price (MAD)");
+    const price = p.getByLabel("Price (DH)");
     await resell.click();
     await price.waitFor();
     await p.waitForURL(root + "tickets?resell=21");
-    await p.getByText("Ticket #21 · North · A/1").waitFor();
+    assert.equal(await price.getAttribute("max"), "85");
+    await p.getByText("Ticket #21 · North · Row A · Seat 1").waitFor();
     await p.goBack();
     await p.waitForURL(root + "tickets/21");
     await p.goForward();
@@ -1147,7 +1413,7 @@ const account = (email, role = "SUPPORTER") => ({
     const offPageTicket = p.waitForResponse((r) => r.url().endsWith("/api/tickets/21"));
     await chooseFilter(p.getByLabel("Status"), "USED");
     await offPageTicket;
-    await p.getByText("Ticket #21 · North · A/1").waitFor();
+    await p.getByText("Ticket #21 · North · Row A · Seat 1").waitFor();
     assert.equal(await price.inputValue(), "85");
     await chooseFilter(p.getByLabel("Status"), "");
     await resell.first().waitFor();
@@ -1170,25 +1436,29 @@ const account = (email, role = "SUPPORTER") => ({
     await resell.first().click();
     await price.fill("75");
     await resell.nth(1).click();
-    await p.getByText("Ticket #22 · North · A/2").waitFor();
+    await p.getByText("Ticket #22 · North · Row A · Seat 2").waitFor();
     assert.equal(await price.inputValue(), "100");
     await p.reload();
-    await p.getByText("Ticket #22 · North · A/2").waitFor();
+    await p.getByText("Ticket #22 · North · Row A · Seat 2").waitFor();
     await price.fill("80");
     const refreshed = p.waitForResponse((r) => r.url().includes("/api/tickets/me?"));
     await p.evaluate(() => window.dispatchEvent(new Event("focus")));
     await refreshed;
     assert.equal(await price.inputValue(), "80");
     assert.equal(resaleRequests.length, 0);
-    await p.getByLabel("Price (MAD)").fill("101");
+    await p.getByLabel("Price (DH)").fill("101");
     assert.equal(
       await p.getByRole("button", { name: "Publish", exact: true }).isDisabled(),
       true,
     );
-    await p.getByLabel("Price (MAD)").fill("90");
+    await p.getByLabel("Price (DH)").fill("90");
     await p.getByRole("button", { name: "Publish", exact: true }).click();
     await p.getByText("The QR code is unavailable for this ticket status.").waitFor();
     assert.deepEqual(resaleRequests, [{ ticketId: 22, price: 90 }]);
+    await p.goto(root + "orders");
+    await p.getByRole("article").getByText("Paid", { exact: true }).waitFor();
+    assert.equal(await p.getByRole("button", { name: "Resume order" }).count(), 0);
+    await p.getByText("Order #7", { exact: true }).waitFor();
     await p.goto(root + "tickets?resell=22");
     await p.getByRole("alert").waitFor();
     assert.equal(await price.count(), 0);
@@ -1222,13 +1492,13 @@ const account = (email, role = "SUPPORTER") => ({
     await p.getByRole("article").getByText("Paid", { exact: true }).waitFor();
     await p
       .getByRole("article")
-      .getByText(/MAD\s*200\.00/)
+      .getByText(/200\.00\s*DH/)
       .waitFor();
     assert.equal(refreshes, 1);
     // The original order still exists after one ticket has changed owners.
     const transferred = tickets.pop();
-    p.once("dialog", (dialog) => dialog.accept());
     await p.getByRole("button", { name: "Cancel", exact: true }).click();
+    await dialogButton(/Cancel order #/, "Cancel order").click();
     await p.getByText(/Cancellation requires every ticket/).waitFor();
     tickets.push(transferred);
     await p.getByRole("button", { name: "Sign out" }).click();
@@ -1239,7 +1509,36 @@ const account = (email, role = "SUPPORTER") => ({
     await p.waitForURL(root + "admin");
     await p.goto(root + "cart");
     await p.getByRole("heading", { name: "Access denied" }).waitFor();
-    await p.goto(root + "admin");
+    await p.getByRole("button", { name: "Go back now" }).click();
+    await p.waitForURL(root + "admin");
+    const monaco = p.locator("article").filter({ hasText: "Stade Louis II" });
+    await monaco.waitFor();
+    const stripes = monaco.locator('svg[viewBox="0 0 24 16"] rect');
+    assert.deepEqual(
+      await stripes.evaluateAll((nodes) =>
+        nodes.map((node) => [node.getAttribute("fill"), node.getAttribute("y")]),
+      ),
+      [
+        ["#ce1126", "0"],
+        ["#ffffff", "8"],
+      ],
+    );
+    const stadiumSearch = p.getByPlaceholder(/Filter list/);
+    const stadiumRequest = p.waitForRequest((request) => {
+      const url = new URL(request.url());
+      return (
+        url.pathname === "/api/stadiums" &&
+        url.searchParams.get("search") === "Fontvieille"
+      );
+    });
+    await stadiumSearch.fill("Fontvieille");
+    const query = new URL((await stadiumRequest).url()).searchParams;
+    assert.equal(query.get("page"), "0");
+    assert.equal(query.get("size"), "10");
+    await monaco.waitFor();
+    assert.equal(await p.getByText("City Stadium", { exact: true }).count(), 0);
+    await stadiumSearch.clear();
+    await p.getByText("City Stadium", { exact: true }).first().waitFor();
     const editVenue = p.getByRole("button", { name: "Edit", exact: true }).first();
     await editVenue.click();
     const city = p.getByLabel("City", { exact: true });
@@ -1252,10 +1551,35 @@ const account = (email, role = "SUPPORTER") => ({
     assert.equal(await city.inputValue(), "Updated city");
     venues[0].city = "Rabat";
     await p.getByRole("button", { name: "Matches and pricing" }).click();
-    await p.getByRole("button", { name: "Set prices" }).click();
+    const searchMatches = p.getByPlaceholder(/Team or stadium/);
+    const filtered = p.waitForRequest((request) => {
+      const url = new URL(request.url());
+      return (
+        url.pathname === "/api/matches" &&
+        url.searchParams.get("search") === "City" &&
+        url.searchParams.get("size") === "10"
+      );
+    });
+    await searchMatches.fill("City");
+    await filtered;
+    await searchMatches.clear();
+    const setPrices = p.getByRole("button", { name: "Set prices" });
+    await setPrices.click();
+    const pricing = p.getByRole("dialog", { name: /Set prices for/ });
+    await pricing.waitFor();
+    await p.keyboard.press("Escape");
+    await pricing.waitFor({ state: "hidden" });
+    await setPrices.click();
     await p.getByLabel("Ticket limit per user").waitFor();
+    const panel = pricing.getByRole("document");
+    const dimensions = await panel.evaluate((element) => ({
+      panel: element.offsetWidth,
+      overflow: element.scrollWidth - element.clientWidth,
+    }));
+    assert.ok(dimensions.panel <= width - 32 && dimensions.overflow <= 1);
+    if (width >= 800) assert.ok(dimensions.panel > 512);
     const publish = p.getByRole("button", { name: "Publish and generate seats" });
-    const refreshMatch = p.getByRole("button", { name: "Refresh", exact: true });
+    const refreshMatch = pricing.getByRole("button", { name: "Refresh", exact: true });
     assert.equal(
       await p.locator('article option[value="IN_PLAY"]').textContent(),
       "In play",
@@ -1285,9 +1609,24 @@ const account = (email, role = "SUPPORTER") => ({
     await refreshMatch.click();
     await eastPrice.waitFor();
     assert.equal(await northPrice.count(), 0);
+    assert.equal(await eastPrice.inputValue(), "60");
+    await pricing.getByText(/Standard .* Automatic/).waitFor();
+    await eastPrice.fill("85");
+    await pricing.getByRole("button", { name: "Save match prices" }).click();
+    await pricing
+      .getByLabel("Notifications")
+      .getByText(/Match prices saved/)
+      .waitFor();
+    await pricing.getByText(/Standard .* Manual/).waitFor();
+    assert.equal(await eastPrice.inputValue(), "85");
+    await pricing.getByRole("button", { name: /Restore automatic/ }).click();
+    assert.equal(await eastPrice.inputValue(), "60");
+    await eastPrice.fill("");
     assert.equal(await eastPrice.inputValue(), "");
     await publish.click();
     await p.getByText(/Enter a price/).waitFor();
+    await p.getByText(/Enter a price/).waitFor({ state: "hidden", timeout: 4500 });
+    assert.equal(await eastPrice.inputValue(), "");
     await eastPrice.fill("75.50");
     assert.equal(await p.getByLabel("Ticket limit per user").inputValue(), "");
     await p.getByLabel("Ticket limit per user").fill("4");
@@ -1300,6 +1639,37 @@ const account = (email, role = "SUPPORTER") => ({
     await p.getByText(/zone list has changed/).waitFor();
     assert.equal(publications.length, 0);
     eastZones = [east];
+    const save = pricing.getByRole("button", { name: "Save stadium template" });
+    assert.ok(
+      await publish.evaluate(
+        (button) =>
+          Math.abs(
+            button.getBoundingClientRect().right -
+              button.parentElement.getBoundingClientRect().right,
+          ) < 1,
+      ),
+    );
+    assert.ok(
+      await publish.evaluate(
+        (button) =>
+          button.previousElementSibling.textContent.trim() === "Save stadium template",
+      ),
+    );
+    await save.click();
+    await dialogButton(/Save stadium template/, "Cancel").click();
+    assert.equal(Number(await eastPrice.inputValue()), 75.5);
+    await save.click();
+    await dialogButton(/Save stadium template/, "Save template").click();
+    const templateSaved = pricing
+      .getByLabel("Notifications")
+      .getByText(/Stadium template saved/);
+    await templateSaved.waitFor();
+    await templateSaved.waitFor({ state: "hidden", timeout: 4500 });
+    assert.equal(publications.length, 0);
+    await eastPrice.fill("1");
+    await p.getByRole("button", { name: "Apply saved prices" }).click();
+    await p.getByText(/Template applied/).waitFor();
+    assert.equal(Number(await eastPrice.inputValue()), 75.5);
     const publishedList = p.waitForResponse((r) =>
       r.url().includes("/api/matches?published=false"),
     );
@@ -1309,12 +1679,85 @@ const account = (email, role = "SUPPORTER") => ({
     });
     await publishedList;
     await p.getByText("Match published.").waitFor();
+    await pricing.waitFor({ state: "hidden" });
     await p.getByRole("button", { name: "Set prices" }).waitFor({ state: "hidden" });
     assert.deepEqual(publications, [
-      { zonePrices: [{ zoneId: 31, price: 75.5 }], maxTicketsPerUser: 4 },
+      {
+        zonePrices: [{ zoneId: 31, price: 75.5 }],
+        maxTicketsPerUser: 4,
+        pricingRevision: "draft-2",
+        automaticZoneIds: [],
+      },
     ]);
     console.log(
       "PASS: assigned stadium, incompatible and stale zones, publication payload.",
+    );
+    draftMatch.published = false;
+    draftMatch.stadiumId = 8;
+    await p.getByRole("button", { name: "Refresh", exact: true }).click();
+    await p.getByRole("button", { name: "Review bulk publication" }).click();
+    await p.getByRole("checkbox", { name: /East/ }).check();
+    const selectAll = p.getByRole("checkbox", { name: /Select all eligible matches/ });
+    await selectAll.uncheck();
+    assert.equal(await p.getByRole("checkbox", { name: /East/ }).isChecked(), false);
+    await selectAll.check();
+    assert.equal(await p.getByRole("checkbox", { name: /East/ }).isChecked(), true);
+    const confirmBatch = p.getByRole("button", { name: "Publish selected (1)" });
+    await confirmBatch.click();
+    await dialogButton(/Publish selected matches/, "Cancel").click();
+    assert.equal(batches.length, 0);
+    await confirmBatch.click();
+    await dialogButton(/Publish selected matches/, "Publish matches").click();
+    await p.getByText(/generated 100 seats/).waitFor();
+    assert.deepEqual(batches, [
+      {
+        matches: [
+          {
+            matchId: 2,
+            stadiumId: 8,
+            kickoffAt: draftMatch.kickoffAt,
+            revision: "revision-1",
+          },
+        ],
+      },
+    ]);
+    draftQuote = {
+      revision: "published-1",
+      published: true,
+      zonePrices: [
+        {
+          zoneId: 31,
+          name: "East",
+          category: "STANDARD",
+          price: 75.5,
+          automaticPrice: 60,
+          manual: true,
+        },
+      ],
+    };
+    await chooseFilter(p.getByRole("combobox", { name: "Publication status" }), "true");
+    await p.getByRole("button", { name: "Edit prices" }).click();
+    const livePricing = p.getByRole("dialog", { name: /Edit prices for/ });
+    await livePricing.getByText(/Standard .* Manual/).waitFor();
+    assert.equal(await publish.count(), 0);
+    await livePricing.getByRole("button", { name: /Restore automatic/ }).click();
+    await livePricing.getByRole("button", { name: "Save match prices" }).click();
+    await livePricing
+      .getByText(/Existing reservations and orders are unchanged/)
+      .waitFor();
+    await livePricing.getByText(/Standard .* Automatic/).waitFor();
+    assert.equal(Number(await eastPrice.inputValue()), 60);
+    assert.equal(publications.length, 1);
+    assert.ok(
+      await livePricing
+        .getByRole("button", { name: "Save match prices" })
+        .evaluate(
+          (button) => button.previousElementSibling.textContent.trim() === "Cancel",
+        ),
+    );
+    await livePricing.getByRole("button", { name: "Close" }).click();
+    console.log(
+      "PASS: draft overrides, published price reset and reservation protection notice.",
     );
     const qrTab = p.getByRole("button", { name: "QR check-in" });
     await qrTab.click();
@@ -1357,22 +1800,64 @@ const account = (email, role = "SUPPORTER") => ({
       "PASS: QR warning, check-in, repeat scan, invalid code and request recovery.",
     );
     await followNavigation("KPI");
+    await p.getByText("15.5%", { exact: true }).waitFor();
+    await p.getByText(/4,321\.00\s*DH/).waitFor();
     await p.getByText(/The PBIX file is stored/).waitFor();
+    await p.getByLabel("Kickoff from").fill("2026-12-01");
+    await p.getByLabel("Kickoff to").fill("2026-12-31");
+    const filteredKpi = p.waitForResponse((res) =>
+      res.url().includes("/kpi/summary?from=2026-12-01&to=2026-12-31"),
+    );
+    await p.getByRole("button", { name: "Apply dates" }).click();
+    await filteredKpi;
     await p.getByRole("button", { name: "Sign out" }).click();
     await p.waitForURL(root + "login");
     await p.getByLabel("Email", { exact: true }).fill("manager@example.com");
     await p.getByLabel("Password", { exact: true }).fill("Example123!");
     await p.getByRole("button", { name: "Continue" }).click();
     await p.getByRole("heading", { name: "Management" }).waitFor();
+    await p.getByRole("button", { name: "Team popularity" }).click();
+    await chooseFilter(
+      p.getByRole("combobox", { name: "League", exact: true }),
+      "Premier League",
+    );
+    await p.getByLabel("Find a club").fill("United");
+    await chooseFilter(p.getByRole("combobox", { name: "Popularity tier" }), "2");
+    await p.getByText("No matching clubs.").waitFor();
+    await p.getByRole("button", { name: "Reset filters" }).click();
+    await p.getByRole("button", { name: "Edit Barcelona" }).waitFor();
+    await p.getByLabel("Find a club").fill("United");
+    assert.equal(await p.getByRole("button", { name: "Edit Barcelona" }).count(), 0);
+    await p.getByRole("button", { name: "Edit Manchester United FC" }).click();
+    await chooseFilter(p.getByRole("combobox", { name: /Popularity for/ }), "4");
+    await p.getByRole("button", { name: "Save rating" }).click();
+    await p.getByText("Manchester United FC updated to tier 4.").waitFor();
+    await p
+      .getByRole("button", { name: "Edit Manchester United FC" })
+      .locator("..")
+      .getByText(/4 . International .1\.20/)
+      .waitFor();
     assert.equal(await p.getByRole("button", { name: "Users" }).count(), 0);
     await qrTab.click();
     await checkIn.waitFor();
-    await p.getByRole("button", { name: "Teams" }).click();
-    await p.getByRole("heading", { name: "Assign a stadium to a team" }).waitFor();
-    await p.getByText("No teams are available for assignment.").waitFor();
+    assert.equal(await p.getByRole("button", { name: "Teams" }).count(), 0);
+    await p.getByRole("button", { name: "Matches and pricing" }).click();
+    await p.getByText("Imported matches").waitFor();
+    draftMatch.published = false;
+    draftQuote = null;
+    draftMatch.kickoffAt = future(179);
+    await p.getByRole("button", { name: "Refresh", exact: true }).click();
+    await p.getByText(/Publication closed/).waitFor();
+    await setPrices.click();
+    await publish.waitFor();
+    assert.equal(await publish.isDisabled(), true);
+    await p.keyboard.press("Escape");
+    assert.equal(await p.getByText("Sync football data").count(), 0);
+    await p.goto(root + "matches/1");
+    await p.getByText("Zone prices and availability").waitFor();
     assert.equal(
-      await p.getByRole("button", { name: "Assign", exact: true }).isDisabled(),
-      true,
+      await p.getByText(/Official resale|Add to cart|Reserve seats/).count(),
+      0,
     );
     assert.deepEqual(errors, []);
     console.log(

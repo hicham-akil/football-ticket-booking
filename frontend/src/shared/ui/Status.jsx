@@ -1,13 +1,57 @@
-import { CircleAlert, CheckCircle2, Info, Inbox, RotateCw } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useState, useEffect } from "react";
+import {
+  AlertTriangle,
+  CircleAlert,
+  CheckCircle2,
+  Info,
+  Inbox,
+  RotateCw,
+} from "lucide-react";
+import { FLASH_DURATION, flashMotionProps } from "../hooks/FlashContext.jsx";
 import { Button } from "./button.jsx";
 import { Skeleton } from "./skeleton.jsx";
 const tones = {
-  info: [Info, "bg-soft text-ink-soft"],
+  info: [Info, "bg-blue-50 text-blue-800"],
   success: [CheckCircle2, "bg-success-soft text-success"],
+  warning: [AlertTriangle, "bg-warning-soft text-warning"],
   error: [CircleAlert, "bg-danger-soft text-danger"],
 };
-export function Feedback({ children, tone = "info" }) {
-  if (!children) return null;
+export function Feedback({ children, tone = "info", timed = true }) {
+  return (
+    <AnimatePresence initial={false}>
+      {children && (
+        <TimedMessage key={String(children)} timed={timed} duration={FLASH_DURATION}>
+          <FeedbackMessage tone={tone}>{children}</FeedbackMessage>
+        </TimedMessage>
+      )}
+    </AnimatePresence>
+  );
+}
+
+export function TimedMessage({ children, timed = true, duration = FLASH_DURATION }) {
+  const [visible, setVisible] = useState(true);
+  useEffect(() => {
+    if (!timed) return;
+    const timeout = setTimeout(() => setVisible(false), duration);
+    return () => clearTimeout(timeout);
+  }, [timed, duration]);
+  const reduced = useReducedMotion();
+  if (!timed) return children;
+  return (
+    <AnimatePresence>
+      {visible && (
+        <motion.div
+          {...flashMotionProps(reduced)}
+          className="will-change-[transform,opacity]"
+        >
+          {children}
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+function FeedbackMessage({ children, tone }) {
   const [Icon, color] = tones[tone] ?? tones.info;
   return (
     <div
@@ -35,7 +79,7 @@ export function EmptyState({ children }) {
 }
 export function ErrorState({ children, onRetry }) {
   return (
-    <Feedback tone="error">
+    <Feedback tone="error" timed={!onRetry}>
       <div className="flex flex-wrap items-center gap-grid">
         <span>{children}</span>
         {onRetry && (

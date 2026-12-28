@@ -3,6 +3,9 @@ import { post } from "../../../shared/api/services.js";
 export const resalePath = (query, signedIn = false) =>
   (signedIn ? "/resale/viewer?" : "/resale?") + query;
 
+export const purchasesPath = (page) =>
+  "/resale/purchases?page=" + page + "&size=12&sort=id,desc";
+
 export const myListingsPath = (page, filter) =>
   "/resale/me?page=" + page + "&size=12" + (filter ? "&status=" + filter : "");
 

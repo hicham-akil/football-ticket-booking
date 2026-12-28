@@ -28,6 +28,12 @@ const FLAGS = {
       <rect x="16" width="8" height="16" fill="#ce2b37" />
     </>
   ),
+  mc: (
+    <>
+      <rect y="0" width="24" height="8" fill="#ce1126" />
+      <rect y="8" width="24" height="8" fill="#ffffff" />
+    </>
+  ),
   fr: (
     <>
       <rect width="8" height="16" fill="#0055a4" />

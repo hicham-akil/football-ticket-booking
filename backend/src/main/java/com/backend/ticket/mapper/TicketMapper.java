@@ -27,6 +27,7 @@ public class TicketMapper {
                 seat.getSeatRow(),
                 seat.getSeatNumber(),
                 ticket.getOriginalPrice(),
+                ticket.getPricePaid(),
                 ticket.getStatus(),
                 showQr ? ticket.getQrToken() : null,
                 ticket.getCreatedAt(),

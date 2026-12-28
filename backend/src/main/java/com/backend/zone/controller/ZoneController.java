@@ -23,7 +23,7 @@ public class ZoneController {
 
     @PostMapping("/stadiums/{stadiumId}/zones")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGEMENT')")
+    @PreAuthorize("hasAnyRole('ADMIN','MANAGEMENT')")
     public ApiResponse<ZoneResponse> createZone(
             @PathVariable Integer stadiumId,
             @Valid @RequestBody ZoneRequest request
@@ -53,7 +53,7 @@ public class ZoneController {
     }
 
     @PutMapping("/zones/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGEMENT')")
+    @PreAuthorize("hasAnyRole('ADMIN','MANAGEMENT')")
     public ApiResponse<ZoneResponse> updateZone(
             @PathVariable Integer id,
             @Valid @RequestBody ZoneRequest request

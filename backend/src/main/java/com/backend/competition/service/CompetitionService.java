@@ -51,11 +51,17 @@ public class CompetitionService {
             key = "'page:' + #pageable.pageNumber + ':size:' + #pageable.pageSize + ':sort:' + #pageable.sort.toString() + ':country:' + (#country ?: '') + ':code:' + (#code ?: '') + ':name:' + (#name ?: '')"
     )
     public PagedResponse<CompetitionResponse> getAll(String country, String code, String name, Pageable pageable) {
+        return getAll(country, code, name, null, pageable);
+    }
+
+    public PagedResponse<CompetitionResponse> getAll(String country, String code, String name, String search, Pageable pageable) {
         ListSort.validate(pageable, "id", "code", "name", "country");
+        pageable = ListSort.stable(pageable);
         String normalizedCountry = (country != null && !country.isBlank()) ? country.trim() : null;
         String normalizedCode = (code != null && !code.isBlank()) ? code.trim().toUpperCase() : null;
         return PagedResponse.from(competitionRepository
-                .findByFilters(normalizedCountry, normalizedCode, name == null || name.isBlank() ? null : name.trim(), pageable)
+                .findByFilters(normalizedCountry, normalizedCode, name == null || name.isBlank() ? null : name.trim(),
+                        search == null || search.isBlank() ? null : search.trim(), pageable)
                 .map(competitionMapper::toResponse));
     }
 

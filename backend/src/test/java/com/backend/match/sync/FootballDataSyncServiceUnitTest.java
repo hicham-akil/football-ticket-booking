@@ -96,7 +96,7 @@ class FootballDataSyncServiceUnitTest {
 
         FootballDataSyncService service = new FootballDataSyncService(
                 client, properties, competitionRepo, stadiumRepo, teamRepo, matchRepo,
-                txTemplate, cacheManager, redisTemplate, clock
+                txTemplate, cacheManager, redisTemplate, clock, mock(org.springframework.context.ApplicationEventPublisher.class)
         );
 
         SyncReport report = service.syncAll();

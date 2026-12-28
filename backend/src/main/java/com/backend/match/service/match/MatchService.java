@@ -38,6 +38,7 @@ public class MatchService {
     private final MatchRepository matchRepository;
     private final MatchMapper matchMapper;
     private final Clock clock;
+    private final com.backend.zone.repository.ZoneRepository zones;
 
     public PagedResponse<MatchResponse> getMatches(String competitionCode,
                                                    Integer competitionId,
@@ -48,6 +49,8 @@ public class MatchService {
                                                    LocalDateTime to,
                                                    Boolean published,
                                                    String search,
+                                                   java.math.BigDecimal maxPrice,
+                                                   boolean availableOnly,
                                                    boolean admin,
                                                    Pageable pageable) {
         var now = LocalDateTime.now(clock);
@@ -58,6 +61,10 @@ public class MatchService {
         if (search != null && !search.isBlank()) {
             spec = spec.and(MatchSpecifications.search(search.trim()));
         }
+        if (maxPrice != null && (maxPrice.signum() < 0 || maxPrice.scale() > 2))
+            throw new com.backend.common.exception.InvalidFieldException("maxPrice", "Enter a nonnegative price with at most two decimals.");
+        if (availableOnly || maxPrice != null)
+            spec = spec.and(MatchSpecifications.publicCatalog(now)).and(MatchSpecifications.available(now, maxPrice));
         if (admin && published != null) {
             spec = spec.and(MatchSpecifications.published(published));
         }
@@ -90,7 +97,11 @@ public class MatchService {
         var ids = page.stream().map(Match::getId).toList();
         var rows = ids.isEmpty() ? List.<SeatRepository.Inventory>of() : seatRepository.inventory(ids, now);
         var inventory = rows.stream().collect(Collectors.toMap(SeatRepository.Inventory::getMatchId, Function.identity()));
-        return PagedResponse.from(page.map(match -> matchMapper.toResponse(match, inventory.get(match.getId()), now)));
+        var stadiumIds = page.getContent().stream().filter(match -> !match.isPublished() && match.getStadium() != null)
+                .map(match -> match.getStadium().getId()).distinct().toList();
+        var configured = stadiumIds.isEmpty() ? Set.<Integer>of() : zones.configuredStadiums(stadiumIds);
+        return PagedResponse.from(page.map(match -> matchMapper.toResponse(match, inventory.get(match.getId()), now,
+                match.getStadium() != null && configured.contains(match.getStadium().getId()))));
     }
 
     private Sort resolveSort(Sort requestedSort) {
@@ -111,6 +122,7 @@ public class MatchService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Match not found"));
         var now = LocalDateTime.now(clock);
         var inventory = seatRepository.inventory(List.of(id), now).stream().findFirst().orElse(null);
-        return matchMapper.toResponse(match, inventory, now);
+        return matchMapper.toResponse(match, inventory, now, match.isPublished() ||
+                match.getStadium() != null && zones.existsByStadiumId(match.getStadium().getId()));
     }
 }

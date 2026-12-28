@@ -25,13 +25,15 @@ public interface OrderRepository extends JpaRepository<Order, Integer> {
     @Query("""
             SELECT o FROM Order o
             WHERE o.user.id = :userId
-              AND (:status IS NULL OR o.status = :status)
+              AND (:status IS NULL OR
+                  (o.status = :status AND (o.status <> 'PENDING' OR o.orderedAt > :cutoff)) OR
+                  (:status = com.backend.order.enums.OrderStatus.EXPIRED AND o.status = 'PENDING' AND o.orderedAt <= :cutoff))
               AND (:paymentStatus IS NULL OR o.paymentStatus = :paymentStatus)
-            ORDER BY o.orderedAt DESC
             """)
     Page<Order> findByUserIdAndFilters(@Param("userId") Integer userId,
                                        @Param("status") OrderStatus status,
                                        @Param("paymentStatus") PaymentStatus paymentStatus,
+                                       @Param("cutoff") LocalDateTime cutoff,
                                        Pageable pageable);
 
     @EntityGraph(attributePaths = {"user", "match", "match.homeTeam", "match.awayTeam", "match.competition", "match.stadium"})

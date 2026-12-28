@@ -151,7 +151,7 @@ export const Select = forwardRef(function Select(
             data-slot="select-content"
             aria-labelledby={id ?? uid}
             initial={{ opacity: 0, y: reduced ? 0 : popup.above ? 4 : -4 }}
-            animate={{ opacity: 1, y: 0 }}
+            animate={{ opacity: 1, y: 0, pointerEvents: "auto" }}
             exit={{
               opacity: 0,
               y: reduced ? 0 : popup.above ? 4 : -4,

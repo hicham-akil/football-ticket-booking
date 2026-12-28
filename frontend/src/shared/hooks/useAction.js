@@ -3,6 +3,7 @@ import { errorText } from "../api/services.js";
 
 export function useAction() {
   const lock = useRef(false);
+  const [attempt, setAttempt] = useState(0);
 
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -11,6 +12,7 @@ export function useAction() {
     if (lock.current) return;
     lock.current = true;
 
+    setAttempt((n) => n + 1);
     setBusy(true);
     setError("");
     try {
@@ -22,5 +24,5 @@ export function useAction() {
       setBusy(false);
     }
   }
-  return { busy, error, run, setError };
+  return { busy, error, run, setError, attempt };
 }

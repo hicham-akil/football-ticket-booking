@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { PasswordRecovery, recoveryLink } from "./PasswordRecovery.jsx";
 import { Link, useLocation } from "react-router-dom";
 import { Input, PasswordInput } from "../../../shared/ui/controls.jsx";
 import { phonePattern } from "../../../shared/lib/formFields.js";
@@ -7,11 +9,13 @@ import { useFlash } from "../../../shared/hooks/FlashContext.jsx";
 import { ActionError } from "../../../shared/ui/ActionError.jsx";
 import { Button, buttonVariants } from "../../../shared/ui/button.jsx";
 
-export function LoginRegisterForm({ register }) {
+export function LoginRegisterForm({ register, onAuthenticated, onSwitch }) {
+  const [recovering, setRecovering] = useState(false);
   const { pathname, search, state } = useLocation();
   const action = useAction(),
     auth = useAuth(),
     flash = useFlash();
+  if (recovering) return <PasswordRecovery onBack={() => setRecovering(false)} />;
   return (
     <>
       <form
@@ -21,7 +25,8 @@ export function LoginRegisterForm({ register }) {
           const data = Object.fromEntries(new FormData(e.currentTarget));
           if (!data.phone) delete data.phone;
           action.run(async () => {
-            await (register ? auth.register(data) : auth.login(data));
+            const account = await (register ? auth.register(data) : auth.login(data));
+            onAuthenticated?.(account);
             flash.success(
               register
                 ? "Account created. Welcome to FootPass!"
@@ -86,22 +91,44 @@ export function LoginRegisterForm({ register }) {
         </Button>
       </form>
       <ActionError action={action} />
-      <div className="mt-2.5">
-        <Link
-          to={{ pathname, search, hash: register ? "" : "#register" }}
-          replace
-          state={state}
-          aria-disabled={action.busy || undefined}
-          onClick={(event) => {
-            if (action.busy) event.preventDefault();
-          }}
-          className={
-            buttonVariants({ variant: "outline" }) +
-            " flex h-touch w-full aria-disabled:pointer-events-none aria-disabled:opacity-50"
-          }
+      {!register && (
+        <button
+          type="button"
+          className={recoveryLink + " mt-3"}
+          disabled={action.busy}
+          onClick={() => setRecovering(true)}
         >
-          {register ? "Already have an account?" : "Create an account"}
-        </Link>
+          Forgot password?
+        </button>
+      )}
+      <div className="mt-2.5">
+        {onSwitch ? (
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full"
+            disabled={action.busy}
+            onClick={onSwitch}
+          >
+            {register ? "Already have an account?" : "Create an account"}
+          </Button>
+        ) : (
+          <Link
+            to={{ pathname, search, hash: register ? "" : "#register" }}
+            replace
+            state={state}
+            aria-disabled={action.busy || undefined}
+            onClick={(event) => {
+              if (action.busy) event.preventDefault();
+            }}
+            className={
+              buttonVariants({ variant: "outline" }) +
+              " flex h-touch w-full aria-disabled:pointer-events-none aria-disabled:opacity-50"
+            }
+          >
+            {register ? "Already have an account?" : "Create an account"}
+          </Link>
+        )}
       </div>
     </>
   );

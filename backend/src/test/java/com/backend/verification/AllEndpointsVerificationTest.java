@@ -275,6 +275,30 @@ class AllEndpointsVerificationTest {
                 44101, pl, 2026, 12, home, away, s2,
                 LocalDateTime.now().plusDays(20), MatchStatus.SCHEDULED, null));
 
+        mockMvc.perform(get("/api/payments/capabilities"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.sandbox").value(true));
+        String pricingPath = "/api/admin/matches/" + match.getId() + "/pricing";
+        mockMvc.perform(get(pricingPath).header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isForbidden());
+        var preview = mockMvc.perform(get(pricingPath).header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.zonePrices[0].manual").value(false))
+                .andExpect(jsonPath("$.data.zonePrices[0].automaticPrice").value(350.0))
+                .andReturn();
+        String revision = objectMapper.readTree(preview.getResponse().getContentAsString())
+                .get("data").get("revision").asString();
+        var override = """
+                {"pricingRevision":"%s","automaticZoneIds":[],"zonePrices":[{"zoneId":%d,"price":75}]}
+                """.formatted(revision, z2.getId());
+        mockMvc.perform(put(pricingPath).header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(override))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.zonePrices[0].manual").value(true))
+                .andExpect(jsonPath("$.data.zonePrices[0].price").value(75.0));
+        mockMvc.perform(put(pricingPath).header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(override))
+                .andExpect(status().isConflict());
+
         // Publish then unpublish via HTTP
         mockMvc.perform(post("/api/admin/matches/" + match.getId() + "/publish")
                         .header("Authorization", "Bearer " + adminToken)
@@ -297,6 +321,7 @@ class AllEndpointsVerificationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.content[0].stadiumId").value(s2.getId()))
                 .andExpect(jsonPath("$.data.content[0].maxTicketsPerUser").value(4))
+                .andExpect(jsonPath("$.data.content[0].publicationStatus").value("PUBLISHED"))
                 .andExpect(jsonPath("$.data.content[0].bookable").value(true))
                 .andExpect(jsonPath("$.data.content[0].fromPrice").value(75.0))
                 .andExpect(jsonPath("$.data.content[0].availableSeats").value(2));
@@ -310,6 +335,12 @@ class AllEndpointsVerificationTest {
         int seat1 = seatsNode.get(0).get("id").asInt();
         int seat2 = seatsNode.get(1).get("id").asInt();
 
+        mockMvc.perform(get("/api/matches").param("teamId", home.getId().toString())
+                        .param("availableOnly","true").param("maxPrice","74.99"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.content").isEmpty());
+        mockMvc.perform(get("/api/matches").param("teamId", home.getId().toString())
+                        .param("availableOnly","true").param("maxPrice","75"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.content[0].id").value(match.getId()));
         // Lock & Order 1 (then cancel+refund)
         mockMvc.perform(post("/api/matches/" + match.getId() + "/seats/lock")
                         .header("Authorization", "Bearer " + sellerToken)
@@ -323,6 +354,7 @@ class AllEndpointsVerificationTest {
                 .andExpect(jsonPath("$.data.fromPrice").doesNotExist());
 
         MvcResult order1Res = mockMvc.perform(post("/api/orders")
+                        .header("Idempotency-Key","first-request")
                         .header("Authorization", "Bearer " + sellerToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"matchId\":" + match.getId() + ",\"seatIds\":[" + seat1 + "]}"))
@@ -331,6 +363,12 @@ class AllEndpointsVerificationTest {
                 .andExpect(jsonPath("$.data.expiresAt").isNotEmpty())
                 .andReturn();
         int order1Id = objectMapper.readTree(order1Res.getResponse().getContentAsString()).get("data").get("id").asInt();
+        mockMvc.perform(get("/api/orders/by-request").header("Idempotency-Key","first-request")
+                        .header("Authorization","Bearer " + sellerToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(order1Id));
+        mockMvc.perform(get("/api/orders/by-request").header("Idempotency-Key","first-request")
+                        .header("Authorization","Bearer " + buyerToken))
+                .andExpect(status().isNotFound());
 
         mockMvc.perform(get("/api/orders")
                         .header("Authorization", "Bearer " + sellerToken))
@@ -488,12 +526,17 @@ class AllEndpointsVerificationTest {
         mockMvc.perform(get("/api/resale/me")
                         .header("Authorization", "Bearer " + buyerToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("My resale listings retrieved successfully"))
+                .andExpect(jsonPath("$.data.totalElements").value(0));
+
+        mockMvc.perform(get("/api/resale/purchases")
+                        .header("Authorization", "Bearer " + buyerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("My resale purchases retrieved successfully"))
                 .andExpect(jsonPath("$.data.size").value(5))
                 .andExpect(jsonPath("$.data.content[0].id").value(listingId))
                 .andExpect(jsonPath("$.data.content[0].isBuyer").value(true))
                 .andExpect(jsonPath("$.data.content[0].canPay").value(false))
-                .andExpect(jsonPath("$.data.content[0].ticketId").value(ticketId));
+                .andExpect(jsonPath("$.data.content[0].ticketId").doesNotHaveJsonPath());
     }
 
     private void assertPublic(ResultActions result, String path) throws Exception {

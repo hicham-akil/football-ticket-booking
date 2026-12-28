@@ -42,6 +42,27 @@ class SecurityAndAuthIntegrationTest {
     @Autowired
     private UserRepository userRepository;
 
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    private com.backend.auth.service.RecoveryEmail delivery;
+
+    @Test
+    void passwordResetCodeIsSingleUseAndInvalidatesPreviousSessions() throws Exception {
+        var user = userRepository.save(com.backend.user.entity.User.create("Test", "Recovery", "recover@example.com",
+                null, "old", com.backend.user.enums.Role.SUPPORTER));
+        mockMvc.perform(post("/api/auth/forgot-password").contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(java.util.Map.of("email", user.getEmail()))))
+                .andExpect(status().isAccepted());
+        var code = org.mockito.ArgumentCaptor.forClass(String.class);
+        org.mockito.Mockito.verify(delivery, org.mockito.Mockito.timeout(5000))
+                .send(org.mockito.Mockito.eq(user.getEmail()), code.capture());
+        String body = objectMapper.writeValueAsString(java.util.Map.of("code", code.getValue(), "password", "NewPass123!"));
+        mockMvc.perform(post("/api/auth/reset-password").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk());
+        assertThat(userRepository.findById(user.getId()).orElseThrow().getSessionVersion()).isEqualTo(1);
+        mockMvc.perform(post("/api/auth/reset-password").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest());
+    }
+
     @BeforeEach
     void cleanUsers() {
         userRepository.deleteAll();

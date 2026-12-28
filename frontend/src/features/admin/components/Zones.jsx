@@ -30,7 +30,7 @@ export function Zones() {
               { value: "", label: "Select" },
               ...list(stadiums.data).map((stadium) => ({
                 value: String(stadium.id),
-                label: stadium.name + " · " + stadium.city,
+                label: [stadium.name, stadium.city].filter(Boolean).join(" · "),
               })),
             ]}
           />

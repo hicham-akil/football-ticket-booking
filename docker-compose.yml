@@ -39,7 +39,8 @@ services:
     ports:
       - "127.0.0.1:8081:80"
     depends_on:
-      - mysql
+      mysql:
+        condition: service_healthy
   backend:
     build:
       context: ./backend
@@ -54,10 +55,9 @@ services:
       - ./backend/.env
 
     environment:
-      DB_URL: jdbc:mysql://mysql:3306/backend_db?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&rewriteBatchedStatements=true
+      DB_URL: jdbc:mysql://mysql:3306/${DB_NAME:-backend_db}?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&rewriteBatchedStatements=true
       DB_USERNAME: ${DB_USERNAME:-backend_user}
       DB_PASSWORD: ${DB_PASSWORD:-backend_pass}
-      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-default}
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: 6379
 
@@ -85,6 +85,8 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:
+        VITE_POWERBI_EMBED_ENDPOINT: ${VITE_POWERBI_EMBED_ENDPOINT:-}
     container_name: frontend
     restart: unless-stopped
 
@@ -92,7 +94,8 @@ services:
       - "5173:5173"
 
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
 
 volumes:
   mysql_data:

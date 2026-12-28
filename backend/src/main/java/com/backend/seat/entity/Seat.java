@@ -40,6 +40,14 @@ public class Seat {
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal price;
 
+    // The live offer may move, but the accepted price survives the entire hold.
+    @Column(name = "reserved_price", precision = 10, scale = 2)
+    private BigDecimal reservedPrice;
+
+    public BigDecimal acceptedPrice() {
+        return reservedPrice == null ? price : reservedPrice;
+    }
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private SeatStatus status;
@@ -59,7 +67,8 @@ public class Seat {
         this.lockExpiresAt = deadline;
     }
 
-    public void lock(User user, LocalDateTime expiresAt) {
+    public void lock(User user, LocalDateTime expiresAt, LocalDateTime now) {
+        if (isEffectivelyAvailable(now)) reservedPrice = price;
         this.pendingOrderId = null;
         this.status = SeatStatus.LOCKED;
         this.lockedBy = user;
@@ -67,6 +76,7 @@ public class Seat {
     }
 
     public void release() {
+        reservedPrice = null;
         this.pendingOrderId = null;
         this.status = SeatStatus.AVAILABLE;
         this.lockedBy = null;
