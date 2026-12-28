@@ -47,7 +47,10 @@ export const currentSession = () => session;
 
 export function saveSession(value, sameLogin = false, message = "") {
   if (value && !validSession(value)) throw new Error("Invalid session");
-  if (!sameLogin) generation++;
+  if (!sameLogin) {
+    generation++;
+    refreshPromise = null;
+  }
   session = value;
 
   try {
@@ -62,7 +65,7 @@ export function saveSession(value, sameLogin = false, message = "") {
 
 export const unwrap = (r) => (r.status === 204 ? null : r.data?.data);
 api.interceptors.request.use((c) => {
-  if (session?.accessToken) {
+  if (session?.accessToken && c.url !== "/auth/logout") {
     c.headers.Authorization = "Bearer " + session.accessToken;
     c._accountId = session.id;
     c._generation = generation;
@@ -112,7 +115,7 @@ api.interceptors.response.use(
           throw err;
         })
         .finally(() => {
-          refreshPromise = null;
+          if (generation === start) refreshPromise = null;
         });
     }
     await refreshPromise;

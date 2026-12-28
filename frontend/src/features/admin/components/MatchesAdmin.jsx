@@ -11,7 +11,7 @@ import { MatchTeams } from "../../../shared/ui/MatchTeams.jsx";
 import { useState } from "react";
 import { list } from "../../../shared/api/services.js";
 import { useData } from "../../../shared/hooks/useData.js";
-import { date, enumLabel } from "../../../shared/lib/formatters.js";
+import { date, kickoff, enumLabel } from "../../../shared/lib/formatters.js";
 import { Feedback, Status } from "../../../shared/ui/Status.jsx";
 import { useAction } from "../../../shared/hooks/useAction.js";
 import { useFlash } from "../../../shared/hooks/FlashContext.jsx";
@@ -200,7 +200,7 @@ export function MatchesAdmin() {
               <div className="grid gap-1">
                 <MatchTeams match={match} />
                 <p className="text-center text-legend text-muted-foreground">
-                  {date(match.kickoffAt)} · {match.stadiumName || "Stadium not set"}
+                  {kickoff(match.kickoffAt)} · {match.stadiumName || "Stadium not set"}
                 </p>
                 <p className="text-center text-meta">
                   {match.published

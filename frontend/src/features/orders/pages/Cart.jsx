@@ -1,3 +1,4 @@
+import { RecoverHolds } from "../components/RecoverHolds.jsx";
 import { CheckoutMatch } from "../components/CheckoutMatch.jsx";
 import { useSandboxPayments } from "../../../shared/hooks/paymentCapabilities.js";
 import { GuestCart } from "../components/GuestCart.jsx";
@@ -193,7 +194,10 @@ export function Cart() {
           </SummaryCard>
         </div>
       ) : (
-        <EmptyState>No active reservation.</EmptyState>
+        <>
+          <EmptyState>No active reservation.</EmptyState>
+          <RecoverHolds />
+        </>
       )}
       <ActionError action={action} />
       <div className="mt-6">

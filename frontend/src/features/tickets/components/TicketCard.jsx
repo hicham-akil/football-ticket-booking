@@ -1,3 +1,4 @@
+import { TicketExport } from "./TicketExport.jsx";
 import { Tag } from "lucide-react";
 import { Link, generatePath, useNavigate } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
@@ -7,7 +8,7 @@ import { MatchTeams } from "../../../shared/ui/MatchTeams.jsx";
 import { MY_TICKETS_ROUTE, TICKET_DETAILS_ROUTE } from "../../../app/routes/Routes.jsx";
 import { useAuth } from "../../auth/hooks/AuthContext.jsx";
 import { useNow } from "../../../shared/hooks/useNow.js";
-import { seatLabel, money, date } from "../../../shared/lib/formatters.js";
+import { seatLabel, money, kickoff } from "../../../shared/lib/formatters.js";
 import { qrOK } from "../../../shared/lib/rules.js";
 import { canResellTicket, validTicketId } from "../model/ticketResale.js";
 import { Button } from "../../../shared/ui/button.jsx";
@@ -30,7 +31,7 @@ export function TicketCard({ t, stale = false, detail = false }) {
         {user.firstName} {user.lastName}
       </p>
       <p className="text-legend text-muted-foreground">
-        {date(t.kickoffAt)}
+        {kickoff(t.kickoffAt)}
         {t.stadiumName && " · " + t.stadiumName}
       </p>
       <p className="text-legend text-muted-foreground">{seatLabel(t)}</p>
@@ -66,6 +67,7 @@ export function TicketCard({ t, stale = false, detail = false }) {
           The QR code is unavailable for this ticket status.
         </p>
       )}
+      {!stale && qrOK(t) && <TicketExport ticket={t} />}
       {resellable && (
         <Button
           className={detail ? "mt-1" : "mt-auto w-full"}

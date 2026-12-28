@@ -7,6 +7,7 @@ export function PaginationBar({ data, page, setPage, disabled = false }) {
     if (!disabled && data && page > 0 && page >= data.totalPages)
       setPage(Math.max(0, data.totalPages - 1));
   }, [data, page, setPage, disabled]);
+  if (page === 0 && !(data?.totalPages > 1 || data?.last === false)) return null;
   return (
     <nav
       aria-label="Pagination"

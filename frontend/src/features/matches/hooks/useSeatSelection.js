@@ -4,7 +4,8 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { CART_ROUTE } from "../../../app/routes/Routes.jsx";
 import { useAuth } from "../../auth/hooks/AuthContext.jsx";
 import { useBooking } from "../../orders/hooks/BookingContext.jsx";
-import { list } from "../../../shared/api/services.js";
+import { neighbors } from "../model/seatGuide.js";
+import { getPublic, list } from "../../../shared/api/services.js";
 import { useData } from "../../../shared/hooks/useData.js";
 import { useNow } from "../../../shared/hooks/useNow.js";
 import { useAction } from "../../../shared/hooks/useAction.js";
@@ -94,22 +95,18 @@ export function useSeatSelection(id) {
     guest ? "Review current seat availability and prices before reserving." : "",
   );
 
-  useEffect(() => {
-    if (!zones.data || zone == null || validZone) return;
-    request.current?.abort();
+  // A removed zone invalidates requests for its inventory as well as the picks.
+  useEffect(() => () => request.current?.abort(), [selectedZoneId]);
+
+  if (zones.data && zone != null && !validZone) {
     setPicks([]);
     setZone(null);
     setPage(0);
     setSelectionNotice("This zone is no longer available. Select another zone.");
-  }, [zones.data, zone, validZone]);
-
-  useEffect(() => () => request.current?.abort(), []);
-
-  useEffect(() => {
-    if (!seats.data || action.busy || selected.length === picked.length) return;
+  } else if (seats.data && !action.busy && selected.length !== picked.length) {
     setPicks(picks.filter((pick) => selected.some((seat) => seat.id === pick.id)));
     setSelectionNotice("Some seats are no longer available. Review your selection.");
-  }, [seats.data, action.busy, selected.length, picked.length]);
+  }
 
   const cap = match?.maxTicketsPerUser;
   const limit = Number.isInteger(cap) && cap > 0 ? Math.min(10, cap) : 10;
@@ -142,6 +139,41 @@ export function useSeatSelection(id) {
     if (result.outcome === "rejected") throw result.error;
 
     action.setError(reservationMessages[result.outcome]);
+  }
+  async function suggest(count) {
+    if (!open || held || action.busy || picks.length || count > limit || !seats.data)
+      return;
+    const controller = new AbortController();
+    request.current = controller;
+    const rows = [];
+    const pages = new Map();
+    // Read unfiltered pages in inventory order so a row may span two pages.
+    for (let index = 0; index < (seats.data.totalPages || 1); index++) {
+      const data =
+        index === page
+          ? seats.data
+          : await getPublic(seatsPath(id), {
+              params: { zoneId: selectedZoneId, page: index, size: 100 },
+              signal: controller.signal,
+            });
+      if (controller.signal.aborted) return;
+      for (const seat of list(data)) {
+        if (seat.zoneId !== selectedZoneId || seat.matchId !== Number(id)) continue;
+        rows.push(seat);
+        pages.set(seat.id, index);
+      }
+      const group = neighbors(rows, count);
+      if (group.length) {
+        setZone(selectedZoneId);
+        setPage(pages.get(group[0].id));
+        setPicks(group.map((s) => ({ id: s.id, page: pages.get(s.id) })));
+        setSelectionNotice("Consecutive seats selected. Review them before continuing.");
+        return;
+      }
+    }
+    setSelectionNotice(
+      "No consecutive seats found for this group. Try another stand or fewer seats.",
+    );
   }
   function changeZone(zoneId) {
     setZone(zoneId);
@@ -183,6 +215,7 @@ export function useSeatSelection(id) {
     held,
     reserve,
     changeZone,
+    suggest,
     toggleSeat,
   };
 }

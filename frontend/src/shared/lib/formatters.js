@@ -31,6 +31,20 @@ export function date(value) {
   return formatter.format(instant);
 }
 
+const zone = new Intl.DateTimeFormat("en-GB", { timeZoneName: "shortOffset" });
+export function kickoff(value) {
+  const instant = timestamp(value);
+  if (
+    !Number.isFinite(instant) ||
+    (String(value).length === 10 && typeof value === "string")
+  )
+    return date(value);
+  const offset = zone
+    .formatToParts(instant)
+    .find((part) => part.type === "timeZoneName").value;
+  return date(value) + " " + offset.replace("GMT", "UTC");
+}
+
 const labels = {
   ADMIN: "Administrator",
   MANAGEMENT: "Management",

@@ -11,6 +11,8 @@ export const ordersPath = (page, filter, payment) =>
 
 const orderPath = (id) => "/orders/" + id;
 
+export const getHolds = () => get("/orders/holds");
+
 export const getOrder = (id) => get(orderPath(id));
 
 export const orderByRequest = (key) =>

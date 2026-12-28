@@ -13,7 +13,9 @@ export function LogoutButton() {
       aria-label="Sign out"
       onClick={() =>
         logout()
-          .then(() => flash.info("Signed out."))
+          .then((confirmed) => {
+            if (confirmed) flash.info("Signed out.");
+          })
           .catch(() => {})
       }
     >
