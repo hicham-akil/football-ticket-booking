@@ -93,6 +93,7 @@ const account = (email, role = "SUPPORTER") => ({
   const loginGate = Promise.withResolvers();
   let logoutGate;
   const resaleRequests = [];
+  let capabilitiesGate;
   let sandbox = true,
     soldOut = false;
   let zonesRemoved = false;
@@ -215,7 +216,10 @@ const account = (email, role = "SUPPORTER") => ({
         assert.equal(body.password, "Updated123!");
         return ok(null);
       }
-      if (path === "/payments/capabilities") return ok({ sandbox });
+      if (path === "/payments/capabilities") {
+        if (capabilitiesGate) await capabilitiesGate.promise;
+        return ok({ sandbox });
+      }
       const empty = () => r.fulfill({ status: 204, body: "" });
       if (method === "POST" && ["/auth/login", "/auth/register"].includes(path)) {
         assert.equal(typeof body.password, "string");
@@ -776,9 +780,18 @@ const account = (email, role = "SUPPORTER") => ({
     await p.getByRole("heading", { name: "Next available matches" }).waitFor();
     await p.unroute(weekRequest);
 
-    // A failed attempt and a reload must keep the same history entry.
+    // The fixture can render before checkout capabilities arrive.
+    capabilitiesGate = Promise.withResolvers();
     await p.goto(root);
-    await p.getByRole("link", { name: "View match" }).waitFor();
+    const hero = p.locator("main header");
+    const viewMatch = { name: "View match", exact: true };
+    const catalogueMatch = p.locator("#catalogue article").getByRole("link", viewMatch);
+    await hero.getByRole("link", viewMatch).waitFor();
+    await catalogueMatch.waitFor();
+    assert.equal(await catalogueMatch.getAttribute("href"), "/matches/1");
+    capabilitiesGate.resolve();
+    capabilitiesGate = null;
+    await hero.getByRole("link", { name: "Reserve now", exact: true }).waitFor();
     await checkNavigation(null, "Matches");
     assert.equal(await p.locator("html").getAttribute("lang"), "en");
     const kickoff = await p.locator("#catalogue article p").first().textContent();
@@ -806,6 +819,7 @@ const account = (email, role = "SUPPORTER") => ({
     await checkNavigation(null, "Resale");
     await primary.getByRole("link", { name: "FootPass" }).click();
     await p.waitForURL(root);
+    // A failed attempt and a reload must keep the same history entry.
     const orders = root + "orders?page=2#past";
     await p.goto(orders);
     const pendingLogin = p.waitForRequest((req) => req.url().endsWith("/api/auth/login"));
@@ -1158,7 +1172,7 @@ const account = (email, role = "SUPPORTER") => ({
     await p.getByRole("link", { name: "Browse matches" }).click();
     await p.waitForURL(root + "matches");
     await p.goto(root);
-    await p.getByRole("link", { name: "View match" }).waitFor();
+    await catalogueMatch.waitFor();
     const layout = await p.evaluate(() => {
       const header = getComputedStyle(document.querySelector("header"));
       const cards = document.querySelector('[data-testid="information-strip"]');
@@ -1294,7 +1308,7 @@ const account = (email, role = "SUPPORTER") => ({
     await p.waitForURL(previousUrl, { timeout: 6500 });
     await p.goto(root + "login");
     await p.waitForURL(root + "matches");
-    await p.getByRole("link", { name: "View match" }).click();
+    await catalogueMatch.click();
     await p.waitForURL(root + "matches/1");
     await p.getByRole("button", { name: /Row A, seat 1/ }).click();
     await p.getByRole("button", { name: /Row A, seat 2/ }).click();
