@@ -20,6 +20,12 @@ export function LoginRegisterForm({ register, onAuthenticated, onSwitch }) {
     <>
       <form
         className="grid grid-cols-2 gap-2.5 [&>label]:m-0 [&_input]:h-touch"
+        onInvalid={(event) => {
+          // Native validation does not consistently focus the first invalid field.
+          // React bubbles an invalid event for every failing control.
+          if (event.target === event.currentTarget.querySelector(":invalid"))
+            event.target.focus();
+        }}
         onSubmit={(e) => {
           e.preventDefault();
           const data = Object.fromEntries(new FormData(e.currentTarget));

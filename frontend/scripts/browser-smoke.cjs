@@ -1065,7 +1065,18 @@ const account = (email, role = "SUPPORTER") => ({
       await p.getByLabel("Email", { exact: true }).fill("new@example.com");
       await p.getByLabel("Password", { exact: true }).fill("Example123!");
     }
+    // When several fields are invalid, focus must follow the form's reading order.
+    await phone.fill("+");
+    await submit.click();
+    assert.equal(
+      await p.getByLabel("First name").evaluate((el) => el === document.activeElement),
+      true,
+    );
     await fillRegistration();
+    await phone.fill("+1");
+    await p.getByLabel("Password", { exact: true }).press("Enter");
+    assert.equal(await phone.evaluate((el) => el === document.activeElement), true);
+    assert.equal(registrations.length, 0);
     for (const value of [
       "+212612345678",
       "+212712345678",
