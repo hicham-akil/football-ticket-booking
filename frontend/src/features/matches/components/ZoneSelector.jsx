@@ -51,6 +51,7 @@ export function ZoneSelector({
               />
               <span className="text-legend text-ink-soft">
                 {stand.availableSeats} open
+                {stand.totalSeats != null && " of " + stand.totalSeats}
               </span>
             </Button>
           );

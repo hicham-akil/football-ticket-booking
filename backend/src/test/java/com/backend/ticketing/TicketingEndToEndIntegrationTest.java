@@ -200,6 +200,9 @@ class TicketingEndToEndIntegrationTest {
         SeatLockResponse lockResp = seatService.lockSeats(
                 match.getId(), sellerUser.getId(), new SeatLockRequest(List.of(seat1, seat2)));
         assertThat(lockResp.seats()).hasSize(2);
+        assertThat(seatService.recoverable(sellerUser.getId())).singleElement()
+                .satisfies(hold -> assertThat(hold.seats()).hasSize(2));
+        assertThat(seatService.recoverable(buyerUser.getId())).isEmpty();
 
         // Another user cannot lock already-locked seat
         assertThatThrownBy(() -> seatService.lockSeats(
@@ -219,6 +222,7 @@ class TicketingEndToEndIntegrationTest {
         OrderResponse pending = orderService.createOrder(
                 sellerUser.getId(), new CreateOrderRequest(match.getId(), List.of(seat1, seat2)));
         assertThat(pending.status()).isEqualTo(OrderStatus.PENDING);
+        assertThat(seatService.recoverable(sellerUser.getId())).isEmpty();
         assertThat(pending.totalAmount()).isEqualByComparingTo("600.00");
 
         OrderResponse declined = orderService.pay(

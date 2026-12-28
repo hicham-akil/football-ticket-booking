@@ -5,7 +5,7 @@ import { Link, useLocation, generatePath, useSearchParams } from "react-router-d
 import { upcomingWeek, weekFixtures } from "../model/upcomingWeek.js";
 import { MATCHES_ROUTE, MATCH_DETAILS_ROUTE } from "../../../app/routes/Routes.jsx";
 import { filterQuery } from "../../../shared/lib/filters.js";
-import { date, money } from "../../../shared/lib/formatters.js";
+import { kickoff, money } from "../../../shared/lib/formatters.js";
 import { primaryBookingOpen, timestamp } from "../../../shared/lib/rules.js";
 import { list } from "../../../shared/api/services.js";
 import { useData } from "../../../shared/hooks/useData.js";
@@ -44,7 +44,7 @@ function DiscoveryHero({ match, loading, weekly }) {
           </span>
           <MatchTeams match={match} />
           <p className="text-meta text-on-dark">
-            {date(match.kickoffAt)} · {match.stadiumName}
+            {kickoff(match.kickoffAt)} · {match.stadiumName}
             {match.fromPrice != null && <> · From {money(match.fromPrice)}</>}
           </p>
           <Link

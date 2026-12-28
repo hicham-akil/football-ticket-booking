@@ -23,7 +23,7 @@ import { Card } from "../../../shared/ui/card.jsx";
 import { StatusBadge } from "../../../shared/ui/badge.jsx";
 import { SummaryCard } from "../../../shared/ui/SummaryCard.jsx";
 import { TeamCrest } from "../../../shared/ui/TeamCrest.jsx";
-import { date, money } from "../../../shared/lib/formatters.js";
+import { kickoff, money } from "../../../shared/lib/formatters.js";
 import { paymentReference } from "../../../shared/lib/rules.js";
 import { resaleState } from "../model/resaleState.js";
 import {
@@ -137,7 +137,7 @@ export function ResalePurchase({ id }) {
                   <CalendarDays size={13} aria-hidden="true" />
                   Kickoff
                 </dt>
-                <dd className="text-meta font-semibold">{date(v.kickoffAt)}</dd>
+                <dd className="text-meta font-semibold">{kickoff(v.kickoffAt)}</dd>
               </div>
               <div className="grid gap-1 p-3">
                 <dt className="flex items-center gap-1.5 text-legend text-muted-foreground">

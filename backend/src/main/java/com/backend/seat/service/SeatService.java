@@ -48,6 +48,18 @@ public class SeatService {
     private final SeatMapper seatMapper;
     private final Clock clock;
 
+    // Separate simultaneous holds in different stands. Never extend a deadline on read.
+    public java.util.List<SeatLockResponse> recoverable(Integer buyer) {
+        record Hold(Integer match, Integer zone, LocalDateTime expiry) {}
+        var now = LocalDateTime.now(clock);
+        var groups = seatRepository.recoverable(buyer, now).stream().collect(java.util.stream.Collectors.groupingBy(
+                seat -> new Hold(seat.getMatch().getId(), seat.getZone().getId(), seat.getLockExpiresAt()),
+                java.util.LinkedHashMap::new, java.util.stream.Collectors.toList()));
+        return groups.entrySet().stream().map(group -> new SeatLockResponse(
+                group.getKey().match(), group.getKey().expiry(),
+                group.getValue().stream().map(seat -> seatMapper.toResponse(seat, now)).toList())).toList();
+    }
+
     public PagedResponse<SeatResponse> getMatchSeats(Integer matchId,
                                                      Integer zoneId,
                                                      SeatStatus status,

@@ -1,6 +1,6 @@
 import { useConfirmation } from "../../../shared/ui/modal.jsx";
 import { useState } from "react";
-import { date, matchName, money } from "../../../shared/lib/formatters.js";
+import { kickoff, matchName, money } from "../../../shared/lib/formatters.js";
 import { before } from "../../../shared/lib/rules.js";
 import { Button } from "../../../shared/ui/button.jsx";
 import { Feedback } from "../../../shared/ui/Status.jsx";
@@ -144,7 +144,9 @@ export function BulkPublish({ matches, action, onDone }) {
               <span className="grid min-w-0 gap-1 wrap-anywhere">
                 <strong>{matchName(match)}</strong>
                 <span>
-                  {[date(match.kickoffAt), match.stadiumName].filter(Boolean).join(" · ")}
+                  {[kickoff(match.kickoffAt), match.stadiumName]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </span>
                 {template ? (
                   <>

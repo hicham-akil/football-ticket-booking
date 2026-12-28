@@ -1,7 +1,7 @@
 import { CalendarDays, MapPin } from "lucide-react";
 import { Link, generatePath } from "react-router-dom";
 import { MATCH_DETAILS_ROUTE } from "../../../app/routes/Routes.jsx";
-import { date, enumLabel, money } from "../../../shared/lib/formatters.js";
+import { kickoff, enumLabel, money } from "../../../shared/lib/formatters.js";
 import { MatchTeams } from "../../../shared/ui/MatchTeams.jsx";
 import { bookingOpen, primaryBookingOpen } from "../../../shared/lib/rules.js";
 import { buttonVariants } from "../../../shared/ui/button.jsx";
@@ -19,7 +19,7 @@ export function FixtureRow({ match, featured }) {
       <div>
         <p className="flex items-start gap-2 font-semibold">
           <CalendarDays size={16} className="shrink-0" />
-          {date(match.kickoffAt)}
+          {kickoff(match.kickoffAt)}
         </p>
         <span className="ml-6 text-ink-soft">{match.competitionName}</span>
       </div>

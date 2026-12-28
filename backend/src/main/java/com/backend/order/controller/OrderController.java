@@ -23,6 +23,13 @@ import org.springframework.web.bind.annotation.*;
 public class OrderController {
 
     private final OrderService orderService;
+    private final com.backend.seat.service.SeatService seats;
+
+    @GetMapping("/holds")
+    public ApiResponse<java.util.List<com.backend.seat.dto.seat.SeatLockResponse>> holds(
+            @AuthenticationPrincipal AuthenticatedUser user) {
+        return ApiResponse.of("Your active seat holds", seats.recoverable(user.id()));
+    }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)

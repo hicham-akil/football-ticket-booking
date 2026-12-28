@@ -1,7 +1,7 @@
 import { Card } from "../../../shared/ui/card.jsx";
 import { StatusBadge } from "../../../shared/ui/badge.jsx";
 import { TeamCrest } from "../../../shared/ui/TeamCrest.jsx";
-import { money, date, seatLabel } from "../../../shared/lib/formatters.js";
+import { money, date, kickoff, seatLabel } from "../../../shared/lib/formatters.js";
 import { remaining, orderExpiry } from "../../../shared/lib/rules.js";
 import { Button } from "../../../shared/ui/button.jsx";
 import { canCancel, displayStatus } from "../model/orderSafety.js";
@@ -49,7 +49,7 @@ export function OrderCard({ order, now, busy, onResume, onCancel, onCheck }) {
       <div className="grid gap-0.5 text-legend text-muted-foreground">
         <span>Order #{order.id}</span>
         <span>Ordered {date(order.orderedAt)}</span>
-        <span>Kickoff {date(order.kickoffAt)}</span>
+        <span>Kickoff {kickoff(order.kickoffAt)}</span>
         {seats && <span>{seats}</span>}
       </div>
 

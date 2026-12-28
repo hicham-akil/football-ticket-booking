@@ -1,3 +1,4 @@
+import { sections } from "../model/seatGuide.js";
 const colors = ["red", "yellow", "blue", "purple", "teal", "orange"];
 export function zoneColor(index) {
   return "var(--color-zone-" + colors[index % colors.length] + ")";
@@ -25,7 +26,7 @@ export function Stadium({
   busy,
 }) {
   const count = stands.length;
-  const blocks = count ? Math.max(1, Math.round(24 / count)) : 0;
+  const layout = sections(stands);
   if (!count) return null;
   return (
     <svg
@@ -36,8 +37,7 @@ export function Stadium({
     >
       {stands.map(({ zoneId }, index) => {
         const active = zoneId === selectedZone;
-        const width = (2 * Math.PI) / count;
-        const angle = (index - 0.5) * width;
+        const { width, angle, blocks } = layout[index];
         return (
           <g
             key={zoneId}
@@ -53,6 +53,7 @@ export function Stadium({
             onMouseEnter={() => onHighlight(zoneId)}
             onClick={() => onChange(zoneId)}
           >
+            <title>{stands[index].zoneName}</title>
             {Array.from({ length: blocks }, (_, block) => {
               const from = angle + (width * block) / blocks;
               const to = angle + (width * (block + 1)) / blocks;

@@ -57,6 +57,7 @@ public class OrderService {
     private final TicketStore ticketStore;
     private final OrderMapper orderMapper;
     private final Clock clock;
+    private final org.springframework.context.ApplicationEventPublisher events;
     private final TicketAllowance allowance;
     private final PaymentAttempts attempts;
     private final PaymentMode paymentMode;
@@ -260,6 +261,8 @@ public class OrderService {
                 .toList();
         ticketStore.saveAll(tickets);
 
+        events.publishEvent(com.backend.order.service.BookingConfirmed.paid(
+                order.getUser().getEmail(), "Order #" + orderId, match, tickets.size(), order.getTotalAmount()));
         log.info("Order paid: id={}, ticketsIssued={}", orderId, tickets.size());
         return orderMapper.toResponse(
                 orderRepository.findWithDetailsById(orderId).orElse(order), items);

@@ -100,19 +100,17 @@ function Summary() {
 
 export default function DashboardKPI() {
   const { user } = useAuth();
-  const [config, setConfig] = useState(null),
-    [error, setError] = useState(""),
-    [loading, setLoading] = useState(true),
-    [attempt, retry] = useState(0);
+  const [attempt, retry] = useState(0);
+  const [result, setResult] = useState(null);
+  const requestKey = user?.id + ":" + attempt;
+  const report = result?.key === requestKey ? result : null;
+  const loading = Boolean(reportEndpoint && !report);
+  const config = report?.config;
+  const error = report?.error ?? "";
+
   useEffect(() => {
-    if (!reportEndpoint) {
-      setLoading(false);
-      return;
-    }
+    if (!reportEndpoint) return;
     let active = true;
-    setLoading(true);
-    setError("");
-    setConfig(null);
     getReport()
       .then((d) => {
         if (!active) return;
@@ -126,21 +124,20 @@ export default function DashboardKPI() {
           Date.parse(d.expiration) <= Date.now()
         )
           throw new Error("Invalid or expired Power BI configuration");
-        setConfig(d);
+        setResult({ key: requestKey, config: d });
       })
       .catch(() => {
         if (active)
-          setError(
-            "Report unavailable. Check the Power BI publication and server configuration.",
-          );
-      })
-      .finally(() => {
-        if (active) setLoading(false);
+          setResult({
+            key: requestKey,
+            error:
+              "Report unavailable. Check the Power BI publication and server configuration.",
+          });
       });
     return () => {
       active = false;
     };
-  }, [attempt, user?.id]);
+  }, [requestKey]);
   useEffect(() => {
     if (!config) return;
     const t = setTimeout(
@@ -194,7 +191,17 @@ export default function DashboardKPI() {
               },
             }}
             eventHandlers={
-              new Map([["error", () => setError("Power BI could not load. Try again.")]])
+              new Map([
+                [
+                  "error",
+                  () =>
+                    setResult((current) =>
+                      current?.key === requestKey
+                        ? { ...current, error: "Power BI could not load. Try again." }
+                        : current,
+                    ),
+                ],
+              ])
             }
           />
         )}

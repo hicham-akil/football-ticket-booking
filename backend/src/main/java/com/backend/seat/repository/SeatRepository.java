@@ -23,6 +23,16 @@ public interface SeatRepository extends JpaRepository<Seat, Integer> {
 
     boolean existsByZoneId(Integer zoneId);
 
+    @EntityGraph(attributePaths = {"zone", "match"})
+    @Query("""
+            SELECT s FROM Seat s WHERE s.lockedBy.id = :buyer AND s.status = 'LOCKED'
+              AND s.pendingOrderId IS NULL AND s.lockExpiresAt > :now
+              AND s.match.published = true AND s.match.kickoffAt > :now
+              AND s.match.status IN ('TIMED','SCHEDULED')
+            ORDER BY s.lockExpiresAt, s.id
+            """)
+    List<Seat> recoverable(@Param("buyer") Integer buyer, @Param("now") LocalDateTime now);
+
     long countByMatchId(Integer matchId);
 
     boolean existsByMatchIdAndStatusNot(Integer matchId, SeatStatus status);

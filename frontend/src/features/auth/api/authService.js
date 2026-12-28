@@ -17,19 +17,28 @@ async function authenticate(path, data) {
   return result;
 }
 export async function logout() {
-  const s = currentSession();
-  const start = sessionGeneration();
-  let message = "";
-
+  const session = currentSession();
+  if (!session) return;
+  // A reload must not restore this account while revocation is in flight.
+  saveSession(null);
+  const signedOut = sessionGeneration();
   try {
-    if (s)
-      await api.post("/auth/logout", null, {
-        headers: { "X-Refresh-Token": s.refreshToken },
-      });
+    await api.post("/auth/logout", null, {
+      headers: {
+        Authorization: "Bearer " + session.accessToken,
+        "X-Refresh-Token": session.refreshToken,
+      },
+      ...(window.fetch && { adapter: "fetch", fetchOptions: { keepalive: true } }),
+    });
+    return signedOut === sessionGeneration();
   } catch {
-    message = "Signed out locally. Server sign-out could not be confirmed.";
-  } finally {
-    if (start === sessionGeneration()) saveSession(null, false, message);
+    if (signedOut === sessionGeneration())
+      saveSession(
+        null,
+        true,
+        "Signed out locally. Server sign-out could not be confirmed.",
+      );
+    return false;
   }
 }
 export const requestReset = (email) => publicApi.post("/auth/forgot-password", { email });

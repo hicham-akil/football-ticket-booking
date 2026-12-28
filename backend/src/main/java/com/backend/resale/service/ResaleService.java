@@ -57,6 +57,7 @@ public class ResaleService {
     private final UserRepository userRepository;
     private final ResaleMapper resaleMapper;
     private final Clock clock;
+    private final org.springframework.context.ApplicationEventPublisher events;
     private final com.backend.order.service.PaymentMode paymentMode;
 
     public PagedResponse<PublicListing> getActiveListings(ResaleListingStatus status,
@@ -330,6 +331,8 @@ public class ResaleService {
         ticket.setStatus(TicketStatus.VALID);
         ticketStore.save(ticket);
 
+        events.publishEvent(com.backend.order.service.BookingConfirmed.paid(
+                listing.getBuyer().getEmail(), "Resale #" + listingId, match, 1, listing.getPrice()));
         log.info("Resale listing sold & ticket transferred: listingId={}, ticketId={}, buyerId={}",
                 listingId, ticket.getId(), buyerId);
         return resaleMapper.toResponse(

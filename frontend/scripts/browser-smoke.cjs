@@ -91,9 +91,11 @@ const account = (email, role = "SUPPORTER") => ({
   const registrations = [];
   let rejectedLogins = 0;
   const loginGate = Promise.withResolvers();
+  let logoutGate;
   const resaleRequests = [];
   let sandbox = true,
     soldOut = false;
+  let zonesRemoved = false;
   let pagedSeats = false;
   let failTickets = false;
   let ticketGate, profileGate;
@@ -241,6 +243,8 @@ const account = (email, role = "SUPPORTER") => ({
         return ok(account("test@example.com"));
       }
       if (path === "/auth/logout") {
+        assert.ok(req.headers().authorization.startsWith("Bearer fixture-access-"));
+        if (logoutGate) await logoutGate.promise;
         assert.ok(req.headers()["x-refresh-token"].startsWith("fixture-refresh-"));
         return empty();
       }
@@ -444,6 +448,7 @@ const account = (email, role = "SUPPORTER") => ({
       if (path === "/teams" && failTeamOptions) return r.abort("failed");
       if (path === "/teams" || path === "/competitions") return ok(pageOf([]));
       if (path === "/matches/1") return ok(match);
+      if (path === "/matches/1/zones" && zonesRemoved) return ok(pageOf([]));
       if (path === "/matches/1/zones")
         return ok(
           pageOf([
@@ -659,7 +664,11 @@ const account = (email, role = "SUPPORTER") => ({
 
     async function chooseFilter(trigger, value) {
       await trigger.click();
-      await p.locator('[role="option"][data-value="' + value + '"]').click();
+      const listId = await trigger.getAttribute("aria-controls");
+      assert.ok(listId, "The selected filter must control its own listbox");
+      await p
+        .locator('[id="' + listId + '"] [role="option"][data-value="' + value + '"]')
+        .click();
     }
     async function followNavigation(name) {
       await openNavigation();
@@ -775,8 +784,9 @@ const account = (email, role = "SUPPORTER") => ({
     const kickoff = await p.locator("#catalogue article p").first().textContent();
     assert.match(
       kickoff,
-      /^\d{1,2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept?|Oct|Nov|Dec) \d{4},? \d{2}:\d{2}$/,
+      /^\d{1,2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept?|Oct|Nov|Dec) \d{4},? \d{2}:\d{2} UTC(?:[+-]\d{1,2}(?::\d{2})?)?$/,
     );
+    assert.equal(await p.getByRole("navigation", { name: "Pagination" }).count(), 0);
     if (compact) {
       const matchesLink = primary.getByRole("link", { name: "Matches" });
       assert.equal(await matchesLink.isVisible(), false);
@@ -951,6 +961,18 @@ const account = (email, role = "SUPPORTER") => ({
     soldOut = false;
     pagedSeats = true;
     await p.reload();
+    await p.getByRole("button", { name: "Find 2 together" }).click();
+    await p
+      .getByTestId("selection-summary")
+      .getByText("2 seats", { exact: true })
+      .waitFor();
+    zonesRemoved = true;
+    await p.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await p.getByText("This zone is no longer available. Select another zone.").waitFor();
+    await p.getByTestId("selection-summary").getByText("0 seats").waitFor();
+    assert.equal(await p.getByText("Add to cart").count(), 0);
+    zonesRemoved = false;
+    await p.reload();
     await p.getByRole("button", { name: /Row A, seat 1/ }).click();
     await checkNavigation(null, "Matches");
     const zone = p.getByRole("button", { name: /North.*DH/, pressed: true });
@@ -1016,7 +1038,14 @@ const account = (email, role = "SUPPORTER") => ({
     checks = 0;
     locks = 0;
     order = null;
+    logoutGate = Promise.withResolvers();
+    const revoking = p.waitForRequest((req) => req.url().endsWith("/api/auth/logout"));
     await signOut.click();
+    await revoking;
+    assert.equal(
+      await p.evaluate(() => sessionStorage.getItem("footpass.session.v2")),
+      null,
+    );
     await p.evaluate(() => sessionStorage.removeItem("footpass.booking.11"));
     console.log(
       "PASS: login retry, history, role restrictions, safe redirects and fresh seats.",
@@ -1024,6 +1053,8 @@ const account = (email, role = "SUPPORTER") => ({
 
     await p.goto(root + "orders");
     await p.waitForURL(root + "login");
+    logoutGate.resolve();
+    logoutGate = null;
     await p.getByRole("link", { name: "Create an account" }).click();
     await p.getByLabel("First name").waitFor();
     const phone = p.getByLabel("Phone (optional)");
@@ -1295,6 +1326,36 @@ const account = (email, role = "SUPPORTER") => ({
     );
     await p.reload();
     await p.getByText("Seat hold remaining", { exact: false }).waitFor();
+    // Simulate a fresh tab with the same signed-in account but no cart snapshot.
+    const previous = await p.evaluate(() => {
+      const key = "footpass.booking.11";
+      const saved = JSON.parse(sessionStorage.getItem(key));
+      sessionStorage.removeItem(key);
+      return saved;
+    });
+    assert.equal(previous.matchId, 1);
+    let holdReads = 0;
+    await p.route("**/api/orders/holds", async (route) => {
+      assert.ok(route.request().headers().authorization);
+      holdReads++;
+      await route.fulfill({
+        json: {
+          data: [
+            {
+              matchId: previous.matchId,
+              lockExpiresAt: previous.expiresAt,
+              seats: previous.seats,
+            },
+          ],
+        },
+      });
+    });
+    await p.reload();
+    await p.getByRole("button", { name: "Find seats held in another tab" }).click();
+    await p.getByRole("button", { name: /Restore to cart for 200/ }).click();
+    await p.getByText("Seat hold remaining", { exact: false }).waitFor();
+    assert.equal(holdReads, 2);
+    assert.equal(locks, 3);
     await p.getByRole("button", { name: "Create order" }).click();
     const accept = p.getByRole("button", { name: "Simulate approved payment" });
     const verify = p.getByRole("button", { name: "Check order status" });
@@ -1386,6 +1447,16 @@ const account = (email, role = "SUPPORTER") => ({
     await p.waitForURL(root + "tickets/21");
     await p.locator('article [data-slot="ticket-qr"] svg').waitFor();
     await checkNavigation("SUPPORTER", "Tickets");
+    const download = p.waitForEvent("download");
+    await p.getByRole("button", { name: "Download PNG" }).click();
+    const pass = await download;
+    assert.equal(pass.suggestedFilename(), "FootPass-21.png");
+    assert.equal(await pass.failure(), null);
+    const ticketPng = require("node:fs").readFileSync(await pass.path());
+    assert.deepEqual(
+      [ticketPng.readUInt32BE(16), ticketPng.readUInt32BE(20)],
+      [2160, 960],
+    );
     tickets[0].pricePaid = 85;
     await p.evaluate(() => window.dispatchEvent(new Event("focus")));
     await p
@@ -1395,6 +1466,7 @@ const account = (email, role = "SUPPORTER") => ({
     tickets[0].status = "USED";
     await p.evaluate(() => window.dispatchEvent(new Event("focus")));
     await p.getByText(/QR code is unavailable/).waitFor();
+    assert.equal(await p.getByRole("button", { name: "Download PNG" }).count(), 0);
     tickets[0].status = "VALID";
     await p.evaluate(() => window.dispatchEvent(new Event("focus")));
     await p.locator('article [data-slot="ticket-qr"] svg').waitFor();

@@ -14,7 +14,7 @@ import {
   CART_ROUTE,
 } from "../../../app/routes/Routes.jsx";
 import { saveDraft } from "../../orders/model/guestCart.js";
-import { money, date, matchName } from "../../../shared/lib/formatters.js";
+import { money, kickoff, matchName } from "../../../shared/lib/formatters.js";
 import { Status } from "../../../shared/ui/Status.jsx";
 import { MatchTeams } from "../../../shared/ui/MatchTeams.jsx";
 import { ActionError } from "../../../shared/ui/ActionError.jsx";
@@ -85,12 +85,14 @@ function MatchScreen({ id }) {
     held,
     reserve,
     changeZone,
+    suggest,
     toggleSeat,
   } = useSeatSelection(id);
   const navigate = useNavigate();
   const [highlight, setHighlight] = useState(null);
   const flash = useFlash();
   const stands = list(zones.data);
+  const stand = stands.find((s) => s.zoneId === selectedZoneId);
   const [ask, confirmation] = useConfirmation();
   async function selectZone(zoneId) {
     if (action.busy || zoneId === selectedZoneId) return;
@@ -128,7 +130,7 @@ function MatchScreen({ id }) {
               <MatchTeams large match={match} />
             </h1>
             <p className="text-control text-ink-soft">
-              {date(match.kickoffAt)} · {match.stadiumName}
+              {kickoff(match.kickoffAt)} · {match.stadiumName}
             </p>
           </header>
           {auth.user && auth.user.role !== "SUPPORTER" ? (
@@ -195,8 +197,12 @@ function MatchScreen({ id }) {
                     onChange={selectZone}
                     busy={action.busy}
                   />
-                  {stands.length > 0 && (
-                    <p className="mt-2 text-legend text-ink-soft">Illustrative map</p>
+                  {stand && (
+                    <p className="mt-2 text-legend text-ink-soft">
+                      Illustrative map of {match.stadiumName || "the stadium"} -{" "}
+                      {stand?.zoneName} - {stand?.availableSeats} available at{" "}
+                      {money(stand?.price)}
+                    </p>
                   )}
                   <Status
                     state={seats}
@@ -204,6 +210,24 @@ function MatchScreen({ id }) {
                     subject="seats"
                     empty="No seats were found in this stand."
                   />
+                  {open && !held && !picked.length && seats.data && limit >= 2 && (
+                    <div className="mt-3 flex flex-wrap gap-2 items-center">
+                      <span className="text-meta">Consecutive seats</span>
+                      {Array.from(
+                        { length: Math.min(limit, stand?.availableSeats ?? 0) - 1 },
+                        (_, i) => i + 2,
+                      ).map((n) => (
+                        <Button
+                          key={n}
+                          variant="outline"
+                          disabled={action.busy}
+                          onClick={() => action.run(() => suggest(n))}
+                        >
+                          Find {n} together
+                        </Button>
+                      ))}
+                    </div>
+                  )}
                   <SeatGrid
                     available={available}
                     now={now}
@@ -225,7 +249,7 @@ function MatchScreen({ id }) {
                   <div>
                     <h2>{matchName(match)}</h2>
                     <p className="text-on-dark">
-                      {date(match.kickoffAt)} · {match.stadiumName}
+                      {kickoff(match.kickoffAt)} · {match.stadiumName}
                     </p>
                   </div>
                   {selected.length > 0 && (

@@ -34,6 +34,9 @@ export function useData(
   const previous = path && state?.key === key ? state : null;
 
   useEffect(() => {
+    // Read the exact snapshot that triggered the effect. Equivalent page arrays
+    // from a new render must not cancel an in-flight inventory request.
+    const [path, all, publicOnly, inventory] = JSON.parse(key);
     set((prev) => (path && prev?.key === key ? prev : null));
     if (!path) return;
 

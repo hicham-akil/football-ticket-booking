@@ -1,7 +1,7 @@
 import { Card } from "../../../shared/ui/card.jsx";
 import { StatusBadge } from "../../../shared/ui/badge.jsx";
 import { MatchTeams } from "../../../shared/ui/MatchTeams.jsx";
-import { seatLabel, money, date } from "../../../shared/lib/formatters.js";
+import { seatLabel, money, kickoff } from "../../../shared/lib/formatters.js";
 
 export function Listing({ v, children, status = v.status }) {
   return (
@@ -12,7 +12,7 @@ export function Listing({ v, children, status = v.status }) {
       <StatusBadge status={status} />
       <MatchTeams match={v} />
       <p className="text-legend text-muted-foreground">
-        {date(v.kickoffAt)} · {seatLabel(v)}
+        {kickoff(v.kickoffAt)} · {seatLabel(v)}
       </p>
       <strong className="text-price font-extrabold tracking-price tabular-nums">
         {money(v.price)}
