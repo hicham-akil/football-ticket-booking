@@ -2,7 +2,6 @@ package com.backend.match.mapper;
 
 import com.backend.match.dto.match.MatchResponse;
 import com.backend.match.entity.Match;
-import com.backend.match.enums.MatchStatus;
 import com.backend.seat.repository.SeatRepository.Inventory;
 import java.time.LocalDateTime;
 import org.springframework.stereotype.Component;
@@ -11,7 +10,7 @@ import org.springframework.stereotype.Component;
 public class MatchMapper {
 
     public MatchResponse toResponse(Match match, Inventory inventory, LocalDateTime now, boolean hasZones) {
-        boolean scheduled = match.getStatus() == MatchStatus.SCHEDULED || match.getStatus() == MatchStatus.TIMED;
+        boolean scheduled = match.getStatus().allowsBooking();
         String publication = match.isPublished() ? "PUBLISHED"
                 : !scheduled ? "INVALID_STATUS"
                 : !match.getKickoffAt().isAfter(now.plusHours(3)) ? "CLOSED"

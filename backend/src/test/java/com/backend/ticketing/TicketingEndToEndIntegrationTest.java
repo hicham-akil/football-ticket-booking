@@ -252,7 +252,7 @@ class TicketingEndToEndIntegrationTest {
         assertThat(originalQr).isNotBlank().isNotEqualTo(ticketToScan.qrToken());
         var withdrawn = resaleService.createListing(sellerUser.getId(),
                 new CreateResaleListingRequest(ticketToScan.id(), BigDecimal.TEN));
-        assertThat(ticketService.validateQr(new QrValidationRequest(ticketToScan.qrToken())).valid()).isFalse();
+        assertThat(ticketService.validateQr(new QrValidationRequest(ticketToScan.qrToken(), match.getId())).valid()).isFalse();
         assertThat(resaleService.withdrawListing(withdrawn.id(), sellerAuth).status())
                 .isEqualTo(ResaleListingStatus.WITHDRAWN);
         assertThat(ticketService.getMyTickets(sellerUser.getId(), null, null, PageRequest.of(0,10)).content())
@@ -295,7 +295,7 @@ class TicketingEndToEndIntegrationTest {
                 new SeatLockRequest(List.of(seat3)))).isInstanceOf(ResponseStatusException.class);
 
         // Old QR token is rejected with resale message
-        QrValidationResponse oldQrCheck = ticketService.validateQr(new QrValidationRequest(originalQr));
+        QrValidationResponse oldQrCheck = ticketService.validateQr(new QrValidationRequest(originalQr, match.getId()));
         assertThat(oldQrCheck.valid()).isFalse();
         assertThat(oldQrCheck.message()).contains("resale");
 
@@ -313,12 +313,16 @@ class TicketingEndToEndIntegrationTest {
         String newQr = buyerTickets.getFirst().qrToken();
         assertThat(newQr).isNotEqualTo(originalQr);
 
-        QrValidationResponse validScan = ticketService.validateQr(new QrValidationRequest(newQr));
+        assertThat(ticketService.validateQr(new QrValidationRequest(newQr, match.getId())).message())
+                .isEqualTo("Admission has not opened yet");
+        jdbc.update("UPDATE matches SET kickoff_at = ? WHERE id = ?",
+                LocalDateTime.now(java.time.ZoneOffset.UTC).plusMinutes(45), match.getId());
+        QrValidationResponse validScan = ticketService.validateQr(new QrValidationRequest(newQr, match.getId()));
         assertThat(validScan.valid()).isTrue();
         assertThat(validScan.status()).isEqualTo(TicketStatus.USED);
 
         // Second scan of USED ticket fails
-        QrValidationResponse secondScan = ticketService.validateQr(new QrValidationRequest(newQr));
+        QrValidationResponse secondScan = ticketService.validateQr(new QrValidationRequest(newQr, match.getId()));
         assertThat(secondScan.valid()).isFalse();
 
         seatService.unlockSeats(match.getId(), sellerUser.getId(), new SeatLockRequest(List.of(seats.get(3).id())));
@@ -335,7 +339,7 @@ class TicketingEndToEndIntegrationTest {
         var cancelledQr = ticketService.getMyTickets(buyerUser.getId(), null, null, PageRequest.of(0,10))
                 .content().stream().filter(ticket -> ticket.orderId().equals(order3.id())).findFirst().orElseThrow().qrToken();
         OrderResponse refunded = orderService.cancel(order3.id(), buyerAuth);
-        assertThat(ticketService.validateQr(new QrValidationRequest(cancelledQr)).valid()).isFalse();
+        assertThat(ticketService.validateQr(new QrValidationRequest(cancelledQr, match.getId())).valid()).isFalse();
         assertThat(refunded.status()).isEqualTo(OrderStatus.CANCELLED);
         assertThat(refunded.paymentStatus()).isEqualTo(PaymentStatus.REFUNDED);
 

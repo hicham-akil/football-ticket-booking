@@ -55,6 +55,7 @@ public class FootballDataSyncService {
     private final StringRedisTemplate redisTemplate;
     private final Clock clock;
     private final org.springframework.context.ApplicationEventPublisher events;
+    private final com.backend.match.service.match.MatchLifecycle lifecycle;
 
     private final AtomicBoolean syncRunning = new AtomicBoolean(false);
 
@@ -128,11 +129,12 @@ public class FootballDataSyncService {
 
                     FootballDataMatchesResponse matchesResp = client.fetchMatches(code, properties.season());
                     if (matchesResp != null && matchesResp.matches() != null) {
-                        int[] counts = transactionTemplate.execute(
-                                status -> upsertMatches(competition, matchesResp.matches()));
-                        if (counts != null) {
-                            matchesUpserted += counts[0];
-                            matchesSkipped += counts[1];
+                        // Do not retain one fixture's locks while waiting for another.
+                        for (var fixture : matchesResp.matches()) {
+                            boolean changed = Boolean.TRUE.equals(transactionTemplate.execute(
+                                    status -> upsertMatch(competition, fixture)));
+                            if (changed) matchesUpserted++;
+                            else matchesSkipped++;
                         }
                     }
 
@@ -209,67 +211,52 @@ public class FootballDataSyncService {
                         Stadium.create(normalizedVenue, null, normalizedCountry)));
     }
 
-    private int[] upsertMatches(Competition competition, List<ApiMatch> apiMatches) {
-        int upserted = 0;
-        int skipped = 0;
+    private boolean upsertMatch(Competition competition, ApiMatch fixture) {
+        if (fixture == null || fixture.id() == null) return false;
+        MatchStatus status = parseStatus(fixture.status());
+        if (status == null) return false;
 
-        for (ApiMatch apiMatch : apiMatches) {
-            if (apiMatch.id() == null || apiMatch.utcDate() == null
-                    || apiMatch.homeTeam() == null || apiMatch.awayTeam() == null
-                    || apiMatch.homeTeam().id() == null || apiMatch.awayTeam().id() == null
-                    || apiMatch.homeTeam().id().equals(apiMatch.awayTeam().id())) {
-                skipped++;
-                continue;
+        LocalDateTime updated = toUtcLocalDateTime(fixture.lastUpdated());
+        Match match = matchRepository.findLockedByApiId(fixture.id()).orElse(null);
+        if (match != null) {
+            if (match.getStatus() == MatchStatus.CANCELLED) return false;
+            var previous = match.getApiLastUpdated();
+            if (previous != null && (updated == null || !updated.isAfter(previous))) return false;
+
+            // A provider can withdraw a fixture without supplying a new kickoff or lineup.
+            if (status == MatchStatus.CANCELLED || status == MatchStatus.POSTPONED || status == MatchStatus.SUSPENDED) {
+                if (fixture.utcDate() != null && status != MatchStatus.CANCELLED)
+                    match.setKickoffAt(toUtcLocalDateTime(fixture.utcDate()));
+                lifecycle.transition(match, status);
+                match.setApiLastUpdated(updated);
+                return true;
             }
-
-            Team homeTeam = teamRepository.findByApiId(apiMatch.homeTeam().id()).orElse(null);
-            Team awayTeam = teamRepository.findByApiId(apiMatch.awayTeam().id()).orElse(null);
-            if (homeTeam == null || awayTeam == null) {
-                skipped++;
-                continue;
-            }
-
-            LocalDateTime kickoffAt = toUtcLocalDateTime(apiMatch.utcDate());
-            LocalDateTime apiLastUpdated = toUtcLocalDateTime(apiMatch.lastUpdated());
-            MatchStatus status = parseStatus(apiMatch.status());
-
-            Match existing = matchRepository.findByApiId(apiMatch.id()).orElse(null);
-            if (existing != null) {
-                if (apiLastUpdated != null && apiLastUpdated.equals(existing.getApiLastUpdated())) {
-                    skipped++;
-                    continue;
-                }
-                existing.setCompetition(competition);
-                existing.setSeason(properties.season());
-                existing.setMatchday(apiMatch.matchday());
-                existing.setHomeTeam(homeTeam);
-                existing.setAwayTeam(awayTeam);
-                if (existing.getStadium() == null && homeTeam.getStadium() != null) {
-                    existing.setStadium(homeTeam.getStadium());
-                }
-                existing.setKickoffAt(kickoffAt);
-                existing.setStatus(status);
-                existing.setApiLastUpdated(apiLastUpdated);
-                matchRepository.save(existing);
-            } else {
-                Match created = Match.create(
-                        apiMatch.id(),
-                        competition,
-                        properties.season(),
-                        apiMatch.matchday(),
-                        homeTeam,
-                        awayTeam,
-                        homeTeam.getStadium(),
-                        kickoffAt,
-                        status,
-                        apiLastUpdated
-                );
-                matchRepository.save(created);
-            }
-            upserted++;
         }
+        if (fixture.utcDate() == null || fixture.homeTeam() == null || fixture.awayTeam() == null
+                || fixture.homeTeam().id() == null || fixture.awayTeam().id() == null
+                || fixture.homeTeam().id().equals(fixture.awayTeam().id())) return false;
 
-        return new int[]{upserted, skipped};
+        Team home = teamRepository.findByApiId(fixture.homeTeam().id()).orElse(null);
+        Team away = teamRepository.findByApiId(fixture.awayTeam().id()).orElse(null);
+        if (home == null || away == null) return false;
+
+        LocalDateTime kickoff = toUtcLocalDateTime(fixture.utcDate());
+        if (match == null) {
+            matchRepository.save(Match.create(fixture.id(), competition, properties.season(), fixture.matchday(),
+                    home, away, home.getStadium(), kickoff, status, updated));
+        } else {
+            match.setCompetition(competition);
+            match.setSeason(properties.season());
+            match.setMatchday(fixture.matchday());
+            match.setHomeTeam(home);
+            match.setAwayTeam(away);
+            if (match.getStadium() == null) match.setStadium(home.getStadium());
+            match.setKickoffAt(kickoff);
+            lifecycle.transition(match, status);
+            match.setApiLastUpdated(updated);
+            matchRepository.save(match);
+        }
+        return true;
     }
 
     private void evictCaches() {
@@ -310,12 +297,12 @@ public class FootballDataSyncService {
 
     private MatchStatus parseStatus(String rawStatus) {
         if (rawStatus == null || rawStatus.isBlank()) {
-            return MatchStatus.SCHEDULED;
+            return null;
         }
         try {
-            return MatchStatus.valueOf(rawStatus.trim().toUpperCase());
+            return MatchStatus.valueOf(rawStatus.trim().toUpperCase(java.util.Locale.ROOT));
         } catch (IllegalArgumentException ex) {
-            return MatchStatus.SCHEDULED;
+            return null;
         }
     }
 

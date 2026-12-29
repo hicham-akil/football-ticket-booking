@@ -26,7 +26,17 @@ export function ResaleOrders({ user, now }) {
         {list(purchases.data ?? purchases.stale).map((row) => {
           const { purchased, canPay } = resaleState(row, row.id, user, now);
           return (
-            <Listing key={row.id} v={row} status={purchased ? "PAID" : row.status}>
+            <Listing
+              key={row.id}
+              v={row}
+              status={
+                row.paymentStatus === "REFUNDED"
+                  ? "REFUNDED"
+                  : purchased
+                    ? "PAID"
+                    : row.status
+              }
+            >
               {purchases.data && canPay && (
                 <Link
                   className={buttonVariants()}

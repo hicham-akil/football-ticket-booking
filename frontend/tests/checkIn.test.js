@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { checkInOutcome } from "../src/features/admin/model/checkIn.js";
 
 test("USED means success only for a newly accepted check-in", () => {
-  const first = checkInOutcome({ valid: true, status: "USED" });
+  const first = checkInOutcome({ valid: true, status: "USED", matchId: 1 }, 1);
   assert.equal(first.accepted, true);
   assert.match(first.message, /now marked as used/);
   const repeat = checkInOutcome({ valid: false, status: "USED" });
@@ -43,5 +43,31 @@ test("missing or contradictory responses cannot confirm entry", () => {
     const outcome = checkInOutcome(result);
     assert.equal(outcome.title, "Check-in not confirmed");
     assert.match(outcome.message, /before trying again/);
+  }
+});
+
+test("admission is never confirmed for another match or an unbound success", () => {
+  const accepted = { valid: true, status: "USED", matchId: 11 };
+  assert.equal(checkInOutcome(accepted, 11).accepted, true);
+  assert.equal(checkInOutcome(accepted).title, "Check-in not confirmed");
+  assert.equal(checkInOutcome(accepted, 22).title, "Check-in not confirmed");
+  assert.equal(
+    checkInOutcome({ ...accepted, matchId: null }, 11).title,
+    "Check-in not confirmed",
+  );
+});
+
+test("staff see the exact admission refusal and never receive permission to enter", () => {
+  for (const message of [
+    "Ticket is for a different match",
+    "Admission has not opened yet",
+    "Admission window has closed",
+    "Match is not open for admission",
+    "Match not found",
+  ]) {
+    const result = checkInOutcome({ valid: false, message, status: "VALID" }, 11);
+    assert.equal(result.title, "Check-in refused");
+    assert.equal(result.message, "Do not admit. " + message + ".");
+    assert.ok(!result.accepted);
   }
 });

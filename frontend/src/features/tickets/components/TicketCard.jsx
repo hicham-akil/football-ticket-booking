@@ -38,6 +38,11 @@ export function TicketCard({ t, stale = false, detail = false }) {
       <strong className="mt-1 text-price font-extrabold tracking-price tabular-nums">
         {money(t.pricePaid ?? t.originalPrice)}
       </strong>
+      {t.refundAmount != null && (
+        <p className="text-meta text-success">
+          Simulated refund: {money(t.refundAmount)}
+        </p>
+      )}
       {validTicketId(t.id) && (
         <Link
           className="text-meta font-semibold text-ink hover:text-brand"

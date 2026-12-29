@@ -73,6 +73,10 @@ public interface SeatRepository extends JpaRepository<Seat, Integer> {
                                         @Param("matchId") Integer matchId,
                                         @Param("now") LocalDateTime now);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select s from Seat s where s.match.id = :id and s.status <> 'AVAILABLE' order by s.id")
+    List<Seat> lockAllocated(Integer id);
+
     @Modifying
     @Query("UPDATE Seat s SET s.status = 'AVAILABLE', s.lockedBy = null, s.lockExpiresAt = null, s.pendingOrderId = null, s.reservedPrice = null WHERE s.status = 'LOCKED' AND s.lockExpiresAt <= :now")
     int releaseExpiredLocks(@Param("now") LocalDateTime now);

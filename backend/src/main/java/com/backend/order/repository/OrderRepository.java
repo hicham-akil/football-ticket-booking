@@ -40,11 +40,16 @@ public interface OrderRepository extends JpaRepository<Order, Integer> {
     Optional<Order> findWithDetailsById(Integer id);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @EntityGraph(attributePaths = {"user", "match"})
     @Query("SELECT o FROM Order o WHERE o.id = :id")
     Optional<Order> findByIdForUpdate(@Param("id") Integer id);
 
     Optional<Order> findByUserIdAndRequestKey(Integer userId, String requestKey);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select o from Order o where o.match.id = :id and o.status in ('PENDING','PAID') order by o.id")
+    List<Order> lockOpenByMatch(Integer id);
+
+    boolean existsByMatchId(Integer matchId);
 
     Optional<Order> findByPaymentReference(String paymentReference);
 

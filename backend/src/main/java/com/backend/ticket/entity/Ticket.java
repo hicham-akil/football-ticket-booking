@@ -58,6 +58,20 @@ public class Ticket {
     @Column(name = "updated_at", insertable = false, updatable = false)
     private LocalDateTime updatedAt;
 
+    @Column(name = "refund_amount", precision = 10, scale = 2)
+    private BigDecimal refundAmount;
+
+    @Column(name = "refunded_at")
+    private LocalDateTime refundedAt;
+
+    public void cancelAndRefund(LocalDateTime now) {
+        if (status != TicketStatus.VALID && status != TicketStatus.FOR_SALE)
+            throw new IllegalStateException("Only an unused ticket can be refunded");
+        status = TicketStatus.CANCELLED;
+        refundAmount = pricePaid;
+        refundedAt = now;
+    }
+
     public static Ticket create(Order order, Seat seat, User owner, BigDecimal originalPrice, String qrToken) {
         Ticket ticket = new Ticket();
         ticket.order = order;

@@ -1,6 +1,12 @@
 // Both a successful check-in and a repeat scan return USED.
-export function checkInOutcome(result) {
-  if (result?.valid === true && result.status === "USED") {
+export function checkInOutcome(result, matchId) {
+  if (
+    result?.valid === true &&
+    result.status === "USED" &&
+    Number.isSafeInteger(matchId) &&
+    matchId > 0 &&
+    result.matchId === matchId
+  ) {
     return {
       accepted: true,
       title: "Valid ticket — check-in successful",
@@ -13,6 +19,18 @@ export function checkInOutcome(result) {
       message: "Do not admit yet. Check the ticket status before trying again.",
     };
   }
+  const refusal = [
+    "Ticket is for a different match",
+    "Admission has not opened yet",
+    "Admission window has closed",
+    "Match is not open for admission",
+    "Match not found",
+  ];
+  if (refusal.includes(result.message))
+    return {
+      title: "Check-in refused",
+      message: "Do not admit. " + result.message + ".",
+    };
   if (result.status === "USED") {
     return {
       title: "Already checked in",

@@ -45,6 +45,11 @@ export function OrderCard({ order, now, busy, onResume, onCancel, onCheck }) {
       <strong className="text-price font-extrabold tracking-price tabular-nums">
         {money(order.totalAmount)}
       </strong>
+      {order.refundAmount != null && (
+        <p className="text-meta text-success">
+          Simulated refund: {money(order.refundAmount)}
+        </p>
+      )}
 
       <div className="grid gap-0.5 text-legend text-muted-foreground">
         <span>Order #{order.id}</span>

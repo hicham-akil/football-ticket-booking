@@ -83,9 +83,12 @@ public interface ResaleListingRepository extends JpaRepository<ResaleListing, In
                                 @Param("now") LocalDateTime now);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @EntityGraph(attributePaths = {"ticket", "ticket.seat", "ticket.seat.match", "seller", "buyer"})
     @Query("SELECT r FROM ResaleListing r WHERE r.id = :id")
     Optional<ResaleListing> findByIdForUpdate(@Param("id") Integer id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from ResaleListing r where r.ticket.order.match.id = :id and r.status <> 'WITHDRAWN' order by r.id")
+    java.util.List<ResaleListing> lockForCancellation(Integer id);
 
     Optional<ResaleListing> findByPaymentReference(String paymentReference);
 

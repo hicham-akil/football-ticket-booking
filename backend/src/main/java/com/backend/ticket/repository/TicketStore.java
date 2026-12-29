@@ -53,9 +53,6 @@ public class TicketStore {
     public Optional<Ticket> findByIdForUpdate(Integer id) {
         List<Ticket> results = em.createQuery("""
                         SELECT t FROM Ticket t
-                        JOIN FETCH t.owner
-                        JOIN FETCH t.seat s
-                        JOIN FETCH s.match
                         WHERE t.id = :id
                         """, Ticket.class)
                 .setParameter("id", id)
@@ -67,13 +64,6 @@ public class TicketStore {
     public Optional<Ticket> findByQrTokenForUpdate(String qrToken) {
         List<Ticket> results = em.createQuery("""
                         SELECT t FROM Ticket t
-                        JOIN FETCH t.owner
-                        JOIN FETCH t.seat s
-                        JOIN FETCH s.zone
-                        JOIN FETCH s.match m
-                        JOIN FETCH m.homeTeam
-                        JOIN FETCH m.awayTeam
-                        JOIN FETCH m.competition
                         WHERE t.qrToken = :qrToken
                         """, Ticket.class)
                 .setParameter("qrToken", qrToken)
@@ -123,6 +113,14 @@ public class TicketStore {
                 .getResultList();
 
         return new PageImpl<>(content, pageable, total);
+    }
+
+    public List<Ticket> lockForCancellation(Integer matchId) {
+        return em.createQuery("""
+                select t from Ticket t where t.order.match.id = :id and t.status <> 'CANCELLED'
+                order by t.id
+                """, Ticket.class).setParameter("id", matchId)
+                .setLockMode(LockModeType.PESSIMISTIC_WRITE).getResultList();
     }
 
     public List<Ticket> lockByOrderId(Integer orderId) {

@@ -4,7 +4,6 @@ import com.backend.common.ListSort;
 
 import com.backend.common.response.PagedResponse;
 import com.backend.match.entity.Match;
-import com.backend.match.enums.MatchStatus;
 import com.backend.match.repository.match.MatchRepository;
 import com.backend.order.dto.order.CreateOrderRequest;
 import com.backend.order.dto.order.OrderResponse;
@@ -32,6 +31,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
@@ -62,16 +62,18 @@ public class OrderService {
     private final PaymentAttempts attempts;
     private final PaymentMode paymentMode;
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public OrderResponse createOrder(Integer userId, CreateOrderRequest request) {
         return createOrder(userId, request, null);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public OrderResponse createOrder(Integer userId, CreateOrderRequest request, String key) {
         if (key != null && !key.matches("[A-Za-z0-9._:-]{1,128}")) {
             throw new com.backend.common.exception.InvalidFieldException("requestKey", "Invalid order request key");
         }
+        Match match = matchRepository.findGuardedById(request.matchId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Match not found"));
         // Serialize requests for one buyer before reading prior orders or counting tickets.
         User user = userRepository.findLockedById(userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
@@ -82,23 +84,19 @@ public class OrderService {
                 return replay(prior.get(), userId, request.matchId(), uniqueSeatIds);
             }
         }
-        Match match = matchRepository.findById(request.matchId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Match not found"));
         if (!match.isPublished()
-                || (match.getStatus() != MatchStatus.SCHEDULED && match.getStatus() != MatchStatus.TIMED)) {
+                || !match.getStatus().allowsBooking()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Match is not open for booking");
         }
-        LocalDateTime now = LocalDateTime.now(clock);
-        if (!match.getKickoffAt().isAfter(now)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Match kickoff has already passed");
-        }
-
-
         List<Seat> seats = seatRepository.findByIdInAndMatchIdForUpdate(uniqueSeatIds, match.getId());
         if (seats.size() != uniqueSeatIds.size()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "One or more seats do not belong to this match");
         }
 
+        LocalDateTime now = LocalDateTime.now(clock);
+        if (!match.getKickoffAt().isAfter(now)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Match kickoff has already passed");
+        }
         var attached = seats.stream().map(Seat::getPendingOrderId).filter(java.util.Objects::nonNull).findFirst();
         if (attached.isPresent()) {
             if (seats.stream().allMatch(seat -> attached.get().equals(seat.getPendingOrderId()))) {
@@ -127,7 +125,7 @@ public class OrderService {
         orderItemRepository.saveAll(items);
 
         // Refresh lock window to match pending order TTL
-        LocalDateTime lockExpiry = now.plus(Order.PENDING_TTL);
+        LocalDateTime lockExpiry = order.getOrderedAt().plus(Order.PENDING_TTL);
         seats.forEach(seat -> seat.attachOrder(order.getId(), lockExpiry));
         seatRepository.saveAll(seats);
 
@@ -182,9 +180,10 @@ public class OrderService {
         return orderMapper.toResponse(order, orderItemRepository.findByOrderId(orderId));
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public OrderResponse pay(Integer orderId, AuthenticatedUser currentUser, PaymentRequest request) {
         paymentMode.requireSandbox();
+        guardOrder(orderId);
         userRepository.findLockedById(currentUser.id())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
         Order order = orderRepository.findByIdForUpdate(orderId)
@@ -193,7 +192,7 @@ public class OrderService {
 
         String reference = request.paymentReference().trim();
         if (order.getStatus() == OrderStatus.PAID) {
-            if (reference.equals(order.getPaymentReference())) {
+            if (request.accepted() && reference.equals(order.getPaymentReference())) {
                 return orderMapper.toResponse(
                         orderRepository.findWithDetailsById(orderId).orElse(order),
                         orderItemRepository.findByOrderId(orderId));
@@ -214,7 +213,7 @@ public class OrderService {
         LocalDateTime now = LocalDateTime.now(clock);
         Match match = order.getMatch();
         if (!match.isPublished() || !match.getKickoffAt().isAfter(now)
-                || (match.getStatus() != MatchStatus.SCHEDULED && match.getStatus() != MatchStatus.TIMED)
+                || !match.getStatus().allowsBooking()
                 || !order.getOrderedAt().plus(Order.PENDING_TTL).isAfter(now)
                 || seats.stream().anyMatch(seat -> !orderId.equals(seat.getPendingOrderId())
                         || !seat.isLockedBy(order.getUser().getId(), now))) {
@@ -268,8 +267,9 @@ public class OrderService {
                 orderRepository.findWithDetailsById(orderId).orElse(order), items);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public OrderResponse cancel(Integer orderId, AuthenticatedUser currentUser) {
+        guardOrder(orderId);
         Order order = orderRepository.findByIdForUpdate(orderId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found"));
         ensureOwnerOrAdmin(order, currentUser);
@@ -302,10 +302,11 @@ public class OrderService {
                     throw new ResponseStatusException(HttpStatus.CONFLICT,
                             "Cannot cancel order because ticket " + ticket.getId() + " is " + ticket.getStatus());
                 }
-                ticket.setStatus(TicketStatus.CANCELLED);
+                ticket.cancelAndRefund(now);
             }
             ticketStore.saveAll(tickets);
             order.setPaymentStatus(PaymentStatus.REFUNDED);
+            order.setRefundAmount(order.getTotalAmount());
             order.setRefundedAt(now);
         }
 
@@ -326,7 +327,7 @@ public class OrderService {
     }
 
     @Scheduled(fixedDelay = 60_000)
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void cancelExpiredPendingOrders() {
         LocalDateTime now = LocalDateTime.now(clock);
         LocalDateTime cutoff = now.minus(Order.PENDING_TTL);
@@ -342,6 +343,11 @@ public class OrderService {
         if (!expired.isEmpty()) {
             log.info("Expired {} pending orders", expired.size());
         }
+    }
+
+    private void guardOrder(Integer orderId) {
+        matchRepository.guardOrder(orderId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found"));
     }
 
     private void ensureOwnerOrAdmin(Order order, AuthenticatedUser currentUser) {

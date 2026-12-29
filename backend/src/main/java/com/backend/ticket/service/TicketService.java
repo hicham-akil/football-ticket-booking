@@ -29,6 +29,9 @@ public class TicketService {
     private final TicketStore ticketStore;
     private final ResaleListingRepository resaleListingRepository;
     private final TicketMapper ticketMapper;
+    private final com.backend.match.repository.match.MatchRepository matches;
+    private final AdmissionWindow window;
+    private final java.time.Clock clock;
 
     public PagedResponse<TicketResponse> getMyTickets(Integer userId,
                                                     TicketStatus status,
@@ -51,6 +54,9 @@ public class TicketService {
 
     @Transactional
     public QrValidationResponse validateQr(QrValidationRequest request) {
+        var match = matches.findGuardedById(request.matchId()).orElse(null);
+        if (match == null)
+            return new QrValidationResponse(false, "Match not found", null, null, null, null, null, null);
         String token = request.qrToken().trim();
         Ticket ticket = ticketStore.findByQrTokenForUpdate(token).orElse(null);
 
@@ -68,7 +74,8 @@ public class TicketService {
         }
 
         var seat = ticket.getSeat();
-        var match = seat.getMatch();
+        if (!seat.getMatch().getId().equals(match.getId()))
+            return new QrValidationResponse(false, "Ticket is for a different match", null, null, null, null, null, null);
 
         if (match.getStatus() == MatchStatus.CANCELLED) {
             return new QrValidationResponse(
@@ -86,6 +93,11 @@ public class TicketService {
             );
         }
 
+        String rejection = window.rejection(match, java.time.LocalDateTime.now(clock));
+        if (rejection != null) {
+            return new QrValidationResponse(false, rejection, ticket.getId(), match.getId(),
+                    seat.getZone().getName(), seat.getSeatRow(), seat.getSeatNumber(), ticket.getStatus());
+        }
         ticket.setStatus(TicketStatus.USED);
         ticketStore.save(ticket);
         log.info("Ticket checked in via QR: ticketId={}, matchId={}", ticket.getId(), match.getId());

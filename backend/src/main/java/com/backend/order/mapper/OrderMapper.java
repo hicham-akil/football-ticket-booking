@@ -78,7 +78,8 @@ public class OrderMapper {
                 match.getCompetition().getCode(),
                 match.getStadium() == null ? null : match.getStadium().getCity(),
                 match.getStadium() == null ? null : match.getStadium().getName(),
-                expires
+                expires,
+                order.getRefundAmount()
         );
     }
 }

@@ -61,6 +61,9 @@ public class Order {
     @Column(name = "cancelled_at")
     private LocalDateTime cancelledAt;
 
+    @Column(name = "refund_amount", precision = 10, scale = 2)
+    private BigDecimal refundAmount;
+
     @Column(name = "refunded_at")
     private LocalDateTime refundedAt;
 
