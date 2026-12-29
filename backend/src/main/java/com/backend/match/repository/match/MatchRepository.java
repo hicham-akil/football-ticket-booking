@@ -9,12 +9,38 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
 import java.util.Optional;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
 
 public interface MatchRepository extends JpaRepository<Match, Integer>, JpaSpecificationExecutor<Match> {
 
+    // Lifecycle writers exclude all inventory changes. Independent purchases
+    // can share this guard and still lock buyers, orders and individual seats.
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<Match> findLockedById(Integer id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<Match> findLockedByApiId(Integer apiId);
+
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    Optional<Match> findGuardedById(Integer id);
+
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("select m from Match m where m.id = (select o.match.id from Order o where o.id = :id)")
+    Optional<Match> guardOrder(Integer id);
+
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("select m from Match m where m.id = (select t.seat.match.id from Ticket t where t.id = :id)")
+    Optional<Match> guardTicket(Integer id);
+
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("select m from Match m where m.id = (select r.ticket.seat.match.id from ResaleListing r where r.id = :id)")
+    Optional<Match> guardListing(Integer id);
+
     record MatchOption(Integer id, String homeTeamName, String awayTeamName) {}
 
-    @org.springframework.data.jpa.repository.Query("""
+    @Query("""
             select m.id, m.homeTeam.name, m.awayTeam.name from Match m
             where m.published = true and m.kickoffAt > :now
               and m.status in ('SCHEDULED', 'TIMED')

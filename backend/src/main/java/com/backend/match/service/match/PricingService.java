@@ -4,7 +4,6 @@ import com.backend.common.exception.InvalidFieldException;
 import com.backend.match.dto.match.PublishMatchRequest;
 import com.backend.match.dto.match.PublishMatchRequest.ZonePrice;
 import com.backend.match.dto.match.PublishMatchResponse;
-import com.backend.match.enums.MatchStatus;
 import com.backend.match.repository.match.MatchRepository;
 import com.backend.zone.repository.ZoneRepository;
 import jakarta.validation.constraints.*;
@@ -103,7 +102,7 @@ public class PricingService {
             if (template == null || !template.revision().equals(item.revision())
                     || match.getStadium() == null || !item.stadiumId().equals(match.getStadium().getId())
                     || !item.kickoffAt().equals(match.getKickoffAt())
-                    || (match.getStatus() != MatchStatus.SCHEDULED && match.getStatus() != MatchStatus.TIMED))
+                    || !match.getStatus().allowsBooking())
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
                         "Match " + item.matchId() + " or its pricing changed. Review the selection again.");
             results.add(publication.publish(item.matchId(),

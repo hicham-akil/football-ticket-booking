@@ -4,7 +4,6 @@ import com.backend.common.ListSort;
 
 import com.backend.common.response.PagedResponse;
 import com.backend.match.entity.Match;
-import com.backend.match.enums.MatchStatus;
 import com.backend.match.repository.match.MatchRepository;
 import com.backend.seat.dto.seat.SeatLockRequest;
 import com.backend.seat.dto.seat.SeatLockResponse;
@@ -24,6 +23,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Clock;
@@ -64,7 +64,7 @@ public class SeatService {
                                                      Integer zoneId,
                                                      SeatStatus status,
                                                      Pageable pageable) {
-        Match match = findPublishedBookableCheck(matchId, false);
+        Match match = findPublished(matchId);
         LocalDateTime now = LocalDateTime.now(clock);
 
         ListSort.validate(pageable, "id", "seatRow", "seatNumber", "price", "status", "zone.id", "zone.name", "lockExpiresAt");
@@ -74,7 +74,7 @@ public class SeatService {
     }
 
     public PagedResponse<ZoneAvailabilityResponse> getZoneAvailability(Integer matchId, Pageable pageable) {
-        findPublishedBookableCheck(matchId, false);
+        findPublished(matchId);
         LocalDateTime now = LocalDateTime.now(clock);
         ListSort.validate(pageable, "zoneId", "zoneName", "price", "totalSeats", "availableSeats", "lockedSeats", "soldSeats");
         return PagedResponse.from(seatRepository.findZoneAvailability(matchId, now, pageable)
@@ -89,8 +89,10 @@ public class SeatService {
                 )));
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public SeatLockResponse lockSeats(Integer matchId, Integer userId, SeatLockRequest request) {
+        Match match = matchRepository.findGuardedById(matchId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Match not found"));
         User user = userRepository.findLockedById(userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
 
@@ -101,7 +103,7 @@ public class SeatService {
         }
 
         LocalDateTime now = LocalDateTime.now(clock);
-        Match match = findPublishedBookableCheck(matchId, true);
+        requireBookable(match);
         long additional = seats.stream().filter(s -> !s.isLockedBy(userId, now)).count();
         allowance.requireCapacity(userId, match, now, additional);
 
@@ -130,8 +132,10 @@ public class SeatService {
         return new SeatLockResponse(matchId, expiresAt, responses);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void unlockSeats(Integer matchId, Integer userId, SeatLockRequest request) {
+        matchRepository.findGuardedById(matchId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Match not found"));
         Set<Integer> uniqueSeatIds = new LinkedHashSet<>(request.seatIds());
         List<Seat> seats = seatRepository.findByIdInAndMatchIdForUpdate(uniqueSeatIds, matchId);
         if (seats.size() != uniqueSeatIds.size()) {
@@ -159,20 +163,22 @@ public class SeatService {
         }
     }
 
-    private Match findPublishedBookableCheck(Integer matchId, boolean requireBookable) {
+    private Match findPublished(Integer matchId) {
         Match match = matchRepository.findById(matchId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Match not found"));
         if (!match.isPublished()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Match not found");
         }
-        if (requireBookable) {
-            if (match.getStatus() != MatchStatus.SCHEDULED && match.getStatus() != MatchStatus.TIMED) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "Match is not open for booking");
-            }
-            if (!match.getKickoffAt().isAfter(LocalDateTime.now(clock))) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "Match kickoff has already passed");
-            }
-        }
         return match;
+    }
+
+    private void requireBookable(Match match) {
+        if (!match.isPublished()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Match not found");
+        if (!match.getStatus().allowsBooking()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Match is not open for booking");
+        }
+        if (!match.getKickoffAt().isAfter(LocalDateTime.now(clock))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Match kickoff has already passed");
+        }
     }
 }

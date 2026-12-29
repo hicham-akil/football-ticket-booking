@@ -4,7 +4,6 @@ import com.backend.common.ListSort;
 
 import com.backend.common.exception.InvalidFieldException;
 import com.backend.common.response.PagedResponse;
-import com.backend.match.enums.MatchStatus;
 import com.backend.order.dto.payment.PaymentRequest;
 import com.backend.order.enums.PaymentStatus;
 import com.backend.resale.dto.CreateResaleListingRequest;
@@ -32,6 +31,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
@@ -51,6 +51,7 @@ public class ResaleService {
     private static final Duration RESERVATION_TTL = Duration.ofMinutes(10);
 
     private final ResaleListingRepository resaleListingRepository;
+    private final com.backend.match.repository.match.MatchRepository matches;
     private final TicketStore ticketStore;
     private final com.backend.order.service.TicketAllowance allowance;
     private final com.backend.order.service.PaymentAttempts attempts;
@@ -124,9 +125,15 @@ public class ResaleService {
 
     private ViewerListing viewerListing(ResaleListing listing, AuthenticatedUser user, Set<Integer> limits) {
         ListingActions actions = actions(listing, user, limits);
+        var payment = listing.getPaymentStatus();
+        var ticket = listing.getTicket();
+        if (listing.getStatus() == ResaleListingStatus.SOLD && ticket.getRefundedAt() != null
+                && ticket.getQrToken().equals(listing.getNewQrToken())) {
+            payment = PaymentStatus.REFUNDED;
+        }
         return new ViewerListing(resaleMapper.toPublic(listing), actions,
                 actions.isBuyer() ? listing.getReservedUntil() : null,
-                actions.isBuyer() ? listing.getPaymentStatus() : null);
+                actions.isBuyer() ? payment : null);
     }
 
     private ListingActions actions(ResaleListing listing, AuthenticatedUser user, Set<Integer> limits) {
@@ -149,11 +156,13 @@ public class ResaleService {
         return ticket.getStatus() == TicketStatus.FOR_SALE
                 && ticket.getOwner().getId().equals(listing.getSeller().getId())
                 && match.isPublished() && match.getKickoffAt().isAfter(now)
-                && (match.getStatus() == MatchStatus.SCHEDULED || match.getStatus() == MatchStatus.TIMED);
+                && match.getStatus().allowsBooking();
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public ResaleListingResponse createListing(Integer userId, CreateResaleListingRequest request) {
+        matches.guardTicket(request.ticketId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Ticket not found"));
         Ticket ticket = ticketStore.findByIdForUpdate(request.ticketId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Ticket not found"));
 
@@ -166,7 +175,7 @@ public class ResaleService {
         }
 
         var match = ticket.getSeat().getMatch();
-        if (match.getStatus() != MatchStatus.SCHEDULED && match.getStatus() != MatchStatus.TIMED) {
+        if (!match.isPublished() || !match.getStatus().allowsBooking()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Match is not open for ticket resale");
         }
         if (!match.getKickoffAt().isAfter(LocalDateTime.now(clock))) {
@@ -189,10 +198,10 @@ public class ResaleService {
                 resaleListingRepository.findWithDetailsById(saved.getId()).orElse(saved));
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public ResaleListingResponse withdrawListing(Integer listingId, AuthenticatedUser currentUser) {
-        ResaleListing listing = resaleListingRepository.findByIdForUpdate(listingId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Resale listing not found"));
+        guardListing(listingId);
+        ResaleListing listing = lockListing(listingId);
 
         if (currentUser.role() != Role.ADMIN && !listing.getSeller().getId().equals(currentUser.id())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
@@ -220,16 +229,28 @@ public class ResaleService {
                 resaleListingRepository.findWithDetailsById(listingId).orElse(listing));
     }
 
+    private void guardListing(Integer id) {
+        matches.guardListing(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Resale listing not found"));
+    }
+
+    private ResaleListing lockListing(Integer id) {
+        var listing = resaleListingRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Resale listing not found"));
+        ticketStore.findByIdForUpdate(listing.getTicket().getId()).orElseThrow();
+        return listing;
+    }
+
     private User lockBuyer(Integer buyerId) {
         return userRepository.findLockedById(buyerId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public ResaleListingResponse reserveListing(Integer listingId, Integer buyerId) {
+        guardListing(listingId);
         User buyer = lockBuyer(buyerId);
-        ResaleListing listing = resaleListingRepository.findByIdForUpdate(listingId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Resale listing not found"));
+        ResaleListing listing = lockListing(listingId);
 
         if (listing.getSeller().getId().equals(buyerId)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "You cannot buy your own resale listing");
@@ -259,16 +280,16 @@ public class ResaleService {
                 resaleListingRepository.findWithDetailsById(listingId).orElse(listing));
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public ResaleListingResponse payListing(Integer listingId, Integer buyerId, PaymentRequest request) {
         paymentMode.requireSandbox();
+        guardListing(listingId);
         lockBuyer(buyerId);
-        ResaleListing listing = resaleListingRepository.findByIdForUpdate(listingId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Resale listing not found"));
+        ResaleListing listing = lockListing(listingId);
 
         String reference = request.paymentReference().trim();
         if (listing.getStatus() == ResaleListingStatus.SOLD) {
-            if (listing.getBuyer() != null && listing.getBuyer().getId().equals(buyerId)
+            if (request.accepted() && listing.getBuyer() != null && listing.getBuyer().getId().equals(buyerId)
                     && reference.equals(listing.getPaymentReference())) {
                 return resaleMapper.toResponse(
                         resaleListingRepository.findWithDetailsById(listingId).orElse(listing));

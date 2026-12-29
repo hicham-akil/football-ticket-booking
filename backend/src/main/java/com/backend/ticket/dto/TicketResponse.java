@@ -26,6 +26,8 @@ public record TicketResponse(
         String awayTeamCrestUrl,
         String competitionName,
         String competitionCode,
-        String stadiumCity
+        String stadiumCity,
+        BigDecimal refundAmount,
+        LocalDateTime refundedAt
 ) {
 }

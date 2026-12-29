@@ -5,6 +5,11 @@ import com.backend.match.dto.match.PublishMatchRequest;
 import com.backend.match.dto.match.PublishMatchResponse;
 import com.backend.match.dto.match.UpdateMatchStatusRequest;
 import com.backend.match.entity.Match;
+import com.backend.match.enums.MatchStatus;
+import com.backend.order.repository.OrderRepository;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.transaction.support.TransactionTemplate;
 import com.backend.match.mapper.MatchMapper;
 import com.backend.match.repository.match.MatchRepository;
 import com.backend.seat.enums.SeatStatus;
@@ -46,15 +51,36 @@ public class MatchAdminService {
     private final JdbcTemplate jdbcTemplate;
     private final Clock clock;
     private final MatchPricing pricing;
+    private final MatchLifecycle lifecycle;
+    private final OrderRepository orders;
+    private final TransactionTemplate transactions;
+
+    // Older releases only changed matches.status. Reconcile unfinished cancellations
+    // through the same locked transition, one fixture per transaction.
+    @EventListener(ApplicationReadyEvent.class)
+    public void reconcileCancelledMatches() {
+        var ids = jdbcTemplate.queryForList("""
+                SELECT m.id FROM matches m WHERE m.status = 'CANCELLED'
+                  AND (EXISTS (SELECT 1 FROM orders o WHERE o.match_id=m.id AND o.status IN ('PAID','PENDING'))
+                    OR EXISTS (SELECT 1 FROM seats s WHERE s.match_id=m.id AND s.status='LOCKED'))
+                ORDER BY m.id
+                """, Integer.class);
+        for (Integer id : ids) {
+            transactions.executeWithoutResult(tx -> matchRepository.findLockedById(id)
+                    .filter(match -> match.getStatus() == MatchStatus.CANCELLED)
+                    .ifPresent(match -> lifecycle.transition(match, MatchStatus.CANCELLED)));
+        }
+    }
 
     @Transactional
     @CacheEvict(cacheNames = "matches", allEntries = true)
     public PublishMatchResponse publish(Integer matchId, PublishMatchRequest request) {
-        // Serialize the revision check with manual edits and bulk publication.
-        jdbcTemplate.queryForList("SELECT id FROM matches WHERE id=? FOR UPDATE", Integer.class, matchId);
-        Match match = matchRepository.findById(matchId)
+        Match match = matchRepository.findLockedById(matchId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Match not found"));
 
+        if (!match.getStatus().allowsBooking()) {
+            throw conflict("Only scheduled or timed matches can be published");
+        }
         if (match.isPublished()) {
             throw conflict("Match is already published");
         }
@@ -108,7 +134,7 @@ public class MatchAdminService {
     @Transactional
     @CacheEvict(cacheNames = "matches", allEntries = true)
     public void unpublish(Integer matchId) {
-        Match match = matchRepository.findById(matchId)
+        Match match = matchRepository.findLockedById(matchId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Match not found"));
 
         if (!match.isPublished()) {
@@ -118,6 +144,9 @@ public class MatchAdminService {
             throw conflict("Match cannot be unpublished because some seats are locked or sold");
         }
 
+        if (orders.existsByMatchId(matchId)) {
+            throw conflict("Cannot remove seats referenced by order history");
+        }
         seatRepository.deleteByMatchId(matchId);
         match.setPublished(false);
         log.info("Match unpublished: id: {}", matchId);
@@ -126,10 +155,10 @@ public class MatchAdminService {
     @Transactional
     @CacheEvict(cacheNames = "matches", allEntries = true)
     public MatchResponse updateStatus(Integer matchId, UpdateMatchStatusRequest request) {
-        Match match = matchRepository.findWithDetailsById(matchId)
+        Match match = matchRepository.findLockedById(matchId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Match not found"));
 
-        match.setStatus(request.status());
+        lifecycle.transition(match, request.status());
         Match updated = matchRepository.saveAndFlush(match);
         log.info("Match status updated: id={}, status={}", matchId, request.status());
         var now = LocalDateTime.now(clock);

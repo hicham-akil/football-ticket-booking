@@ -104,6 +104,11 @@ export function ResalePurchase({ id }) {
         </p>
       )}
       {sameAttempt && <ActionError action={action} />}
+      {v?.paymentStatus === "REFUNDED" && (
+        <Feedback timed={false}>
+          Match cancelled. Your resale purchase was refunded.
+        </Feedback>
+      )}
       {purchased && (
         <Feedback tone="success">Purchase confirmed. Check your tickets.</Feedback>
       )}

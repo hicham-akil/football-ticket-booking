@@ -80,7 +80,7 @@ class FootballDataSyncServiceUnitTest {
         when(client.fetchTeams("PL", 2026)).thenReturn(new FootballDataTeamsResponse(List.of()));
         when(teamRepo.findByApiId(1)).thenReturn(Optional.of(home));
         when(teamRepo.findByApiId(2)).thenReturn(Optional.of(away));
-        when(matchRepo.findByApiId(100)).thenReturn(Optional.of(existingMatch));
+        when(matchRepo.findLockedByApiId(100)).thenReturn(Optional.of(existingMatch));
         when(matchRepo.save(any(Match.class))).thenAnswer(inv -> inv.getArgument(0));
         when(client.fetchMatches("PL", 2026)).thenReturn(new FootballDataMatchesResponse(List.of(
                 new ApiMatch(
@@ -96,7 +96,12 @@ class FootballDataSyncServiceUnitTest {
 
         FootballDataSyncService service = new FootballDataSyncService(
                 client, properties, competitionRepo, stadiumRepo, teamRepo, matchRepo,
-                txTemplate, cacheManager, redisTemplate, clock, mock(org.springframework.context.ApplicationEventPublisher.class)
+                txTemplate, cacheManager, redisTemplate, clock, mock(org.springframework.context.ApplicationEventPublisher.class),
+                new com.backend.match.service.match.MatchLifecycle(
+                        mock(com.backend.order.repository.OrderRepository.class),
+                        mock(com.backend.seat.repository.SeatRepository.class),
+                        mock(com.backend.ticket.repository.TicketStore.class),
+                        mock(com.backend.resale.repository.ResaleListingRepository.class), clock)
         );
 
         SyncReport report = service.syncAll();
@@ -104,5 +109,21 @@ class FootballDataSyncServiceUnitTest {
         assertThat(report.competitionsProcessed()).isEqualTo(1);
         assertThat(report.matchesUpserted()).isEqualTo(1);
         assertThat(existingMatch.getStatus()).isEqualTo(MatchStatus.FINISHED);
+
+        when(client.fetchMatches("PL", 2026)).thenReturn(new FootballDataMatchesResponse(List.of(
+                new ApiMatch(100, null, "CANCELLED", null, Instant.parse("2026-12-12T09:00:00Z"), null, null))));
+        assertThat(service.syncAll().matchesSkipped()).isOne();
+        assertThat(existingMatch.getStatus()).isEqualTo(MatchStatus.FINISHED);
+
+        for (String state : List.of("UNKNOWN", "CANCELLED", "TIMED")) {
+            when(client.fetchMatches("PL", 2026)).thenReturn(new FootballDataMatchesResponse(List.of(
+                    new ApiMatch(100, state.equals("CANCELLED") ? null : Instant.parse("2026-12-13T15:00:00Z"), state, 1,
+                            Instant.parse(state.equals("CANCELLED") ? "2026-12-14T17:00:00Z" : "2026-12-15T17:00:00Z"),
+                            new ApiTeamRef(1, "Arsenal"), new ApiTeamRef(2, "Chelsea")))));
+            var update = service.syncAll();
+            assertThat(update.matchesUpserted()).isEqualTo(state.equals("CANCELLED") ? 1 : 0);
+            assertThat(existingMatch.getStatus()).isEqualTo(state.equals("UNKNOWN")
+                    ? MatchStatus.FINISHED : MatchStatus.CANCELLED);
+        }
     }
 }

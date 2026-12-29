@@ -129,6 +129,7 @@ const account = (email, role = "SUPPORTER") => ({
   const north = { id: 21, stadiumId: 7, name: "North", totalSeats: 50 };
   const east = { id: 31, stadiumId: 8, name: "East", totalSeats: 100 };
   let eastZones = [east];
+  let cancellations = 0;
   let checkIns = 0;
   const buyerListing = {
     ...match,
@@ -347,6 +348,12 @@ const account = (email, role = "SUPPORTER") => ({
           resaleRate: 6.45,
         });
       if (path === "/matches") {
+        if (
+          u.searchParams.get("published") === "true" &&
+          u.searchParams.get("size") === "20" &&
+          u.searchParams.get("sort") === "kickoffAt,asc"
+        )
+          return ok(pageOf([match, draftMatch]));
         if (u.searchParams.get("published") === "false")
           return ok(pageOf(draftMatch.published ? [] : [draftMatch]));
         if (draftMatch.published && u.searchParams.get("published") === "true")
@@ -441,6 +448,13 @@ const account = (email, role = "SUPPORTER") => ({
         batches.push(body);
         draftMatch.published = true;
         return ok([{ matchId: 2, seatsCreated: 100 }]);
+      }
+      if (path === "/admin/matches/2/status") {
+        assert.equal(method, "PATCH");
+        assert.deepEqual(body, { status: "CANCELLED" });
+        cancellations++;
+        draftMatch.status = body.status;
+        return ok(draftMatch);
       }
       if (path === "/matches/2") return ok(draftMatch);
       if (path === "/admin/matches/2/publish") {
@@ -621,7 +635,8 @@ const account = (email, role = "SUPPORTER") => ({
       }
       if (path === "/tickets/validate-qr") {
         assert.equal(method, "POST");
-        assert.deepEqual(Object.keys(body), ["qrToken"]);
+        assert.deepEqual(Object.keys(body).sort(), ["matchId", "qrToken"]);
+        assert.equal(body.matchId, match.id);
         checkIns++;
         if (body.qrToken === "offline") return r.abort("failed");
         if (body.qrToken === "invalid") {
@@ -1604,6 +1619,8 @@ const account = (email, role = "SUPPORTER") => ({
     await p.getByLabel("Password", { exact: true }).fill("Example123!");
     await p.getByRole("button", { name: "Continue" }).click();
     await p.waitForURL(root + "admin");
+    // The URL changes before the dashboard mounts and records the return page.
+    await p.locator("article").filter({ hasText: "Stade Louis II" }).waitFor();
     await p.goto(root + "cart");
     await p.getByRole("heading", { name: "Access denied" }).waitFor();
     await p.getByRole("button", { name: "Go back now" }).click();
@@ -1856,11 +1873,35 @@ const account = (email, role = "SUPPORTER") => ({
     console.log(
       "PASS: draft overrides, published price reset and reservation protection notice.",
     );
+    await livePricing.waitFor({ state: "detached" });
+    const fixtureStatus = p.getByRole("combobox", { name: "Status", exact: true });
+    const updateStatus = p.getByRole("button", { name: "Update", exact: true });
+    await chooseFilter(fixtureStatus, "CANCELLED");
+    await updateStatus.click();
+    await p
+      .getByText(/Unused tickets will be refunded to their current owners/)
+      .waitFor();
+    await dialogButton(/Cancel match permanently/, "Cancel").click();
+    await p.locator("dialog[open]").waitFor({ state: "detached" });
+    assert.equal(cancellations, 0);
+    await updateStatus.click();
+    await dialogButton(/Cancel match permanently/, "Cancel match").click();
+    await p.getByText("Cancelled permanently").waitFor();
+    assert.equal(cancellations, 1);
+    assert.equal(await fixtureStatus.count(), 0);
+    console.log("PASS: permanent match cancellation requires explicit confirmation.");
     const qrTab = p.getByRole("button", { name: "QR check-in" });
     await qrTab.click();
     const qrInput = p.getByLabel("Ticket QR code");
     const checkIn = p.getByRole("button", { name: "Check in and mark as used" });
     await p.getByText(/A successful check-in marks the ticket as used/).waitFor();
+    assert.equal(await checkIn.isDisabled(), true);
+    const admission = p.getByRole("combobox", { name: "Admission match" });
+    assert.equal(await qrInput.isDisabled(), true);
+    await chooseFilter(admission, "2");
+    await qrInput.fill("must-clear-on-match-change");
+    await chooseFilter(admission, "1");
+    assert.equal(await qrInput.inputValue(), "");
     assert.equal(await checkIn.isDisabled(), true);
     await qrInput.fill("  fixture-qr-1  ");
     assert.equal(checkIns, 0);
@@ -1940,7 +1981,9 @@ const account = (email, role = "SUPPORTER") => ({
     assert.equal(await p.getByRole("button", { name: "Teams" }).count(), 0);
     await p.getByRole("button", { name: "Matches and pricing" }).click();
     await p.getByText("Imported matches").waitFor();
+    // This independent publication-cutoff fixture must start as an uncancelled draft.
     draftMatch.published = false;
+    draftMatch.status = "TIMED";
     draftQuote = null;
     draftMatch.kickoffAt = future(179);
     await p.getByRole("button", { name: "Refresh", exact: true }).click();

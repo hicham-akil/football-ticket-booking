@@ -31,6 +31,10 @@ import com.backend.security.principal.AuthenticatedUser;
 import com.backend.stadium.entity.Stadium;
 import com.backend.stadium.repository.StadiumRepository;
 import com.backend.ticket.entity.Ticket;
+import com.backend.match.service.match.MatchAdminService;
+import com.backend.match.dto.match.UpdateMatchStatusRequest;
+import com.backend.order.enums.PaymentStatus;
+import com.backend.ticket.dto.QrValidationRequest;
 import com.backend.ticket.enums.TicketStatus;
 import com.backend.ticket.repository.TicketStore;
 import com.backend.user.entity.User;
@@ -79,6 +83,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class TicketingHttpAndConcurrencyIntegrationTest {
 
     @Autowired private MockMvc mockMvc;
+    @Autowired private MatchAdminService matchAdmin;
+    @Autowired private org.springframework.transaction.support.TransactionTemplate transactions;
     @Autowired private ObjectMapper objectMapper;
     @Autowired private JdbcTemplate jdbcTemplate;
     @Autowired private JwtService jwtService;
@@ -250,7 +256,7 @@ class TicketingHttpAndConcurrencyIntegrationTest {
         mockMvc.perform(post("/api/tickets/validate-qr")
                         .header("Authorization", "Bearer " + user1Token)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"qrToken\":\"" + qrToken + "\"}"))
+                        .content("{\"matchId\":" + match.getId() + ",\"qrToken\":\"" + qrToken + "\"}"))
                 .andExpect(status().isForbidden());
 
         // A rejected price must not mark the ticket FOR_SALE or create a listing.
@@ -313,6 +319,8 @@ class TicketingHttpAndConcurrencyIntegrationTest {
                 .andExpect(jsonPath("$.data.status").value("RESERVED"))
                 .andExpect(jsonPath("$.data.paymentStatus").value("DECLINED"));
 
+        jdbcTemplate.update("UPDATE matches SET kickoff_at = ? WHERE id = ?",
+                LocalDateTime.now(java.time.ZoneOffset.UTC).plusMinutes(45), match.getId());
         // Management scans second ticket via HTTP
         int ticket2Id = objectMapper.readTree(ticketsRes.getResponse().getContentAsString())
                 .get("data").get("content").get(1).get("id").asInt();
@@ -322,7 +330,7 @@ class TicketingHttpAndConcurrencyIntegrationTest {
         mockMvc.perform(post("/api/tickets/validate-qr")
                         .header("Authorization", "Bearer " + mgmtToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"qrToken\":\"" + qr2 + "\"}"))
+                        .content("{\"matchId\":" + match.getId() + ",\"qrToken\":\"" + qr2 + "\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value("QR validation processed"))
                 .andExpect(jsonPath("$.data.valid").value(true))
@@ -353,6 +361,212 @@ class TicketingHttpAndConcurrencyIntegrationTest {
         } catch (org.springframework.web.server.ResponseStatusException conflict) {
             assertThat(conflict.getStatusCode().value()).isEqualTo(409);
             return false;
+        }
+    }
+
+    private record Fixture(int id, List<Integer> seats, AuthenticatedUser owner) {}
+
+    private Fixture publishFixture(int code) throws Exception {
+        var venue = stadiumRepository.save(Stadium.create("Arena " + code, "Rabat", "Morocco"));
+        var zone = zoneRepository.save(Zone.create(venue, "North", 1, 10));
+        var home = teamRepository.save(Team.create(code * 2, "Red " + code, "Red", "RED", null, null, venue));
+        var away = teamRepository.save(Team.create(code * 2 + 1, "Blue " + code, "Blue", "BLU", null, null, null));
+        var match = matchRepository.save(Match.create(code, competitionRepository.findByCode("PL").orElseThrow(),
+                2026, 1, home, away, venue, LocalDateTime.now(java.time.ZoneOffset.UTC).plusDays(3), MatchStatus.TIMED, null));
+        mockMvc.perform(post("/api/admin/matches/" + match.getId() + "/publish")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"maxTicketsPerUser\":10,\"zonePrices\":[{\"zoneId\":" + zone.getId() + ",\"price\":50}]}"))
+                .andExpect(status().isOk());
+        var ids = seatRepository.findByMatchId(match.getId(), PageRequest.of(0, 10)).stream().map(Seat::getId).toList();
+        return new Fixture(match.getId(), ids, new AuthenticatedUser(user1.getId(), user1.getEmail(), "hash", Role.SUPPORTER));
+    }
+
+    private OrderResponse pending(Fixture f, int from, int to) {
+        var ids = f.seats().subList(from, to);
+        seatService.lockSeats(f.id(), f.owner().id(), new SeatLockRequest(ids));
+        return orderService.createOrder(f.owner().id(), new CreateOrderRequest(f.id(), ids));
+    }
+
+    private void cancelMatch(Fixture f) {
+        matchAdmin.updateStatus(f.id(), new UpdateMatchStatusRequest(MatchStatus.CANCELLED));
+    }
+
+    @Test
+    void admissionRequiresMatchAndRefusedScansNeverConsumeTheTicket() throws Exception {
+        var f = publishFixture(69301);
+        var other = publishFixture(69302);
+        var order = pending(f, 0, 1);
+        orderService.pay(order.id(), f.owner(), new PaymentRequest("gate-1", true));
+        var ticket = ticketStore.findByOrderId(order.id()).getFirst();
+        String token = ticket.getQrToken();
+        mockMvc.perform(post("/api/tickets/validate-qr")
+                        .header("Authorization", "Bearer " + mgmtToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"qrToken\":\"" + token + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.matchId").exists());
+        var scan = new QrValidationRequest(token, f.id());
+        assertThat(ticketService.validateQr(scan).message()).contains("not opened");
+        jdbcTemplate.update("UPDATE matches SET kickoff_at=? WHERE id=?",
+                LocalDateTime.now(java.time.ZoneOffset.UTC).minusMinutes(31), f.id());
+        assertThat(ticketService.validateQr(scan).message()).contains("closed");
+        jdbcTemplate.update("UPDATE matches SET kickoff_at=? WHERE id=?",
+                LocalDateTime.now(java.time.ZoneOffset.UTC).plusMinutes(15), f.id());
+        var wrong = ticketService.validateQr(new QrValidationRequest(token, other.id()));
+        assertThat(wrong.valid()).isFalse();
+        assertThat(wrong.message()).contains("different match");
+        assertThat(wrong.ticketId()).isNull();
+        for (var paused : List.of(MatchStatus.SUSPENDED, MatchStatus.POSTPONED)) {
+            matchAdmin.updateStatus(f.id(), new UpdateMatchStatusRequest(paused));
+            assertThat(ticketService.validateQr(scan).valid()).isFalse();
+            assertThat(succeedsOrConflicts(() -> pending(f, 1, 2))).isFalse();
+            assertThat(succeedsOrConflicts(() -> resaleService.createListing(user1.getId(),
+                    new CreateResaleListingRequest(ticket.getId(), BigDecimal.TEN)))).isFalse();
+        }
+        assertThat(ticketStore.findWithDetailsById(ticket.getId()).orElseThrow().getStatus()).isEqualTo(TicketStatus.VALID);
+        matchAdmin.updateStatus(f.id(), new UpdateMatchStatusRequest(MatchStatus.IN_PLAY));
+        assertThat(ticketService.validateQr(scan).valid()).isTrue();
+        assertThat(ticketService.validateQr(scan).valid()).isFalse();
+    }
+
+    @Test
+    void matchCancellationIsAtomicAndRefundsOnlyTheCurrentUnusedPurchase() throws Exception {
+        var f = publishFixture(69101);
+        var order = pending(f, 0, 4);
+        orderService.pay(order.id(), f.owner(), new PaymentRequest("mixed", true));
+        var issued = ticketStore.findByOrderId(order.id());
+        var sold = resaleService.createListing(user1.getId(),
+                new CreateResaleListingRequest(issued.get(0).getId(), BigDecimal.TEN));
+        resaleService.reserveListing(sold.id(), user2.getId());
+        resaleService.payListing(sold.id(), user2.getId(), new PaymentRequest("mixed-sale", true));
+        var reserved = resaleService.createListing(user1.getId(),
+                new CreateResaleListingRequest(issued.get(1).getId(), BigDecimal.TEN));
+        resaleService.reserveListing(reserved.id(), user2.getId());
+        var active = resaleService.createListing(user1.getId(),
+                new CreateResaleListingRequest(issued.get(2).getId(), BigDecimal.TEN));
+        var unpaid = pending(f, 4, 5);
+        var direct = pending(f, 5, 6);
+        orderService.pay(direct.id(), f.owner(), new PaymentRequest("direct", true));
+        seatService.lockSeats(f.id(), user1.getId(), new SeatLockRequest(List.of(f.seats().get(6))));
+        jdbcTemplate.update("UPDATE matches SET kickoff_at=? WHERE id=?",
+                LocalDateTime.now(java.time.ZoneOffset.UTC).plusMinutes(30), f.id());
+        var scan = new QrValidationRequest(issued.get(3).getQrToken(), f.id());
+        assertThat(ticketService.validateQr(scan).valid()).isTrue();
+
+        transactions.executeWithoutResult(tx -> {
+            cancelMatch(f);
+            assertThat(orderRepository.findById(direct.id()).orElseThrow().getPaymentStatus()).isEqualTo(PaymentStatus.REFUNDED);
+            tx.setRollbackOnly();
+        });
+        assertThat(orderRepository.findById(direct.id()).orElseThrow().getStatus()).isEqualTo(OrderStatus.PAID);
+        assertThat(resaleListingRepository.findById(reserved.id()).orElseThrow().getStatus()).isEqualTo(ResaleListingStatus.RESERVED);
+        assertThat(ticketStore.findByOrderId(order.id())).allMatch(t -> t.getRefundAmount() == null);
+
+        cancelMatch(f);
+        var first = ticketStore.findWithDetailsById(issued.getFirst().getId()).orElseThrow();
+        cancelMatch(f);
+        var buyer = new AuthenticatedUser(user2.getId(), user2.getEmail(), "hash", Role.SUPPORTER);
+        var refunded = ticketService.getById(first.getId(), buyer);
+        assertThat(first.getOwner().getId()).isEqualTo(user2.getId());
+        assertThat(refunded.refundAmount()).isEqualByComparingTo("10");
+        assertThat(refunded.refundedAt()).isEqualTo(first.getRefundedAt()).isNotNull();
+        assertThat(refunded.qrToken()).isNull();
+        assertThat(refunded.status()).isEqualTo(TicketStatus.CANCELLED);
+        assertThat(resaleService.getViewerListing(sold.id(), buyer).paymentStatus()).isEqualTo(PaymentStatus.REFUNDED);
+        assertThat(resaleListingRepository.findById(sold.id()).orElseThrow().getStatus()).isEqualTo(ResaleListingStatus.SOLD);
+        assertThat(orderService.getById(order.id(), f.owner()).refundAmount()).isEqualByComparingTo("100");
+        assertThat(orderService.getById(direct.id(), f.owner()).paymentStatus()).isEqualTo(PaymentStatus.REFUNDED);
+        assertThat(orderService.getById(unpaid.id(), f.owner()).status()).isEqualTo(OrderStatus.CANCELLED);
+        assertThat(ticketService.validateQr(scan).valid()).isFalse();
+        assertThat(ticketStore.findWithDetailsById(issued.get(3).getId()).orElseThrow().getRefundAmount()).isNull();
+        for (var listing : List.of(reserved, active)) {
+            var closed = resaleListingRepository.findById(listing.id()).orElseThrow();
+            assertThat(closed.getStatus()).isEqualTo(ResaleListingStatus.WITHDRAWN);
+            assertThat(closed.getBuyer()).isNull();
+            assertThat(closed.getReservedUntil()).isNull();
+        }
+        var inventory = seatRepository.findAllById(f.seats());
+        assertThat(inventory).filteredOn(s -> s.getStatus() == SeatStatus.SOLD).singleElement()
+                .satisfies(s -> assertThat(s.getId()).isEqualTo(issued.get(3).getSeat().getId()));
+        assertThat(inventory).allMatch(s -> s.getPendingOrderId() == null && s.getLockExpiresAt() == null);
+        assertThat(succeedsOrConflicts(() -> matchAdmin.updateStatus(f.id(),
+                new UpdateMatchStatusRequest(MatchStatus.TIMED)))).isFalse();
+        assertThat(succeedsOrConflicts(() -> resaleService.payListing(reserved.id(), user2.getId(),
+                new PaymentRequest("after-cancellation", true)))).isFalse();
+    }
+
+    @Test
+    void legacyCancellationAndRepeatTransfersRefundOnlyTheFinalOwner() throws Exception {
+        var f = publishFixture(69401);
+        var order = pending(f, 0, 1);
+        orderService.pay(order.id(), f.owner(), new PaymentRequest("legacy-paid", true));
+        assertThat(succeedsOrConflicts(() -> orderService.pay(order.id(), f.owner(),
+                new PaymentRequest("legacy-paid", false)))).isFalse();
+        var ticket = ticketStore.findByOrderId(order.id()).getFirst();
+        var first = resaleService.createListing(user1.getId(),
+                new CreateResaleListingRequest(ticket.getId(), new BigDecimal("40")));
+        resaleService.reserveListing(first.id(), user2.getId());
+        resaleService.payListing(first.id(), user2.getId(), new PaymentRequest("first-transfer", true));
+        assertThat(succeedsOrConflicts(() -> resaleService.payListing(first.id(), user2.getId(),
+                new PaymentRequest("first-transfer", false)))).isFalse();
+        var second = resaleService.createListing(user2.getId(),
+                new CreateResaleListingRequest(ticket.getId(), new BigDecimal("25")));
+        resaleService.reserveListing(second.id(), user1.getId());
+        resaleService.payListing(second.id(), user1.getId(), new PaymentRequest("second-transfer", true));
+
+        jdbcTemplate.update("UPDATE matches SET status='CANCELLED' WHERE id=?", f.id());
+        matchAdmin.reconcileCancelledMatches();
+        matchAdmin.reconcileCancelledMatches();
+        var previous = new AuthenticatedUser(user2.getId(), user2.getEmail(), "hash", Role.SUPPORTER);
+        assertThat(resaleService.getViewerListing(first.id(), previous).paymentStatus()).isEqualTo(PaymentStatus.ACCEPTED);
+        assertThat(resaleService.getViewerListing(second.id(), f.owner()).paymentStatus()).isEqualTo(PaymentStatus.REFUNDED);
+        assertThat(orderService.getById(order.id(), f.owner()).refundAmount()).isNull();
+        assertThat(ticketService.getById(ticket.getId(), f.owner()).refundAmount()).isEqualByComparingTo("25");
+        assertThat(succeedsOrConflicts(() -> matchAdmin.unpublish(f.id()))).isFalse();
+    }
+
+    @Test
+    void cancellationSerializesWithHoldsCheckoutPaymentTransferAndAdmission() throws Exception {
+        for (int step = 0; step < 5; step++) {
+            var f = publishFixture(69200 + step);
+            var ids = List.of(f.seats().getFirst());
+            int uid = user1.getId();
+            Runnable competing;
+            if (step == 0) {
+                competing = () -> seatService.lockSeats(f.id(), uid, new SeatLockRequest(ids));
+            } else if (step == 1) {
+                seatService.lockSeats(f.id(), uid, new SeatLockRequest(ids));
+                competing = () -> orderService.createOrder(uid, new CreateOrderRequest(f.id(), ids));
+            } else {
+                int order = pending(f, 0, 1).id();
+                var payment = new PaymentRequest("race-" + step, true);
+                if (step == 2) {
+                    competing = () -> orderService.pay(order, f.owner(), payment);
+                } else {
+                    orderService.pay(order, f.owner(), payment);
+                    var ticket = ticketStore.findByOrderId(order).getFirst();
+                    if (step == 3) {
+                        int listing = resaleService.createListing(uid,
+                                new CreateResaleListingRequest(ticket.getId(), BigDecimal.TEN)).id();
+                        resaleService.reserveListing(listing, user2.getId());
+                        competing = () -> resaleService.payListing(listing, user2.getId(), new PaymentRequest("race-transfer", true));
+                    } else {
+                        jdbcTemplate.update("UPDATE matches SET kickoff_at=? WHERE id=?",
+                                LocalDateTime.now(java.time.ZoneOffset.UTC).plusMinutes(15), f.id());
+                        competing = () -> ticketService.validateQr(new QrValidationRequest(ticket.getQrToken(), f.id()));
+                    }
+                }
+            }
+            race(() -> { cancelMatch(f); return true; }, () -> succeedsOrConflicts(competing));
+            assertThat(matchRepository.findById(f.id()).orElseThrow().getStatus()).isEqualTo(MatchStatus.CANCELLED);
+            assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM orders WHERE match_id=? AND status IN ('PAID','PENDING')",
+                    Integer.class, f.id())).isZero();
+            assertThat(jdbcTemplate.queryForObject("""
+                    SELECT COUNT(*) FROM seats s LEFT JOIN tickets t ON t.seat_id=s.id
+                    WHERE s.match_id=? AND (s.status='LOCKED' OR (s.status='SOLD' AND t.status <> 'USED')
+                    OR t.status IN ('VALID','FOR_SALE') OR (t.status='CANCELLED' AND t.refund_amount IS NULL))
+                    """, Integer.class, f.id())).isZero();
         }
     }
 
@@ -407,7 +621,9 @@ class TicketingHttpAndConcurrencyIntegrationTest {
         assertThat(succeedsOrConflicts(() -> orderService.cancel(id, owner))).isFalse();
         var transferred = ticketStore.findWithDetailsById(ticket.getId()).orElseThrow();
         assertThat(transferred.getOwner().getId()).isEqualTo(buyer);
-        var scan = new com.backend.ticket.dto.QrValidationRequest(transferred.getQrToken());
+        jdbcTemplate.update("UPDATE matches SET kickoff_at = ? WHERE id = ?",
+                LocalDateTime.now(java.time.ZoneOffset.UTC).plusMinutes(45), mid);
+        var scan = new com.backend.ticket.dto.QrValidationRequest(transferred.getQrToken(), mid);
         assertThat(race(() -> ticketService.validateQr(scan).valid(), () -> ticketService.validateQr(scan).valid()))
                 .containsExactlyInAnyOrder(true, false);
 

@@ -35,7 +35,8 @@ public class TicketMapper {
                 match.getAwayTeam().getCrestUrl(),
                 match.getCompetition().getName(),
                 match.getCompetition().getCode(),
-                match.getStadium() == null ? null : match.getStadium().getCity()
+                match.getStadium() == null ? null : match.getStadium().getCity(),
+                ticket.getRefundAmount(), ticket.getRefundedAt()
         );
     }
 }

@@ -11,5 +11,9 @@ public enum MatchStatus {
     SUSPENDED,
     POSTPONED,
     CANCELLED,
-    AWARDED
+    AWARDED;
+
+    public boolean allowsBooking() {
+        return this == SCHEDULED || this == TIMED;
+    }
 }

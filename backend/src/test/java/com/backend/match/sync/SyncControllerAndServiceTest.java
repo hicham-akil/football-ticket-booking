@@ -65,7 +65,8 @@ class SyncControllerAndServiceTest {
                 mock(TransactionTemplate.class),
                 mock(CacheManager.class),
                 mock(StringRedisTemplate.class),
-                clock, mock(org.springframework.context.ApplicationEventPublisher.class)
+                clock, mock(org.springframework.context.ApplicationEventPublisher.class),
+                mock(com.backend.match.service.match.MatchLifecycle.class)
         );
 
         SyncReport report = service.syncAll();
@@ -110,7 +111,7 @@ class SyncControllerAndServiceTest {
         when(teamRepo.findByApiId(10)).thenReturn(Optional.empty(), Optional.of(home));
         when(teamRepo.findByApiId(20)).thenReturn(Optional.of(away));
         when(teamRepo.save(any(Team.class))).thenAnswer(inv -> inv.getArgument(0));
-        when(matchRepo.findByApiId(500)).thenReturn(Optional.of(existing));
+        when(matchRepo.findLockedByApiId(500)).thenReturn(Optional.of(existing));
 
         when(client.fetchTeams("PL", 2026)).thenReturn(new FootballDataTeamsResponse(List.of(
                 new ApiTeam(10, "Arsenal", "Arsenal", "ARS", null, "Emirates Stadium", new ApiArea(1, "England"))
@@ -122,7 +123,8 @@ class SyncControllerAndServiceTest {
 
         FootballDataSyncService service = new FootballDataSyncService(
                 client, properties, competitionRepo, stadiumRepo, teamRepo, matchRepo,
-                txTemplate, mock(CacheManager.class), mock(StringRedisTemplate.class), clock, mock(org.springframework.context.ApplicationEventPublisher.class)
+                txTemplate, mock(CacheManager.class), mock(StringRedisTemplate.class), clock, mock(org.springframework.context.ApplicationEventPublisher.class),
+                mock(com.backend.match.service.match.MatchLifecycle.class)
         );
 
         SyncReport report = service.syncAll();

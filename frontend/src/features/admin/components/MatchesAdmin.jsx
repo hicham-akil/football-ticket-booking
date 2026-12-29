@@ -203,26 +203,28 @@ export function MatchesAdmin() {
                   {kickoff(match.kickoffAt)} · {match.stadiumName || "Stadium not set"}
                 </p>
                 <p className="text-center text-meta">
-                  {match.published
-                    ? "Published"
-                    : !before(match.kickoffAt, 3, now)
-                      ? "Unpublished · Publication closed (3 hours before kickoff)"
-                      : !match.stadiumName
-                        ? "Unpublished · Stadium required"
-                        : match.publicationStatus === "NO_ZONES"
-                          ? "Unpublished · Configure stadium zones first"
-                          : match.publicationStatus === "INVALID_STATUS"
-                            ? "Unpublished · Match must be scheduled or timed"
-                            : "Unpublished · Ready for publication until " +
-                              date(
-                                new Date(
-                                  timestamp(match.kickoffAt) - 10800000,
-                                ).toISOString(),
-                              )}
+                  {match.status === "CANCELLED"
+                    ? "Cancelled permanently"
+                    : match.published
+                      ? "Published"
+                      : !before(match.kickoffAt, 3, now)
+                        ? "Unpublished · Publication closed (3 hours before kickoff)"
+                        : !match.stadiumName
+                          ? "Unpublished · Stadium required"
+                          : match.publicationStatus === "NO_ZONES"
+                            ? "Unpublished · Configure stadium zones first"
+                            : match.publicationStatus === "INVALID_STATUS"
+                              ? "Unpublished · Match must be scheduled or timed"
+                              : "Unpublished · Ready for publication until " +
+                                date(
+                                  new Date(
+                                    timestamp(match.kickoffAt) - 10800000,
+                                  ).toISOString(),
+                                )}
                 </p>
               </div>
               <div className="flex flex-wrap items-end gap-2">
-                {admin && (
+                {admin && match.status !== "CANCELLED" && (
                   <form
                     key={match.status}
                     className="flex flex-wrap items-end gap-2"
@@ -231,6 +233,19 @@ export function MatchesAdmin() {
                       if (!matchesState.data || action.busy) return;
                       const status = new FormData(e.currentTarget).get("status");
                       action.run(async () => {
+                        if (
+                          status === "CANCELLED" &&
+                          !(await ask(
+                            "Cancel match permanently?",
+                            match.homeTeamName +
+                              " vs " +
+                              match.awayTeamName +
+                              " will close for booking and entry. Holds and listings will be released. Unused tickets will be refunded to their current owners at the price paid. This cannot be undone.",
+                            "Cancel match",
+                            true,
+                          ))
+                        )
+                          return;
                         setNotice("");
                         await updateMatchStatus(match.id, status);
                         setNotice("Match status updated.");
@@ -255,7 +270,7 @@ export function MatchesAdmin() {
                     </Button>
                   </form>
                 )}
-                {admin && match.published && (
+                {admin && match.published && match.status !== "CANCELLED" && (
                   <Button
                     variant="outline"
                     disabled={action.busy || !matchesState.data}
@@ -287,6 +302,7 @@ export function MatchesAdmin() {
                   disabled={
                     action.busy ||
                     !matchesState.data ||
+                    match.status === "CANCELLED" ||
                     ["NO_ZONES", "NO_STADIUM"].includes(match.publicationStatus)
                   }
                   onClick={() => {

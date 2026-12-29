@@ -50,6 +50,9 @@ spring:
       timeout: 2s
 
 app:
+  admission:
+    before-kickoff: ${ADMISSION_BEFORE_KICKOFF:2h}
+    after-kickoff: ${ADMISSION_AFTER_KICKOFF:30m}
   # Starter MAD rates, not provider data. Keys use competition codes, team API IDs
   # (derbies: lower-higher API ID), and local stadium IDs respectively.
   pricing:

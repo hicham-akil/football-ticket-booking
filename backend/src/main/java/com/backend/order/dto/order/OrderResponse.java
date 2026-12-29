@@ -29,6 +29,7 @@ public record OrderResponse(
         String competitionCode,
         String stadiumCity,
         String stadiumName,
-        LocalDateTime expiresAt
+        LocalDateTime expiresAt,
+        BigDecimal refundAmount
 ) {
 }
