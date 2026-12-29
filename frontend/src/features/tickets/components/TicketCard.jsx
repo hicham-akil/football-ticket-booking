@@ -43,7 +43,10 @@ export function TicketCard({ t, stale = false, detail = false }) {
           Simulated refund: {money(t.refundAmount)}
         </p>
       )}
-      {validTicketId(t.id) && (
+      {t.status === "VALID" && t.resaleOpen === false && (
+        <p className="text-meta text-ink-soft">Resale is closed for this match.</p>
+      )}
+      {!detail && validTicketId(t.id) && (
         <Link
           className="text-meta font-semibold text-ink hover:text-brand"
           to={generatePath(TICKET_DETAILS_ROUTE, { id: t.id })}

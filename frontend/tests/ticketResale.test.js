@@ -53,3 +53,8 @@ test("resale rejects unavailable tickets, invalid caps and kickoff boundaries", 
   assert.equal(canResellTicket(ticket, 22, now + 1000), false);
   assert.equal(canResellTicket({ ...ticket, kickoffAt: null }, 22, now), false);
 });
+
+test("server-side sales pauses hide listing actions without changing ticket validity", () => {
+  assert.equal(canResellTicket({ ...ticket, resaleOpen: false }, 22, now), false);
+  assert.equal(canResellTicket({ ...ticket, resaleOpen: true }, 22, now), true);
+});

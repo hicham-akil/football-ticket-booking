@@ -24,7 +24,7 @@ import { StatusBadge } from "../../../shared/ui/badge.jsx";
 import { SummaryCard } from "../../../shared/ui/SummaryCard.jsx";
 import { TeamCrest } from "../../../shared/ui/TeamCrest.jsx";
 import { kickoff, money } from "../../../shared/lib/formatters.js";
-import { paymentReference } from "../../../shared/lib/rules.js";
+import { paymentReference, remaining } from "../../../shared/lib/rules.js";
 import { resaleState } from "../model/resaleState.js";
 import {
   listingPath,
@@ -39,7 +39,7 @@ export function ResalePurchase({ id }) {
   const { user } = useAuth();
   const flash = useFlash();
   const listingState = useData(user ? viewerListingPath(id) : listingPath(id), {
-      poll: 5000,
+      poll: 10000,
       publicOnly: !user,
     }),
     now = useNow(),
@@ -173,7 +173,7 @@ export function ResalePurchase({ id }) {
               </li>
               <li className="flex items-center gap-2">
                 <Clock3 size={14} aria-hidden="true" className="shrink-0 text-ink-soft" />
-                Seat held for 10 minutes during checkout
+                Seat held for up to 10 minutes, ending by kickoff
               </li>
               <li className="flex items-center gap-2">
                 <Check size={14} aria-hidden="true" className="shrink-0 text-ink-soft" />
@@ -198,8 +198,26 @@ export function ResalePurchase({ id }) {
                 disabled={action.busy}
                 onClick={() => submit()}
               >
-                Reserve for 10 minutes
+                {remaining(v.kickoffAt, now) < 600
+                  ? "Reserve until kickoff"
+                  : "Reserve for 10 minutes"}
               </Button>
+            )}
+            {v.isBuyer && v.status === "RESERVED" && !canPay && (
+              <div className="grid gap-2">
+                <p role="status">
+                  {remaining(v.reservedUntil, now) === 0
+                    ? "Your resale reservation has expired."
+                    : "Check the reservation before paying."}
+                </p>
+                <Button
+                  variant="inverseOutline"
+                  disabled={action.busy}
+                  onClick={listingState.refresh}
+                >
+                  Check availability
+                </Button>
+              </div>
             )}
             {sandbox && canPay && (
               <div className="grid gap-2">
@@ -230,12 +248,14 @@ export function ResalePurchase({ id }) {
                 Sign in
               </SignInLink>
             )}
-            <Link
-              className="text-center text-meta font-semibold text-canvas hover:text-highlight"
-              to={MY_TICKETS_ROUTE}
-            >
-              My tickets
-            </Link>
+            {(!user || user.role === "SUPPORTER") && (
+              <Link
+                className="text-center text-meta font-semibold text-canvas hover:text-highlight"
+                to={MY_TICKETS_ROUTE}
+              >
+                My tickets
+              </Link>
+            )}
           </SummaryCard>
         </article>
       )}

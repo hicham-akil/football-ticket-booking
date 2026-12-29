@@ -72,6 +72,7 @@ class SyncControllerAndServiceTest {
         SyncReport report = service.syncAll();
 
         assertThat(report.skippedDueToMissingToken()).isTrue();
+        assertThat(service.lastReport()).isEqualTo(report);
         assertThat(report.competitionsProcessed()).isZero();
         verify(client, never()).fetchTeams(any(), any(Integer.class));
     }

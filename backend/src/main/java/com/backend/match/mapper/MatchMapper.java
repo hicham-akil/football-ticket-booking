@@ -37,11 +37,12 @@ public class MatchMapper {
                 match.getStadium() == null ? null : match.getStadium().getId(),
                 match.getMaxTicketsPerUser(),
                 match.isPublished() && match.getKickoffAt().isAfter(now)
-                        && scheduled && inventory != null && inventory.getAvailableSeats() > 0,
+                        && !match.isSalesPaused() && scheduled && inventory != null && inventory.getAvailableSeats() > 0,
                 inventory == null ? null : inventory.getFromPrice(),
                 inventory == null ? 0 : inventory.getAvailableSeats(),
                 publication,
-                com.backend.common.CountryFlags.key(match.getCompetition().getCountry())
+                com.backend.common.CountryFlags.key(match.getCompetition().getCountry()),
+                match.isSalesPaused()
         );
     }
 }

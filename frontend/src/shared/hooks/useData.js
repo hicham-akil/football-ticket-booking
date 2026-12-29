@@ -43,8 +43,11 @@ export function useData(
     let active = true,
       controller = null;
 
+    let failures = 0,
+      timer;
     async function load() {
       if (controller) return;
+      clearTimeout(timer);
 
       controller = new AbortController();
 
@@ -61,11 +64,13 @@ export function useData(
             : await (publicOnly ? getPublic : get)(path, {
                 signal: controller.signal,
               });
+        failures = 0;
         if (active) set({ key, version, data, error: "", loading: false });
       } catch (e) {
         if (!active || controller.signal.aborted) return;
         const status = e.response?.status;
         const retryable = !status || status === 408 || status === 429 || status >= 500;
+        failures = retryable ? Math.min(3, failures + 1) : Infinity;
         set((prev) => ({
           key,
           version,
@@ -82,20 +87,27 @@ export function useData(
               : null,
         }));
       } finally {
+        if (active && poll && Number.isFinite(failures)) {
+          timer = setTimeout(foreground, poll * 2 ** failures);
+        }
         controller = null;
       }
     }
 
     load();
 
-    const id = poll ? setInterval(load, poll) : null;
-    window.addEventListener("focus", load);
+    function foreground() {
+      if (!document.hidden) load();
+    }
+    window.addEventListener("focus", foreground);
+    if (poll) document.addEventListener("visibilitychange", foreground);
 
     return () => {
       active = false;
       controller?.abort();
-      clearInterval(id);
-      window.removeEventListener("focus", load);
+      clearTimeout(timer);
+      window.removeEventListener("focus", foreground);
+      document.removeEventListener("visibilitychange", foreground);
     };
   }, [key, version, poll]);
 

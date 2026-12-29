@@ -19,7 +19,8 @@ export function LoginRegisterForm({ register, onAuthenticated, onSwitch }) {
   return (
     <>
       <form
-        className="grid grid-cols-2 gap-2.5 [&>label]:m-0 [&_input]:h-touch"
+        aria-busy={action.busy}
+        className="grid grid-cols-2 max-[400px]:grid-cols-1 gap-2.5 [&>label]:m-0 [&_input]:h-touch"
         onInvalid={(event) => {
           // Native validation does not consistently focus the first invalid field.
           // React bubbles an invalid event for every failing control.
@@ -45,15 +46,16 @@ export function LoginRegisterForm({ register, onAuthenticated, onSwitch }) {
           <>
             <label>
               First name
-              <Input name="firstName" maxLength={60} required />
+              <Input autoComplete="given-name" name="firstName" maxLength={60} required />
             </label>
             <label>
               Last name
-              <Input name="lastName" maxLength={60} required />
+              <Input autoComplete="family-name" name="lastName" maxLength={60} required />
             </label>
             <label className="col-span-full">
               Phone (optional)
               <Input
+                autoComplete="tel"
                 name="phone"
                 type="tel"
                 placeholder="+212612345678"

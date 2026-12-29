@@ -83,6 +83,7 @@ function MatchScreen({ id }) {
     soldOut,
     selectionNotice,
     held,
+    reserved,
     reserve,
     changeZone,
     suggest,
@@ -91,7 +92,7 @@ function MatchScreen({ id }) {
   const navigate = useNavigate();
   const [highlight, setHighlight] = useState(null);
   const flash = useFlash();
-  const stands = list(zones.data);
+  const stands = list(zones.data ?? zones.stale);
   const stand = stands.find((s) => s.zoneId === selectedZoneId);
   const [ask, confirmation] = useConfirmation();
   async function selectZone(zoneId) {
@@ -161,16 +162,23 @@ function MatchScreen({ id }) {
                   Official resale
                 </Link>
               </div>
-              {soldOut ? (
+              {match.salesPaused ? (
+                <p role="status" className="my-4 text-center text-warning">
+                  Ticket sales are paused. Existing reservations keep their original
+                  deadlines.
+                </p>
+              ) : soldOut ? (
                 <p role="status" className="my-4 text-center">
                   No seats available. Check official resale or try again later.
                 </p>
               ) : (
                 <Steps />
               )}
-              {matchState.data && !bookingOpen(matchState.data, now) && (
-                <p className="text-danger">Booking is not open for this match.</p>
-              )}
+              {matchState.data &&
+                !match.salesPaused &&
+                !bookingOpen(matchState.data, now) && (
+                  <p className="text-danger">Booking is not open for this match.</p>
+                )}
               {held && (
                 <p>
                   You already have a reservation or order in progress.{" "}
@@ -184,7 +192,7 @@ function MatchScreen({ id }) {
                   selectedZone={selectedZoneId}
                   highlight={highlight}
                   onHighlight={setHighlight}
-                  busy={action.busy}
+                  busy={action.busy || !zones.data}
                   onChange={selectZone}
                 />
                 <Card as="section" className="min-w-0 max-tablet:p-3">
@@ -195,7 +203,7 @@ function MatchScreen({ id }) {
                     highlight={highlight}
                     onHighlight={setHighlight}
                     onChange={selectZone}
-                    busy={action.busy}
+                    busy={action.busy || !zones.data}
                   />
                   {stand && (
                     <p className="mt-2 text-legend text-ink-soft">
@@ -207,6 +215,7 @@ function MatchScreen({ id }) {
                   <Status
                     state={seats}
                     layout="seats"
+                    showStale
                     subject="seats"
                     empty="No seats were found in this stand."
                   />
@@ -232,8 +241,9 @@ function MatchScreen({ id }) {
                     available={available}
                     now={now}
                     picked={picked}
+                    reserved={reserved}
                     limit={limit}
-                    disabled={!open || action.busy || held}
+                    disabled={!open || !seats.data || action.busy || held}
                     onToggle={toggleSeat}
                   />
                   {(page > 0 || seats.data?.totalPages > 1) && (
@@ -279,9 +289,19 @@ function MatchScreen({ id }) {
                       {picked.length > limit && " Remove seats to continue."}
                     </small>
                   </div>
+                  {picked.length > 0 && selected.length !== picked.length && (
+                    <p role="status">Checking current availability and prices…</p>
+                  )}
+                  {!auth.user && (
+                    <p className="text-meta text-on-dark">
+                      Adding seats to your cart does not reserve them. Sign in at checkout
+                      to confirm availability.
+                    </p>
+                  )}
                   {selectionNotice && <p role="status">{selectionNotice}</p>}
                   <ActionError action={action} />
-                  {soldOut || !sandbox ? null : auth.user?.role === "SUPPORTER" ? (
+                  {soldOut || match.salesPaused || !sandbox ? null : auth.user?.role ===
+                    "SUPPORTER" ? (
                     <Button
                       variant="inverse"
                       busy={action.busy}
@@ -296,7 +316,9 @@ function MatchScreen({ id }) {
                       onClick={() =>
                         action.run(async () => {
                           if (await reserve())
-                            flash.success("Seats reserved for 10 minutes.");
+                            flash.success(
+                              "Seats reserved. Check the deadline in your cart.",
+                            );
                         })
                       }
                     >

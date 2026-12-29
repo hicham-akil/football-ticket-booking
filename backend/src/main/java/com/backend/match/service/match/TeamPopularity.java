@@ -66,7 +66,7 @@ public class TeamPopularity {
                     SELECT id FROM matches WHERE (home_team_id=? OR away_team_id=?)
                     AND kickoff_at > ? AND status IN ('TIMED','SCHEDULED') ORDER BY id
                     """, Integer.class, id, id, LocalDateTime.now(clock));
-            matches.forEach(pricing::preview);
+            matches.forEach(pricing::refresh);
         }
         return new Club(id, club.name(), rating);
     }

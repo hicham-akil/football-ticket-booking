@@ -136,7 +136,7 @@ public class JwtService {
         try {
             userIdRaw = redisTemplate.opsForValue().getAndDelete(key);
         } catch (DataAccessException ex) {
-            log.error("Redis unavailable while validating refresh token: {}", ex.getMessage());
+            log.warn("Redis unavailable while validating refresh token");
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Authentication service temporarily unavailable");
         }
         if (userIdRaw == null) {

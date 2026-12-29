@@ -59,6 +59,9 @@ public class Match {
     @Column(name = "is_published", nullable = false)
     private boolean published = false;
 
+    @Column(name = "sales_paused", nullable = false)
+    private boolean salesPaused;
+
     @Column(name = "created_at", insertable = false, updatable = false)
     private LocalDateTime createdAt;
 

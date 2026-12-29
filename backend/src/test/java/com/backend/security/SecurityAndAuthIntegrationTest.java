@@ -35,6 +35,25 @@ class SecurityAndAuthIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
+    @Autowired private org.springframework.data.redis.core.StringRedisTemplate redis;
+
+    @Test
+    void countersRepairMissingExpiryAndUseIndependentEndpointBudgets() throws Exception {
+        String ip = "192.0.2.45";
+        String key = "rate:auth:/api/auth/forgot-password:" + ip;
+        redis.opsForValue().set(key, "3");
+        mockMvc.perform(post("/api/auth/forgot-password").with(req -> { req.setRemoteAddr(ip); return req; })
+                        .header("X-Forwarded-For", "192.0.2.200")
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isTooManyRequests()).andExpect(header().exists("Retry-After"));
+        assertThat(redis.getExpire(key)).isBetween(1L, 60L);
+        redis.opsForValue().set("rate:auth:/api/auth/refresh:" + ip, "59");
+        for (int n = 0; n < 2; n++) {
+            mockMvc.perform(post("/api/auth/refresh").with(req -> { req.setRemoteAddr(ip); return req; })
+                            .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                    .andExpect(n == 0 ? status().isBadRequest() : status().isTooManyRequests());
+        }
+    }
 
     @Autowired
     private ObjectMapper objectMapper;

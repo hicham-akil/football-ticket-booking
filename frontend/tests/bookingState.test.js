@@ -182,3 +182,10 @@ test("reject foreign, closed, unknown and expired orders even after a long confi
     null,
   );
 });
+
+test("a lost checkout stays recoverable after the seat hold expires", () => {
+  const host = browser();
+  const pending = { ...lock, uncertain: true };
+  saveBooking(11, pending, host);
+  assert.deepEqual(restoreBooking(11, now + 610000, host), pending);
+});

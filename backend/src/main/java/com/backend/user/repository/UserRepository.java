@@ -26,6 +26,16 @@ public interface UserRepository extends JpaRepository<User, Integer> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<User> findLockedById(Integer id);
 
+    // Recheck the role under the same lock used for ticket limits and payment.
+    default User lockSupporter(Integer id) {
+        var user = findLockedById(id).orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.NOT_FOUND, "User not found"));
+        if (user.getRole() != Role.SUPPORTER)
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN, "A supporter account is required");
+        return user;
+    }
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<User> findLockedByEmail(String email);
 

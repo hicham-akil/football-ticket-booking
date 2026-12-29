@@ -30,6 +30,8 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class SecurityConfig {
 
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
+    private final org.springframework.core.env.Environment environment;
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final AuthRateLimitFilter authRateLimitFilter;
     private final RestAuthenticationEntryPoint authenticationEntryPoint;
@@ -55,6 +57,8 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        boolean production = environment.matchesProfiles("prod", "production");
+        if (production) http.redirectToHttps(Customizer.withDefaults());
         http
                 .cors(Customizer.withDefaults())
                 .csrf(AbstractHttpConfigurer::disable)
@@ -70,12 +74,14 @@ public class SecurityConfig {
                                 "/api/stadiums/**", "/api/zones/**", "/api/teams/**",
                                 "/api/resale", "/api/resale/{id:[0-9]+}").permitAll()
                         .requestMatchers("/actuator/health", "/error").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/matches/*/seats/lock", "/api/orders",
+                        .requestMatchers(HttpMethod.POST, "/api/matches/*/seats/lock", "/api/matches/*/seats/unlock",
+                                "/api/orders", "/api/resale",
                                 "/api/orders/*/pay", "/api/resale/*/reserve", "/api/resale/*/pay")
                             .hasRole("SUPPORTER")
                         .anyRequest().authenticated())
                 .addFilterBefore(authRateLimitFilter, UsernamePasswordAuthenticationFilter.class)
-                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterAfter(new StaffAuditFilter(jdbc), JwtAuthenticationFilter.class);
 
         return http.build();
     }

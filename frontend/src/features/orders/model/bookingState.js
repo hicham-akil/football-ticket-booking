@@ -78,12 +78,20 @@ export function restoreBooking(userId, now = Date.now(), host = globalThis) {
     // Never extend the payment window from a stale cached deadline.
     booking.expiresAt = orderExpiry(order);
   }
-  if (booking.expiresAt !== null && !(remaining(booking.expiresAt, now) > 0)) return null;
+  if (booking.expiresAt !== null) {
+    const left = remaining(booking.expiresAt, now);
+    // A timeout is not proof a pending submission failed. Restore only for verification.
+    if (left === null || (!left && !booking.uncertain)) return null;
+  }
   return booking;
 }
 
 export function needsReplacement(booking, order) {
-  return booking && booking.order?.id !== order.id && remaining(booking.expiresAt) !== 0;
+  return (
+    booking &&
+    booking.order?.id !== order.id &&
+    (booking.uncertain || remaining(booking.expiresAt) !== 0)
+  );
 }
 
 export function resumeOrder(booking, order, userId, confirmReplace) {

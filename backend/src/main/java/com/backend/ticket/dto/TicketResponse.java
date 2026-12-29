@@ -28,6 +28,7 @@ public record TicketResponse(
         String competitionCode,
         String stadiumCity,
         BigDecimal refundAmount,
-        LocalDateTime refundedAt
+        LocalDateTime refundedAt,
+        boolean resaleOpen
 ) {
 }

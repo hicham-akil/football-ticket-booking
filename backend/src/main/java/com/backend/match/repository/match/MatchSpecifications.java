@@ -46,7 +46,7 @@ public final class MatchSpecifications {
                             cb.and(cb.equal(status, com.backend.seat.enums.SeatStatus.LOCKED),
                                     cb.lessThanOrEqualTo(seat.get("lockExpiresAt"), now))),
                     maxPrice == null ? cb.conjunction() : cb.le(seat.get("price"), maxPrice));
-            return cb.exists(available);
+            return cb.and(cb.isFalse(root.get("salesPaused")), cb.exists(available));
         };
     }
 

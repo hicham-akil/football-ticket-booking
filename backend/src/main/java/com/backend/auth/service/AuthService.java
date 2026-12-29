@@ -77,7 +77,7 @@ public class AuthService {
             jwtService.revokeRefreshToken(refreshToken);
         }
         SecurityContextHolder.clearContext();
-        log.info("User logged out: email: {}", email);
+        log.info("User logged out");
     }
 
     private AuthResponse issueTokens(User user) {

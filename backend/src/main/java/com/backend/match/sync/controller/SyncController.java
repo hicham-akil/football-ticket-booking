@@ -20,6 +20,15 @@ public class SyncController {
 
     private final FootballDataSyncService syncService;
 
+    public record Progress(boolean running, com.backend.match.sync.dto.SyncReport report) {}
+
+    @org.springframework.web.bind.annotation.GetMapping("/football-data")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ApiResponse<Progress> progress() {
+        return ApiResponse.of("Football-data sync status",
+                new Progress(syncService.isSyncRunning(), syncService.lastReport()));
+    }
+
     @PostMapping("/football-data")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<Map<String, String>>> syncFootballData() {

@@ -76,3 +76,7 @@ test("viewer permissions are required even with stale participant IDs", () => {
     false,
   );
 });
+
+test("kickoff closes resale payment even when an older reservation expires later", () => {
+  assert.equal(state({ kickoffAt: now }).canPay, false);
+});

@@ -172,6 +172,12 @@ export function useCheckout() {
     });
   const expire = () => {
     setNoticeTone("warning");
+    if (uncertain) {
+      setNotice(
+        "The timer ended before confirmation. Check your order status before trying again.",
+      );
+      return;
+    }
     setNotice(
       order
         ? "The payment deadline has passed. Check My orders."

@@ -25,7 +25,7 @@ public interface ResaleListingRepository extends JpaRepository<ResaleListing, In
             WHERE (r.status = 'ACTIVE' OR (r.status = 'RESERVED' AND r.reservedUntil <= :now))
               AND :includeActive = true
               AND r.ticket.status = 'FOR_SALE' AND r.ticket.owner = r.seller
-              AND r.ticket.seat.match.published = true
+              AND r.ticket.seat.match.published = true AND r.ticket.seat.match.salesPaused = false
               AND r.ticket.seat.match.status IN ('SCHEDULED','TIMED')
               AND r.ticket.seat.match.kickoffAt > :now
               AND (:matchId IS NULL OR r.ticket.seat.match.id = :matchId)

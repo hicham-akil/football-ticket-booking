@@ -77,12 +77,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(properties = {
         "app.football-data.sync-on-startup-if-empty=false",
         "app.football-data.token=",
-        "app.security.rate-limit.enabled=false"
+        "app.security.rate-limit.enabled=false",
+        // Use Boot's real sender configuration. No external SMTP or delivery during these transaction tests.
+        "spring.mail.host=127.0.0.1",
+        "spring.mail.port=1",
+        "footpass.recovery.from=sender@example.com",
+        "app.email.interval=1d"
 })
 @AutoConfigureMockMvc
 class TicketingHttpAndConcurrencyIntegrationTest {
 
     @Autowired private MockMvc mockMvc;
+    @Autowired private com.backend.match.service.match.MatchPricing pricing;
     @Autowired private MatchAdminService matchAdmin;
     @Autowired private org.springframework.transaction.support.TransactionTemplate transactions;
     @Autowired private ObjectMapper objectMapper;
@@ -388,6 +394,127 @@ class TicketingHttpAndConcurrencyIntegrationTest {
         return orderService.createOrder(f.owner().id(), new CreateOrderRequest(f.id(), ids));
     }
 
+    @Test
+    void retriesDoNotExtendHoldsAndSalesPauseHonorsExistingBuyers() throws Exception {
+        var f = publishFixture(69501);
+        var first = f.seats().subList(0, 2);
+        var held = seatService.lockSeats(f.id(), user1.getId(), new SeatLockRequest(first));
+        int zone = held.seats().getFirst().zoneId();
+        jdbcTemplate.update("UPDATE seats SET lock_expires_at=DATE_SUB(lock_expires_at, INTERVAL 2 MINUTE) WHERE match_id=? AND status='LOCKED'", f.id());
+        var retry = seatService.lockSeats(f.id(), user1.getId(), new SeatLockRequest(first));
+        assertThat(retry.lockExpiresAt()).isEqualTo(held.lockExpiresAt().minusMinutes(2));
+        assertThat(succeedsOrConflicts(() -> seatService.lockSeats(f.id(), user1.getId(),
+                new SeatLockRequest(f.seats().subList(1, 3))))).isFalse();
+        assertThat(succeedsOrConflicts(() -> seatService.lockSeats(f.id(), user1.getId(),
+                new SeatLockRequest(first.subList(0, 1))))).isFalse();
+        mockMvc.perform(get("/api/matches/" + f.id() + "/seats/suggestions?zoneId=" + zone + "&count=2"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(2))
+                .andExpect(jsonPath("$.data[0].id").value(f.seats().get(2)))
+                .andExpect(jsonPath("$.data[1].page").value(0));
+        mockMvc.perform(get("/api/matches/" + f.id() + "/seats/suggestions?zoneId=" + zone + "&count=11"))
+                .andExpect(status().isBadRequest());
+        var path = "/api/admin/matches/" + f.id() + "/sales";
+        for (var token : List.of(user1Token, mgmtToken, adminToken)) {
+            mockMvc.perform(patch(path).header("Authorization", "Bearer " + token)
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"paused\":true}"))
+                    .andExpect(token.equals(adminToken) ? status().isNoContent() : status().isForbidden());
+        }
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM staff_audit WHERE target=?", Integer.class, path))
+                .isEqualTo(3);
+        assertThat(succeedsOrConflicts(() -> seatService.lockSeats(f.id(), user2.getId(),
+                new SeatLockRequest(f.seats().subList(3, 4))))).isFalse();
+        assertThat(seatService.lockSeats(f.id(), user1.getId(), new SeatLockRequest(first)).lockExpiresAt())
+                .isEqualTo(retry.lockExpiresAt());
+        var order = orderService.createOrder(user1.getId(), new CreateOrderRequest(f.id(), first));
+        orderService.pay(order.id(), f.owner(), new PaymentRequest("paused-payment", true));
+        assertThat(succeedsOrConflicts(() -> matchAdmin.unpublish(f.id()))).isFalse();
+        matchAdmin.pauseSales(f.id(), false);
+        assertThat(pending(f, 3, 4).status()).isEqualTo(OrderStatus.PENDING);
+        mockMvc.perform(post("/api/resale").header("Authorization", "Bearer " + adminToken)
+                .contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void historySurvivesUnpublicationAndKickoffCapsBothDeadlines() throws Exception {
+        var f = publishFixture(69502);
+        var history = pending(f, 0, 1);
+        orderService.cancel(history.id(), f.owner());
+        var zoneId = history.items().getFirst().zoneId();
+        var request = new com.backend.match.dto.match.PublishMatchRequest(
+                List.of(new com.backend.match.dto.match.PublishMatchRequest.ZonePrice(zoneId, BigDecimal.valueOf(70))), 4);
+        matchAdmin.unpublish(f.id());
+        assertThat(succeedsOrConflicts(() -> matchAdmin.publish(f.id(), request))).isFalse();
+        matchAdmin.publish(f.id(), new com.backend.match.dto.match.PublishMatchRequest(
+                request.zonePrices(), 4, pricing.preview(f.id()).revision(), List.of()));
+        assertThat(orderService.getById(history.id(), f.owner()).items()).isEqualTo(history.items());
+        assertThat(seatRepository.countByMatchId(f.id())).isEqualTo(10);
+        var kickoff = LocalDateTime.now(java.time.ZoneOffset.UTC).plusMinutes(5).withNano(0);
+        jdbcTemplate.update("UPDATE matches SET kickoff_at=? WHERE id=?", kickoff, f.id());
+        var ids = f.seats().subList(0, 1);
+        var lock = seatService.lockSeats(f.id(), user1.getId(), new SeatLockRequest(ids));
+        assertThat(lock.seats().getFirst().price()).isEqualByComparingTo("70");
+        assertThat(lock.lockExpiresAt()).isEqualTo(kickoff);
+        var order = orderService.createOrder(user1.getId(), new CreateOrderRequest(f.id(), ids));
+        assertThat(order.expiresAt()).isEqualTo(kickoff);
+        assertThat(orderService.createOrder(user1.getId(), new CreateOrderRequest(f.id(), ids)).expiresAt()).isEqualTo(kickoff);
+    }
+
+    @Test
+    void suggestionsStayInOneRowAndCrossInventoryPagesWithoutHoldingSeats() throws Exception {
+        var f = publishFixture(69503);
+        var zone = jdbcTemplate.queryForObject("SELECT zone_id FROM seats WHERE id=?", Integer.class, f.seats().getFirst());
+        matchAdmin.unpublish(f.id());
+        jdbcTemplate.update("UPDATE zones SET seats_per_row=51,row_count=2 WHERE id=?", zone);
+        matchAdmin.publish(f.id(), new com.backend.match.dto.match.PublishMatchRequest(
+                List.of(new com.backend.match.dto.match.PublishMatchRequest.ZonePrice(zone, BigDecimal.valueOf(50))), 4));
+        jdbcTemplate.update("""
+                UPDATE seats SET status='LOCKED', locked_by=?, lock_expires_at=DATE_ADD(UTC_TIMESTAMP(),INTERVAL 2 MINUTE)
+                WHERE match_id=? AND NOT (seat_row=1 AND seat_number=51 OR seat_row=2 AND seat_number IN (1,49,50))
+                """, user2.getId(), f.id());
+        var suggestion = seatService.suggest(f.id(), zone, 2);
+        assertThat(suggestion).extracting(SeatService.SuggestedSeat::page).containsExactly(0, 1);
+        assertThat(seatService.suggest(f.id(), zone, 3)).isEmpty();
+        assertThat(seatRepository.findAllById(suggestion.stream().map(SeatService.SuggestedSeat::id).toList()))
+                .allMatch(seat -> seat.getStatus() == SeatStatus.AVAILABLE && seat.getSeatRow() == 2);
+    }
+
+    @Test
+    void onlyCommittedPaymentsQueueMailAndExistingResaleHoldsSurvivePause() throws Exception {
+        var f = publishFixture(69504);
+        var order = pending(f, 0, 2);
+        String reference = "Order #" + order.id();
+        String queued = "SELECT COUNT(*) FROM booking_email WHERE reference=?";
+        var payment = new PaymentRequest("queued-payment", true);
+        var checkout = new org.springframework.transaction.support.TransactionTemplate(
+                transactions.getTransactionManager());
+        checkout.setIsolationLevel(org.springframework.transaction.TransactionDefinition.ISOLATION_READ_COMMITTED);
+        checkout.executeWithoutResult(tx -> {
+            orderService.pay(order.id(), f.owner(), payment);
+            tx.setRollbackOnly();
+        });
+        assertThat(jdbcTemplate.queryForObject(queued, Integer.class, reference)).isZero();
+        assertThat(orderService.getById(order.id(), f.owner()).status()).isEqualTo(OrderStatus.PENDING);
+        orderService.pay(order.id(), f.owner(), payment);
+        orderService.pay(order.id(), f.owner(), payment);
+        assertThat(jdbcTemplate.queryForObject(queued, Integer.class, reference)).isOne();
+        var issued = ticketStore.findByOrderId(order.id());
+        var reserved = resaleService.createListing(user1.getId(),
+                new CreateResaleListingRequest(issued.getFirst().getId(), BigDecimal.TEN));
+        var other = resaleService.createListing(user1.getId(),
+                new CreateResaleListingRequest(issued.getLast().getId(), BigDecimal.TEN));
+        resaleService.reserveListing(reserved.id(), user2.getId());
+        matchAdmin.pauseSales(f.id(), true);
+        assertThat(succeedsOrConflicts(() -> resaleService.reserveListing(other.id(), user2.getId()))).isFalse();
+        var accepted = new PaymentRequest("queued-resale", true);
+        resaleService.payListing(reserved.id(), user2.getId(), accepted);
+        resaleService.payListing(reserved.id(), user2.getId(), accepted);
+        assertThat(jdbcTemplate.queryForObject(queued, Integer.class, "Resale #" + reserved.id())).isOne();
+        var ticket = ticketStore.findWithDetailsById(issued.getFirst().getId()).orElseThrow();
+        jdbcTemplate.update("UPDATE matches SET kickoff_at=? WHERE id=?",
+                LocalDateTime.now(java.time.ZoneOffset.UTC).plusMinutes(10), f.id());
+        assertThat(ticketService.validateQr(new QrValidationRequest(ticket.getQrToken(), f.id())).valid()).isTrue();
+    }
+
     private void cancelMatch(Fixture f) {
         matchAdmin.updateStatus(f.id(), new UpdateMatchStatusRequest(MatchStatus.CANCELLED));
     }
@@ -610,10 +737,13 @@ class TicketingHttpAndConcurrencyIntegrationTest {
         var listing = resaleService.createListing(owner.id(),
                 new CreateResaleListingRequest(ticket.getId(), new BigDecimal("45.00")));
         assertThat(ticketService.getById(ticket.getId(), owner).qrToken()).isNull();
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> resaleService.reserveListing(listing.id(), mgmt.getId()))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class).hasMessageContaining("403");
+        var competitor = userRepository.save(User.create("Second", "Buyer", "other.buyer@example.com", null, "hash", Role.SUPPORTER));
         var winners = race(() -> succeedsOrConflicts(() -> resaleService.reserveListing(listing.id(), user2.getId())),
-                () -> succeedsOrConflicts(() -> resaleService.reserveListing(listing.id(), mgmt.getId())));
+                () -> succeedsOrConflicts(() -> resaleService.reserveListing(listing.id(), competitor.getId())));
         assertThat(winners).containsExactlyInAnyOrder(true, false);
-        int buyer = winners.getFirst() ? user2.getId() : mgmt.getId();
+        int buyer = winners.getFirst() ? user2.getId() : competitor.getId();
         var resalePayment = new PaymentRequest("race-transfer", true);
         assertThat(race(() -> resaleService.payListing(listing.id(), buyer, resalePayment).status(),
                 () -> resaleService.payListing(listing.id(), buyer, resalePayment).status()))

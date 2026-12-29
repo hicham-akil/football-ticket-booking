@@ -36,7 +36,8 @@ public class TicketMapper {
                 match.getCompetition().getName(),
                 match.getCompetition().getCode(),
                 match.getStadium() == null ? null : match.getStadium().getCity(),
-                ticket.getRefundAmount(), ticket.getRefundedAt()
+                ticket.getRefundAmount(), ticket.getRefundedAt(),
+                match.isPublished() && !match.isSalesPaused() && match.getStatus().allowsBooking()
         );
     }
 }

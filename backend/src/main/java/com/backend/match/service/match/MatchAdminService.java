@@ -7,6 +7,8 @@ import com.backend.match.dto.match.UpdateMatchStatusRequest;
 import com.backend.match.entity.Match;
 import com.backend.match.enums.MatchStatus;
 import com.backend.order.repository.OrderRepository;
+import com.backend.order.entity.Order;
+import com.backend.order.enums.OrderStatus;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -90,9 +92,7 @@ public class MatchAdminService {
         if (!match.getKickoffAt().isAfter(LocalDateTime.now(clock).plusHours(3))) {
             throw conflict("Publication closes three hours before kickoff.");
         }
-        if (seatRepository.existsByMatchId(matchId)) {
-            throw conflict("Seats already exist for this match");
-        }
+        boolean retained = seatRepository.existsByMatchId(matchId);
 
         List<Zone> zones = zoneRepository.findByStadiumIdOrderByNameAsc(match.getStadium().getId());
         if (zones.isEmpty()) {
@@ -103,9 +103,32 @@ public class MatchAdminService {
         checkPricesMatchZones(zones, prices);
         pricing.save(matchId, request, true);
 
+        if (retained) {
+            // Never replace seat IDs referenced by earlier orders.
+            int expected = zones.stream().mapToInt(z -> z.getRowCount() * z.getSeatsPerRow()).sum();
+            if (seatRepository.countByMatchId(matchId) != expected ||
+                    seatRepository.existsByMatchIdAndStatusNot(matchId, SeatStatus.AVAILABLE))
+                throw conflict("Existing seats no longer match this stadium layout.");
+            for (var zone : zones) {
+                var count = jdbcTemplate.queryForObject("""
+                        SELECT COUNT(*) FROM seats WHERE match_id=? AND zone_id=?
+                          AND seat_row BETWEEN 1 AND ? AND seat_number BETWEEN 1 AND ?
+                        """, Integer.class, matchId, zone.getId(), zone.getRowCount(), zone.getSeatsPerRow());
+                if (count == null || count != zone.getRowCount() * zone.getSeatsPerRow())
+                    throw conflict("Existing seats no longer match this stadium layout.");
+                var price = prices.get(zone.getId());
+                jdbcTemplate.update("UPDATE seats SET price=? WHERE match_id=? AND zone_id=? AND price<>?",
+                        price, matchId, zone.getId(), price);
+            }
+        }
+
         int totalSeats = 0;
         List<Object[]> batch = new ArrayList<>(SEAT_BATCH_SIZE);
         for (Zone zone : zones) {
+            if (retained) {
+                totalSeats += zone.getRowCount() * zone.getSeatsPerRow();
+                continue;
+            }
             BigDecimal price = prices.get(zone.getId());
             for (int row = 1; row <= zone.getRowCount(); row++) {
                 for (int number = 1; number <= zone.getSeatsPerRow(); number++) {
@@ -140,16 +163,35 @@ public class MatchAdminService {
         if (!match.isPublished()) {
             throw conflict("Match is not published");
         }
+        var now = LocalDateTime.now(clock);
+        if (!match.getKickoffAt().isAfter(now) || match.getStatus() == MatchStatus.CANCELLED)
+            throw conflict("Only upcoming, non-cancelled matches can be unpublished.");
+        // Take order locks before inventory, as checkout and expiry do.
+        for (var order : orders.lockOpenByMatch(matchId)) {
+            if (order.getStatus() == OrderStatus.PAID || order.getOrderedAt().plus(Order.PENDING_TTL).isAfter(now))
+                throw conflict("Resolve active orders before unpublishing.");
+            order.setStatus(OrderStatus.EXPIRED);
+        }
+        seatRepository.clearStaleHolds(matchId, now);
         if (seatRepository.existsByMatchIdAndStatusNot(matchId, SeatStatus.AVAILABLE)) {
             throw conflict("Match cannot be unpublished because some seats are locked or sold");
         }
 
-        if (orders.existsByMatchId(matchId)) {
-            throw conflict("Cannot remove seats referenced by order history");
-        }
-        seatRepository.deleteByMatchId(matchId);
+        if (!orders.existsByMatchId(matchId)) seatRepository.deleteByMatchId(matchId);
+        match.setSalesPaused(false);
         match.setPublished(false);
         log.info("Match unpublished: id: {}", matchId);
+    }
+
+    @Transactional
+    @CacheEvict(cacheNames = "matches", allEntries = true)
+    public void pauseSales(Integer matchId, boolean paused) {
+        var match = matchRepository.findLockedById(matchId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Match not found"));
+        if (!match.isPublished() || !match.getKickoffAt().isAfter(LocalDateTime.now(clock))
+                || match.getStatus() == MatchStatus.CANCELLED)
+            throw conflict("Only upcoming published matches can change sales availability.");
+        match.setSalesPaused(paused);
     }
 
     @Transactional

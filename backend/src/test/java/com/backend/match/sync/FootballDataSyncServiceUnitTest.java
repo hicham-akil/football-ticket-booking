@@ -104,11 +104,20 @@ class FootballDataSyncServiceUnitTest {
                         mock(com.backend.resale.repository.ResaleListingRepository.class), clock)
         );
 
+        existingMatch.setSalesPaused(true);
         SyncReport report = service.syncAll();
+        assertThat(existingMatch.isSalesPaused()).isTrue();
 
         assertThat(report.competitionsProcessed()).isEqualTo(1);
         assertThat(report.matchesUpserted()).isEqualTo(1);
         assertThat(existingMatch.getStatus()).isEqualTo(MatchStatus.FINISHED);
+        when(client.fetchTeams("PL", 2026)).thenThrow(new org.springframework.web.client.RestClientException("provider"));
+        assertThat(service.syncAll().failedCompetitions()).containsExactly("PL");
+        assertThat(service.lastReport().competitionsProcessed()).isZero();
+        var seasonal = new FootballDataProperties(null, null, 0, null, 0, 0, false, null, null);
+        assertThat(seasonal.seasonAt(java.time.LocalDate.of(2027, 6, 30))).isEqualTo(2026);
+        assertThat(seasonal.seasonAt(java.time.LocalDate.of(2027, 7, 1))).isEqualTo(2027);
+        assertThat(properties.seasonAt(java.time.LocalDate.of(2027, 7, 1))).isEqualTo(2026);
 
         when(client.fetchMatches("PL", 2026)).thenReturn(new FootballDataMatchesResponse(List.of(
                 new ApiMatch(100, null, "CANCELLED", null, Instant.parse("2026-12-12T09:00:00Z"), null, null))));

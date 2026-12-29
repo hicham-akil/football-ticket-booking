@@ -39,6 +39,14 @@ public class MatchAdminController {
         matchAdminService.unpublish(id);
     }
 
+    public record SalesDecision(@jakarta.validation.constraints.NotNull Boolean paused) {}
+
+    @PatchMapping("/{id}/sales")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void sales(@PathVariable Integer id, @Valid @RequestBody SalesDecision decision) {
+        matchAdminService.pauseSales(id, decision.paused());
+    }
+
     @PatchMapping("/{id}/status")
     public ApiResponse<MatchResponse> updateStatus(@PathVariable Integer id,
                                       @Valid @RequestBody UpdateMatchStatusRequest request) {

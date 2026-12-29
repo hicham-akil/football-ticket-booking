@@ -31,7 +31,8 @@ public class OrderMapper {
                 deadline = expiry;
             }
         }
-        return deadline;
+        var kickoff = order.getMatch().getKickoffAt();
+        return deadline != null && kickoff.isBefore(deadline) ? kickoff : deadline;
     }
 
     public OrderResponse toResponse(Order order, List<OrderItem> items) {
@@ -52,7 +53,7 @@ public class OrderMapper {
         var status = order.getStatus();
         var now = LocalDateTime.now(clock);
         if (status == OrderStatus.PENDING && order.getOrderedAt() != null
-                && (!order.getOrderedAt().plus(Order.PENDING_TTL).isAfter(now)
+                && (!match.getKickoffAt().isAfter(now) || !order.getOrderedAt().plus(Order.PENDING_TTL).isAfter(now)
                 || (expires != null && !expires.isAfter(now)))) {
             status = OrderStatus.EXPIRED;
         }

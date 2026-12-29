@@ -53,7 +53,15 @@ export function OrderCard({ order, now, busy, onResume, onCancel, onCheck }) {
 
       <div className="grid gap-0.5 text-legend text-muted-foreground">
         <span>Order #{order.id}</span>
-        <span>Ordered {date(order.orderedAt)}</span>
+        {order.orderedAt && <span>Ordered {date(order.orderedAt)}</span>}
+        {status === "PENDING" && orderExpiry(order) && (
+          <span className="text-warning font-semibold">
+            Pay by {date(orderExpiry(order))}
+          </span>
+        )}
+        {status === "EXPIRED" && (
+          <span>The payment window closed. Choose seats again to book.</span>
+        )}
         <span>Kickoff {kickoff(order.kickoffAt)}</span>
         {seats && <span>{seats}</span>}
       </div>

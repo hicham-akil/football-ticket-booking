@@ -69,7 +69,7 @@ export function Cart() {
       {confirmation}
       <h1>My cart</h1>
       <Steps current={order ? 2 : 1} />
-      <Feedback tone={noticeTone} timed={!uncertain}>
+      <Feedback tone={noticeTone} timed={!uncertain && secondsLeft !== 0}>
         {notice}
       </Feedback>
       {booking ? (
@@ -97,7 +97,7 @@ export function Cart() {
                 </Link>
               </Feedback>
             )}
-            {secondsLeft === 0 && !action.busy && !(order && uncertain) && (
+            {secondsLeft === 0 && !action.busy && !uncertain && (
               <div className="flex flex-wrap items-center gap-2 pt-2">
                 {!order && (
                   <Link
@@ -157,26 +157,28 @@ export function Cart() {
                 Find my order
               </Button>
             )}
-            {!order && !action.busy && secondsLeft === null && (
-              <Button
-                variant="outline"
-                className="w-full border-white/25 text-canvas hover:bg-white/10 hover:text-canvas"
-                onClick={async () => {
-                  if (
-                    (await ask(
-                      "Clear unverified cart?",
-                      "This does not release server holds or cancel orders.",
-                      "Clear cart",
-                      true,
-                    )) &&
-                    clearUnverified()
-                  )
-                    flash.info("Unverified cart cleared.");
-                }}
-              >
-                Clear unverified cart
-              </Button>
-            )}
+            {!order &&
+              !action.busy &&
+              (secondsLeft === null || (uncertain && secondsLeft === 0)) && (
+                <Button
+                  variant="outline"
+                  className="w-full border-white/25 text-canvas hover:bg-white/10 hover:text-canvas"
+                  onClick={async () => {
+                    if (
+                      (await ask(
+                        "Clear unverified cart?",
+                        "This does not release server holds or cancel orders.",
+                        "Clear cart",
+                        true,
+                      )) &&
+                      clearUnverified()
+                    )
+                      flash.info("Unverified cart cleared.");
+                  }}
+                >
+                  Clear unverified cart
+                </Button>
+              )}
             {order && action.busy && (
               <p role="status" className="text-meta text-on-dark">
                 Checking order status…

@@ -62,12 +62,16 @@ public class Seat {
     @Column(name = "pending_order_id")
     private Integer pendingOrderId;
 
+    @Column(name = "hold_id", length = 36, columnDefinition = "char(36)")
+    private String holdId;
+
     public void attachOrder(Integer orderId, LocalDateTime deadline) {
         this.pendingOrderId = orderId;
         this.lockExpiresAt = deadline;
     }
 
-    public void lock(User user, LocalDateTime expiresAt, LocalDateTime now) {
+    public void lock(User user, LocalDateTime expiresAt, LocalDateTime now, String holdId) {
+        this.holdId = holdId;
         if (isEffectivelyAvailable(now)) reservedPrice = price;
         this.pendingOrderId = null;
         this.status = SeatStatus.LOCKED;
@@ -81,6 +85,7 @@ public class Seat {
         this.status = SeatStatus.AVAILABLE;
         this.lockedBy = null;
         this.lockExpiresAt = null;
+        this.holdId = null;
     }
 
     public void markSold() {
@@ -88,6 +93,7 @@ public class Seat {
         this.status = SeatStatus.SOLD;
         this.lockedBy = null;
         this.lockExpiresAt = null;
+        this.holdId = null;
     }
 
     public boolean isEffectivelyAvailable(LocalDateTime now) {
