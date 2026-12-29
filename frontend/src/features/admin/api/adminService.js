@@ -41,7 +41,11 @@ export const unpublishMatch = (id) => post("/admin/matches/" + id + "/unpublish"
 export const updateMatchStatus = (id, status) =>
   patch("/admin/matches/" + id + "/status", { status });
 
-export const syncMatches = () => post("/admin/sync/football-data");
+const syncPath = "/admin/sync/football-data";
+export const syncMatches = () => post(syncPath);
+export const syncProgress = (signal) => get(syncPath, { signal });
+export const changeSales = (id, paused) =>
+  patch("/admin/matches/" + id + "/sales", { paused });
 
 export const reportEndpoint = import.meta.env?.VITE_POWERBI_EMBED_ENDPOINT;
 

@@ -32,6 +32,25 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
             "/api/auth/refresh"
     );
 
+    // One Redis round trip. Repair a counter left without an expiry by older releases.
+    private static final org.springframework.data.redis.core.script.RedisScript<Long> LIMIT =
+            org.springframework.data.redis.core.script.RedisScript.of("""
+                local count = redis.call('INCR', KEYS[1])
+                local ttl = redis.call('PTTL', KEYS[1])
+                if ttl < 0 then
+                    redis.call('PEXPIRE', KEYS[1], ARGV[1])
+                    ttl = tonumber(ARGV[1])
+                end
+                if count > tonumber(ARGV[2]) then return math.max(1, math.ceil(ttl/1000)) end
+                return 0
+                """, Long.class);
+
+    private static String path(HttpServletRequest request) {
+        String servletPath = request.getServletPath();
+        if (servletPath != null && !servletPath.isEmpty()) return servletPath;
+        return request.getRequestURI().substring(request.getContextPath().length());
+    }
+
     private final StringRedisTemplate redisTemplate;
     private final RateLimitProperties properties;
     private final SecurityErrorResponseWriter errorWriter;
@@ -44,24 +63,23 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
         if (!HttpMethod.POST.matches(request.getMethod())) {
             return true;
         }
-        return !PROTECTED_PATHS.contains(request.getRequestURI());
+        return !PROTECTED_PATHS.contains(path(request));
     }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
                                     FilterChain chain) throws ServletException, IOException {
-        String key = RATE_LIMIT_PREFIX + request.getRequestURI() + ":" + resolveClientIp(request);
+        String key = RATE_LIMIT_PREFIX + path(request) + ":" + resolveClientIp(request);
         try {
-            Long count = redisTemplate.opsForValue().increment(key);
-            if (count != null && count == 1L) {
-                redisTemplate.expire(key, properties.window());
+            Long retryAfter = redisTemplate.execute(LIMIT, java.util.List.of(key),
+                    String.valueOf(properties.window().toMillis()), String.valueOf(properties.limit(path(request))));
+            if (retryAfter == null) {
+                errorWriter.write(request, response, HttpStatus.SERVICE_UNAVAILABLE,
+                        "Authentication service temporarily unavailable");
+                return;
             }
-            if (count != null && count > properties.maxRequests()) {
-                Long ttlSeconds = redisTemplate.getExpire(key);
-                long retryAfter = (ttlSeconds != null && ttlSeconds > 0)
-                        ? ttlSeconds
-                        : properties.window().toSeconds();
+            if (retryAfter > 0) {
                 response.setHeader(HttpHeaders.RETRY_AFTER, String.valueOf(retryAfter));
                 errorWriter.write(request, response, HttpStatus.TOO_MANY_REQUESTS,
                         "Too many authentication requests. Please try again later.");

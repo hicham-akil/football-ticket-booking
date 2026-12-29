@@ -19,6 +19,12 @@ import java.util.List;
 
 public interface SeatRepository extends JpaRepository<Seat, Integer> {
 
+    long countByHoldId(String holdId);
+
+    @Modifying
+    @Query("UPDATE Seat s SET s.status = 'AVAILABLE', s.lockedBy = null, s.lockExpiresAt = null, s.holdId = null, s.pendingOrderId = null, s.reservedPrice = null WHERE s.match.id = :match AND s.status = 'LOCKED' AND s.lockExpiresAt <= :now")
+    int clearStaleHolds(Integer match, LocalDateTime now);
+
     boolean existsByMatchId(Integer matchId);
 
     boolean existsByZoneId(Integer zoneId);
@@ -78,7 +84,7 @@ public interface SeatRepository extends JpaRepository<Seat, Integer> {
     List<Seat> lockAllocated(Integer id);
 
     @Modifying
-    @Query("UPDATE Seat s SET s.status = 'AVAILABLE', s.lockedBy = null, s.lockExpiresAt = null, s.pendingOrderId = null, s.reservedPrice = null WHERE s.status = 'LOCKED' AND s.lockExpiresAt <= :now")
+    @Query("UPDATE Seat s SET s.status = 'AVAILABLE', s.lockedBy = null, s.lockExpiresAt = null, s.pendingOrderId = null, s.holdId = null, s.reservedPrice = null WHERE s.status = 'LOCKED' AND s.lockExpiresAt <= :now")
     int releaseExpiredLocks(@Param("now") LocalDateTime now);
 
     @Query(value = """

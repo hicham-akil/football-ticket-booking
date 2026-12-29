@@ -91,6 +91,8 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleResponseStatus(ResponseStatusException ex,
                                                               HttpServletRequest request) {
         String message = ex.getReason() != null ? ex.getReason() : "Request failed";
+        if (ex.getStatusCode().is5xxServerError() && ex.getStatusCode().value() != 503)
+            message = "Service temporarily unavailable";
         return buildResponse(ex.getStatusCode(), message, request,
                 message.startsWith("Unsupported sort field:") ? Map.of("sort", message) : null);
     }
@@ -118,7 +120,8 @@ public class GlobalExceptionHandler {
         if (ex instanceof org.springframework.web.ErrorResponse framework) {
             return buildResponse(framework.getStatusCode(), "Request failed", request, null);
         }
-        log.error("Unhandled exception on {} {}", request.getMethod(), request.getRequestURI(), ex);
+        log.error("Unhandled {} during {} {}", ex.getClass().getSimpleName(), request.getMethod(),
+                request.getAttribute(org.springframework.web.servlet.HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE));
         return buildResponse(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred", request, null);
     }
     private ResponseEntity<ErrorResponse> buildResponse(HttpStatusCode statusCode,

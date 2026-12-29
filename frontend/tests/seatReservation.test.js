@@ -176,3 +176,36 @@ test("guest selections only restore valid pages from the same match", () => {
   assert.equal(guestSelection(input, 2), null);
   assert.equal(guestSelection({ ...input, picks: [{ id: 7, page: -1 }] }, 1), null);
 });
+
+test("lost lock response recovers only the same buyer's exact live prices and seats", async (t) => {
+  const args = setup(t);
+  args.post = t.mock.fn(async () => {
+    throw new Error("offline");
+  });
+  for (const holds of [
+    [],
+    [{ ...lock, matchId: 9 }],
+    [{ ...lock, seats: lock.seats.slice(1) }],
+    [{ ...lock, seats: lock.seats.map((s) => ({ ...s, price: 300 })) }],
+  ]) {
+    assert.equal(
+      (await reserveSeats({ ...args, recoverHolds: async () => holds })).outcome,
+      "uncertain",
+    );
+  }
+  const result = await reserveSeats({ ...args, recoverHolds: async () => [lock] });
+  assert.equal(result.outcome, "locked");
+  assert.equal(result.booking.expiresAt, lock.lockExpiresAt);
+  assert.deepEqual(
+    result.booking.seats.map((s) => s.id),
+    [11, 24],
+  );
+  assert.equal(args.post.mock.callCount(), 5);
+});
+
+test("a paused fixture cannot start a new hold", async (t) => {
+  const args = setup(t);
+  args.match.salesPaused = true;
+  assert.equal((await reserveSeats(args)).outcome, "closed");
+  assert.equal(args.post.mock.callCount(), 0);
+});

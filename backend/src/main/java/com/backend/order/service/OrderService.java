@@ -75,8 +75,7 @@ public class OrderService {
         Match match = matchRepository.findGuardedById(request.matchId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Match not found"));
         // Serialize requests for one buyer before reading prior orders or counting tickets.
-        User user = userRepository.findLockedById(userId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        User user = userRepository.lockSupporter(userId);
         Set<Integer> uniqueSeatIds = new LinkedHashSet<>(request.seatIds());
         if (key != null) {
             var prior = orderRepository.findByUserIdAndRequestKey(userId, key);
@@ -124,8 +123,9 @@ public class OrderService {
                 .toList();
         orderItemRepository.saveAll(items);
 
-        // Refresh lock window to match pending order TTL
-        LocalDateTime lockExpiry = order.getOrderedAt().plus(Order.PENDING_TTL);
+        // Only the first checkout starts the payment window.
+        var deadline = order.getOrderedAt().plus(Order.PENDING_TTL);
+        var lockExpiry = deadline.isBefore(match.getKickoffAt()) ? deadline : match.getKickoffAt();
         seats.forEach(seat -> seat.attachOrder(order.getId(), lockExpiry));
         seatRepository.saveAll(seats);
 
@@ -165,7 +165,7 @@ public class OrderService {
                                                   Pageable pageable) {
         pageable = listingPage(pageable);
         var orders = orderRepository.findByUserIdAndFilters(userId, status, paymentStatus,
-                LocalDateTime.now(clock).minus(Order.PENDING_TTL), pageable);
+                LocalDateTime.now(clock).minus(Order.PENDING_TTL), LocalDateTime.now(clock), pageable);
         var ids = orders.stream().map(Order::getId).toList();
         var items = ids.isEmpty() ? List.<OrderItem>of() : orderItemRepository.findByOrderIdIn(ids);
         var grouped = items.stream().collect(java.util.stream.Collectors.groupingBy(item -> item.getOrder().getId()));
@@ -184,8 +184,7 @@ public class OrderService {
     public OrderResponse pay(Integer orderId, AuthenticatedUser currentUser, PaymentRequest request) {
         paymentMode.requireSandbox();
         guardOrder(orderId);
-        userRepository.findLockedById(currentUser.id())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        userRepository.lockSupporter(currentUser.id());
         Order order = orderRepository.findByIdForUpdate(orderId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found"));
         ensureOwnerOrAdmin(order, currentUser);
@@ -331,10 +330,10 @@ public class OrderService {
     public void cancelExpiredPendingOrders() {
         LocalDateTime now = LocalDateTime.now(clock);
         LocalDateTime cutoff = now.minus(Order.PENDING_TTL);
-        var expired = orderRepository.expiredIds(OrderStatus.PENDING, cutoff, Pageable.ofSize(100));
+        var expired = orderRepository.expiredIds(OrderStatus.PENDING, cutoff, now, Pageable.ofSize(100));
         for (Integer id : expired) {
             var order = orderRepository.findByIdForUpdate(id).orElseThrow();
-            if (order.getStatus() != OrderStatus.PENDING || order.getOrderedAt().isAfter(cutoff)) continue;
+            if (order.getStatus() != OrderStatus.PENDING || (order.getOrderedAt().isAfter(cutoff) && order.getMatch().getKickoffAt().isAfter(now))) continue;
             for (Seat seat : lockSeats(order)) {
                 if (id.equals(seat.getPendingOrderId())) seat.release();
             }

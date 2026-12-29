@@ -37,4 +37,8 @@ public record FootballDataProperties(
             readTimeout = Duration.ofSeconds(15);
         }
     }
+
+    public int seasonAt(java.time.LocalDate today) {
+        return season > 0 ? season : today.getYear() - (today.getMonthValue() < 7 ? 1 : 0);
+    }
 }

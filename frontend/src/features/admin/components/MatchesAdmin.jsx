@@ -8,7 +8,7 @@ import { Select } from "../../../shared/ui/select.jsx";
 import { Field, Input } from "../../../shared/ui/controls.jsx";
 import { Card } from "../../../shared/ui/card.jsx";
 import { MatchTeams } from "../../../shared/ui/MatchTeams.jsx";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { list } from "../../../shared/api/services.js";
 import { useData } from "../../../shared/hooks/useData.js";
 import { date, kickoff, enumLabel } from "../../../shared/lib/formatters.js";
@@ -18,7 +18,13 @@ import { useFlash } from "../../../shared/hooks/FlashContext.jsx";
 import { PaginationBar } from "../../../shared/ui/pagination.jsx";
 import { ActionError } from "../../../shared/ui/ActionError.jsx";
 import { matchesPath } from "../../matches/api/matchService.js";
-import { unpublishMatch, updateMatchStatus, syncMatches } from "../api/adminService.js";
+import {
+  unpublishMatch,
+  updateMatchStatus,
+  syncMatches,
+  syncProgress,
+  changeSales,
+} from "../api/adminService.js";
 import { PublishForm } from "./PublishForm.jsx";
 import { Button } from "../../../shared/ui/button.jsx";
 
@@ -57,6 +63,49 @@ export function MatchesAdmin() {
     (match) => selectedId != null && match.id === selectedId,
   );
   const action = useAction();
+  const [syncing, setSyncing] = useState(false);
+  const [syncError, setSyncError] = useState("");
+  const refresh = matchesState.refresh;
+  useEffect(() => {
+    if (!syncing) return;
+    const controller = new AbortController();
+    let timer;
+    async function check() {
+      try {
+        const progress = await syncProgress(controller.signal);
+        if (controller.signal.aborted) return;
+        if (progress?.running) {
+          timer = setTimeout(check, 4000);
+          return;
+        }
+        if (!progress?.report) throw new Error();
+        const { failedCompetitions, matchesUpserted } = progress.report;
+        refresh();
+        if (progress.report.skippedDueToMissingToken)
+          setSyncError(
+            "Sync skipped. Configure the football data provider before retrying.",
+          );
+        else if (failedCompetitions?.length)
+          setSyncError(
+            "Sync incomplete for " +
+              failedCompetitions.join(", ") +
+              ". Other updates were kept.",
+          );
+        else setNotice("Sync complete. Matches updated: " + matchesUpserted + ".");
+      } catch {
+        if (controller.signal.aborted) return;
+        setSyncError(
+          "Sync status unavailable. Check again before starting another sync.",
+        );
+      }
+      setSyncing(false);
+    }
+    check();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [syncing, refresh]);
   const [ask, confirmation] = useConfirmation();
   const flash = useFlash();
   const visibleMatches = list(matchesState.data ?? matchesState.stale);
@@ -69,14 +118,13 @@ export function MatchesAdmin() {
           <div className="flex flex-wrap items-center gap-2">
             {admin && (
               <Button
-                disabled={action.busy}
+                disabled={action.busy || syncing}
                 onClick={() =>
                   action.run(async () => {
                     setNotice("");
+                    setSyncError("");
                     await syncMatches();
-                    setNotice("Sync requested. Refresh in a few moments.");
-                    flash.info("Football data sync started.");
-                    matchesState.refresh();
+                    setSyncing(true);
                   })
                 }
               >
@@ -94,6 +142,21 @@ export function MatchesAdmin() {
             )}
           </div>
         </div>
+        {syncing && <p role="status">Updating football data…</p>}
+        {syncError && (
+          <Feedback tone="warning" timed={false}>
+            {syncError}{" "}
+            <Button
+              variant="outline"
+              onClick={() => {
+                setSyncError("");
+                setSyncing(true);
+              }}
+            >
+              Check sync status
+            </Button>
+          </Feedback>
+        )}
         <Feedback tone="success">{notice}</Feedback>
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="Publication status">
@@ -206,7 +269,9 @@ export function MatchesAdmin() {
                   {match.status === "CANCELLED"
                     ? "Cancelled permanently"
                     : match.published
-                      ? "Published"
+                      ? match.salesPaused
+                        ? "Published · Sales paused"
+                        : "Published"
                       : !before(match.kickoffAt, 3, now)
                         ? "Unpublished · Publication closed (3 hours before kickoff)"
                         : !match.stadiumName
@@ -270,34 +335,60 @@ export function MatchesAdmin() {
                     </Button>
                   </form>
                 )}
-                {admin && match.published && match.status !== "CANCELLED" && (
-                  <Button
-                    variant="outline"
-                    disabled={action.busy || !matchesState.data}
-                    onClick={async () => {
-                      if (
-                        await ask(
-                          "Unpublish match?",
-                          match.homeTeamName +
-                            " vs " +
-                            match.awayTeamName +
-                            " will be removed from the public catalogue.",
-                          "Unpublish",
-                          true,
-                        )
-                      )
+                {admin &&
+                  match.published &&
+                  before(match.kickoffAt, 0, now) &&
+                  match.status !== "CANCELLED" && (
+                    <Button
+                      variant="outline"
+                      disabled={action.busy || !matchesState.data}
+                      onClick={() =>
                         action.run(async () => {
-                          setNotice("");
-                          await unpublishMatch(match.id);
-                          setNotice("Match unpublished.");
-                          flash.info("Match removed from public catalogue.");
+                          const paused = !match.salesPaused;
+                          await changeSales(match.id, paused);
+                          flash.info(
+                            paused
+                              ? "New sales paused. Existing holds can still be paid."
+                              : "Sales pause removed. Match eligibility still applies.",
+                          );
                           matchesState.refresh();
-                        });
-                    }}
-                  >
-                    Unpublish
-                  </Button>
-                )}
+                        })
+                      }
+                    >
+                      {match.salesPaused ? "Resume sales" : "Pause sales"}
+                    </Button>
+                  )}
+                {admin &&
+                  match.published &&
+                  before(match.kickoffAt, 0, now) &&
+                  match.status !== "CANCELLED" && (
+                    <Button
+                      variant="outline"
+                      disabled={action.busy || !matchesState.data}
+                      onClick={async () => {
+                        if (
+                          await ask(
+                            "Unpublish match?",
+                            match.homeTeamName +
+                              " vs " +
+                              match.awayTeamName +
+                              " will be removed from the public catalogue. Existing orders stay on record. Republishing requires more than three hours before kickoff.",
+                            "Unpublish",
+                            true,
+                          )
+                        )
+                          action.run(async () => {
+                            setNotice("");
+                            await unpublishMatch(match.id);
+                            setNotice("Match unpublished.");
+                            flash.info("Match removed from public catalogue.");
+                            matchesState.refresh();
+                          });
+                      }}
+                    >
+                      Unpublish
+                    </Button>
+                  )}
                 <Button
                   disabled={
                     action.busy ||

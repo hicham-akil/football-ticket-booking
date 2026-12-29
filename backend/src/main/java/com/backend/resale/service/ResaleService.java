@@ -143,7 +143,7 @@ public class ResaleService {
         boolean available = listing.getStatus() == ResaleListingStatus.ACTIVE || listing.expiredAt(now);
         // Inventory limits are rechecked under lock when reserving.
         var match = listing.getTicket().getSeat().getMatch();
-        boolean reserve = !seller && available && transferable(listing, now) && !limits.contains(match.getId());
+        boolean reserve = !seller && available && !match.isSalesPaused() && transferable(listing, now) && !limits.contains(match.getId());
         boolean pay = buyer && transferable(listing, now) && listing.getStatus() == ResaleListingStatus.RESERVED
                 && listing.getReservedUntil() != null && listing.getReservedUntil().isAfter(now);
         boolean supporter = user.role() == Role.SUPPORTER;
@@ -163,6 +163,7 @@ public class ResaleService {
     public ResaleListingResponse createListing(Integer userId, CreateResaleListingRequest request) {
         matches.guardTicket(request.ticketId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Ticket not found"));
+        userRepository.lockSupporter(userId);
         Ticket ticket = ticketStore.findByIdForUpdate(request.ticketId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Ticket not found"));
 
@@ -175,7 +176,7 @@ public class ResaleService {
         }
 
         var match = ticket.getSeat().getMatch();
-        if (!match.isPublished() || !match.getStatus().allowsBooking()) {
+        if (match.isSalesPaused() || !match.isPublished() || !match.getStatus().allowsBooking()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Match is not open for ticket resale");
         }
         if (!match.getKickoffAt().isAfter(LocalDateTime.now(clock))) {
@@ -242,8 +243,7 @@ public class ResaleService {
     }
 
     private User lockBuyer(Integer buyerId) {
-        return userRepository.findLockedById(buyerId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        return userRepository.lockSupporter(buyerId);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -262,7 +262,7 @@ public class ResaleService {
         }
 
         var match = listing.getTicket().getSeat().getMatch();
-        if (!transferable(listing, now)) {
+        if (match.isSalesPaused() || !transferable(listing, now)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This ticket is no longer available for resale");
         }
 
@@ -272,7 +272,8 @@ public class ResaleService {
         listing.setPaymentStatus(PaymentStatus.NOT_ATTEMPTED);
         listing.setStatus(ResaleListingStatus.RESERVED);
         listing.setBuyer(buyer);
-        listing.setReservedUntil(now.plus(RESERVATION_TTL));
+        var deadline = now.plus(RESERVATION_TTL).withNano(0);
+        listing.setReservedUntil(deadline.isBefore(match.getKickoffAt()) ? deadline : match.getKickoffAt());
         resaleListingRepository.saveAndFlush(listing);
 
         log.info("Resale listing reserved: id={}, buyerId={}", listingId, buyerId);

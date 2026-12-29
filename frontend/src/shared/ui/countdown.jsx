@@ -15,7 +15,7 @@ export function Countdown({
     notified.current = false;
   }, [expiry]);
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 250);
+    const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, []);
   useEffect(() => {
@@ -27,16 +27,18 @@ export function Countdown({
   return (
     <div
       className={
-        "flex gap-2 justify-between items-center rounded-control p-3 text-control [&_strong]:text-section [&_strong]:tabular-nums " +
-        (n === 0 ? "bg-warning-soft text-warning" : "bg-soft text-ink")
+        "flex flex-wrap gap-2 justify-between items-center rounded-control p-3 text-control [&_strong]:text-section [&_strong]:tabular-nums " +
+        (n <= 60 ? "bg-warning-soft text-warning" : "bg-soft text-ink")
       }
       role="timer"
     >
       <Clock3 size={16} aria-hidden="true" />
-      {n ? label : expired}{" "}
-      <strong>
-        {String(Math.floor(n / 60)).padStart(2, "0")}:{String(n % 60).padStart(2, "0")}
-      </strong>
+      {n == null ? "Deadline unavailable" : n ? label : expired}{" "}
+      {n != null && (
+        <strong>
+          {String(Math.floor(n / 60)).padStart(2, "0")}:{String(n % 60).padStart(2, "0")}
+        </strong>
+      )}
     </div>
   );
 }

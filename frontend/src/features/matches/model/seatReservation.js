@@ -71,7 +71,15 @@ export function availableSelection(ids, rows, matchId, zoneId, now = Date.now())
   return [...wanted].map((id) => found.get(id)).filter(Boolean);
 }
 
-export async function reserveSeats({ match, zoneId, selected, allPages, post, signal }) {
+export async function reserveSeats({
+  match,
+  zoneId,
+  selected,
+  allPages,
+  post,
+  signal,
+  recoverHolds,
+}) {
   const path = "/matches/" + match.id + "/seats";
   const seatIds = selected.map((seat) => seat.id);
   if (!seatIds.length || seatIds.length > 10 || new Set(seatIds).size !== seatIds.length)
@@ -111,16 +119,32 @@ export async function reserveSeats({ match, zoneId, selected, allPages, post, si
     if (status === 409) return { outcome: "conflict" };
     if (status >= 400 && status < 500 && status !== 408)
       return { outcome: "rejected", error };
-    return { outcome: "uncertain" };
+    response = null;
   }
 
-  // A public LOCKED seat alone cannot establish ownership after a lost response.
+  const result = verifyHold(response, match.id, zoneId, fresh);
+  if (result.outcome !== "uncertain" || !recoverHolds || signal.aborted) return result;
+  // Only an exact match from the authenticated buyer's live holds can prove ownership.
+  try {
+    const holds = await recoverHolds(signal);
+    for (const hold of holds) {
+      const recovered = verifyHold(hold, match.id, zoneId, fresh);
+      if (recovered.outcome === "locked") return recovered;
+    }
+  } catch {
+    // Never repeat the write when the status check fails.
+  }
+  return result;
+}
+
+function verifyHold(response, expectedMatch, zoneId, fresh) {
+  const seatIds = fresh.map((seat) => seat.id);
   const parsed = lockResponse.safeParse(response);
   if (!parsed.success) return { outcome: "uncertain" };
   const { matchId, seats, lockExpiresAt } = parsed.data;
   const locked = new Map(seats.map((seat) => [seat.id, seat]));
   if (
-    matchId !== match.id ||
+    matchId !== expectedMatch ||
     seats.length !== seatIds.length ||
     fresh.some((seat) => {
       const held = locked.get(seat.id);
@@ -134,6 +158,7 @@ export async function reserveSeats({ match, zoneId, selected, allPages, post, si
     })
   )
     return { outcome: "uncertain" };
+  if (remaining(lockExpiresAt) === null) return { outcome: "uncertain" };
   if (remaining(lockExpiresAt) === 0) return { outcome: "expired" };
 
   return {

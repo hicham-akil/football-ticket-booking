@@ -28,6 +28,7 @@ public record MatchResponse(
         java.math.BigDecimal fromPrice,
         long availableSeats,
         String publicationStatus,
-        String flagKey
+        String flagKey,
+        boolean salesPaused
 ) {
 }

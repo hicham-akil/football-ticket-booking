@@ -86,6 +86,34 @@ class TicketingEndToEndIntegrationTest {
     @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @Test
+    void outboxSurvivesRestartAndStopsAfterFiveFailedAttempts() {
+        var mail = org.mockito.Mockito.mock(org.springframework.mail.javamail.JavaMailSender.class);
+        var sender = new com.backend.order.service.BookingEmail(mail, "test@example.com");
+        var queue = new com.backend.order.service.BookingEmailOutbox(jdbc, sender);
+        var message = new com.backend.order.service.BookingConfirmed("buyer@example.com", "Order #800", "test");
+        queue.enqueue(message);
+        queue.enqueue(message);
+        org.mockito.Mockito.doThrow(new org.springframework.mail.MailSendException("offline"))
+                .when(mail).send(org.mockito.ArgumentMatchers.any(org.springframework.mail.SimpleMailMessage.class));
+        for (int i = 1; i <= 6; i++) {
+            queue.deliver();
+            queue.deliver();
+            assertThat(jdbc.queryForObject("SELECT attempts FROM booking_email WHERE reference='Order #800'", Integer.class))
+                    .isEqualTo(Math.min(i, 5));
+            jdbc.update("UPDATE booking_email SET due_at=UTC_TIMESTAMP() WHERE reference='Order #800'");
+        }
+        org.mockito.Mockito.verify(mail, org.mockito.Mockito.times(5))
+                .send(org.mockito.ArgumentMatchers.any(org.springframework.mail.SimpleMailMessage.class));
+        org.mockito.Mockito.reset(mail);
+        queue.enqueue(new com.backend.order.service.BookingConfirmed("buyer@example.com", "Resale #801", "test"));
+        var restarted = new com.backend.order.service.BookingEmailOutbox(jdbc, sender);
+        restarted.deliver();
+        restarted.deliver();
+        org.mockito.Mockito.verify(mail).send(org.mockito.ArgumentMatchers.any(org.springframework.mail.SimpleMailMessage.class));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM booking_email WHERE reference='Resale #801' AND sent_at IS NOT NULL AND recipient IS NULL", Integer.class)).isOne();
+    }
+
+    @Test
     void automaticPricesRespectOverridesAndReservedSeats() {
         var user = userRepository.save(User.create("Price", "Test", "pricing@example.com", null, "hash", Role.SUPPORTER));
         var venue = stadiumService.create(new StadiumRequest("Pricing Arena", "Rabat", "Morocco"));
@@ -98,6 +126,9 @@ class TicketingEndToEndIntegrationTest {
                 2026, 1, home, away, teamRepository.findById(home.getId()).orElseThrow().getStadium(),
                 LocalDateTime.now().plusDays(7), MatchStatus.TIMED, null));
         int id = fixture.getId();
+        var quote = pricing.preview(id);
+        assertThat(quote.revision()).isNotBlank().isEqualTo(pricing.preview(id).revision());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM match_zone_prices WHERE match_id=?", Integer.class, id)).isZero();
         refresh.afterImport();
         assertThat(jdbc.queryForObject("SELECT automatic_price FROM match_zone_prices WHERE match_id=?",
                 BigDecimal.class, id)).isEqualByComparingTo("525");

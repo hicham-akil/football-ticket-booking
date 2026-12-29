@@ -30,17 +30,22 @@ public class MatchPricing {
     private record Existing(int id, String name, Category category, BigDecimal calculated,
                             BigDecimal previous, BigDecimal manual, String revision) {}
 
+    @Transactional(readOnly = true)
     public Quote preview(int id) {
-        return calculate(id, null, false);
+        return calculate(id, null, false, false);
+    }
+
+    public void refresh(int id) {
+        calculate(id, null, false, true);
     }
 
     public Quote save(int id, PublishMatchRequest request, boolean publishing) {
-        return calculate(id, request, publishing);
+        return calculate(id, request, publishing, true);
     }
 
-    private Quote calculate(int id, PublishMatchRequest request, boolean publishing) {
+    private Quote calculate(int id, PublishMatchRequest request, boolean publishing, boolean persist) {
         record Fixture(Integer stadiumId, boolean published, LocalDateTime kickoff) {}
-        var matches = jdbc.query("SELECT stadium_id, is_published, kickoff_at FROM matches WHERE id=? FOR UPDATE",
+        var matches = jdbc.query("SELECT stadium_id, is_published, kickoff_at FROM matches WHERE id=?" + (persist ? " FOR UPDATE" : ""),
                 (rs, row) -> new Fixture(rs.getObject(1, Integer.class), rs.getBoolean(2),
                         rs.getObject(3, LocalDateTime.class)), id);
         if (matches.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Match not found");
@@ -51,7 +56,7 @@ public class MatchPricing {
             throw conflict("Kickoff has already passed.");
 
         // Lock the layout in the same order used by bulk publication.
-        jdbc.queryForList("SELECT id FROM zones WHERE stadium_id=? ORDER BY id FOR UPDATE",
+        if (persist) jdbc.queryForList("SELECT id FROM zones WHERE stadium_id=? ORDER BY id FOR UPDATE",
                 Integer.class, match.stadiumId());
         var lines = jdbc.query("""
                 SELECT z.id, z.name, z.category, m.stadium_id, c.code, h.api_id home, a.api_id away,
@@ -80,6 +85,13 @@ public class MatchPricing {
             return new Quote(null, published, List.of());
         }
 
+        String stored = lines.getFirst().revision();
+        boolean needsRefresh = stored == null || lines.stream().anyMatch(line ->
+                !stored.equals(line.revision()) || !line.calculated().equals(line.previous()));
+        // A draft or a changed automatic quote gets a stable preview token without a write.
+        String revision = needsRefresh
+                ? UUID.nameUUIDFromBytes((id + ":" + lines).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString()
+                : stored;
         var prices = new HashMap<Integer, BigDecimal>();
         var automatic = new HashSet<Integer>();
         if (request != null) {
@@ -95,23 +107,27 @@ public class MatchPricing {
                 if (!publishing || !automatic.isEmpty() || lines.stream().anyMatch(l ->
                         l.manual() != null && l.manual().compareTo(prices.get(l.id())) != 0))
                     throw conflict("Saved overrides exist. Review this match individually or reset its prices first.");
-            } else if (lines.stream().anyMatch(l -> !request.pricingRevision().equals(l.revision())
-                    || !l.calculated().equals(l.previous())
-                    || automatic.contains(l.id()) && l.calculated().compareTo(prices.get(l.id())) != 0))
+            } else if (!request.pricingRevision().equals(revision)
+                    || lines.stream().anyMatch(l -> automatic.contains(l.id()) && l.calculated().compareTo(prices.get(l.id())) != 0))
                 throw conflict("Pricing changed. Refresh and review the prices again.");
         }
 
         var result = new ArrayList<Line>();
-        String revision = lines.getFirst().revision();
-        boolean changed = request != null || revision == null;
+        boolean changed = needsRefresh;
+        var repriced = new ArrayList<Object[]>();
         for (var line : lines) {
             BigDecimal manual = request == null ? line.manual() :
                     automatic.contains(line.id()) ? null : prices.get(line.id());
-            changed |= !line.calculated().equals(line.previous()) || !Objects.equals(revision, line.revision());
+            changed |= manual == null ? line.manual() != null
+                    : line.manual() == null || line.manual().compareTo(manual) != 0;
+            var oldPrice = line.manual() == null ? line.previous() : line.manual();
+            var effective = manual == null ? line.calculated() : manual;
+            if (published && (oldPrice == null || oldPrice.compareTo(effective) != 0))
+                repriced.add(new Object[]{effective, id, line.id(), effective});
             result.add(new Line(line.id(), line.name(), line.category(), line.calculated(),
                     manual == null ? line.calculated() : manual, manual != null));
         }
-        if (changed) {
+        if (persist && changed) {
             String next = UUID.randomUUID().toString();
             jdbc.batchUpdate("""
                     INSERT INTO match_zone_prices(match_id, zone_id, automatic_price, manual_price, revision)
@@ -120,9 +136,9 @@ public class MatchPricing {
                     """, result.stream().map(l -> new Object[]{id, l.zoneId(), l.automaticPrice(),
                     l.manual() ? l.price() : null, next}).toList());
             // Only the live offer changes. The hold and order snapshots are independent.
-            if (published) jdbc.batchUpdate("""
+            if (!repriced.isEmpty()) jdbc.batchUpdate("""
                     UPDATE seats SET price=? WHERE match_id=? AND zone_id=? AND price<>?
-                    """, result.stream().map(l -> new Object[]{l.price(), id, l.zoneId(), l.price()}).toList());
+                    """, repriced);
             revision = next;
         }
         return new Quote(revision, published, result);

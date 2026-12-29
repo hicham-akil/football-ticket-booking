@@ -27,7 +27,8 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.springframework.web.client.RestClientException;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -73,91 +74,111 @@ public class FootballDataSyncService {
         syncAll();
     }
 
-    @Async
+    private volatile SyncReport lastReport;
+
+    public SyncReport lastReport() {
+        return lastReport;
+    }
+
     public void triggerSyncAsync() {
-        syncAll();
+        if (!syncRunning.compareAndSet(false, true))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Football-data sync is already running");
+        Thread.startVirtualThread(() -> {
+            try {
+                runSync();
+            } catch (RuntimeException failure) {
+                log.warn("Sync could not finish ({})", failure.getClass().getSimpleName());
+            }
+        });
     }
 
     public boolean isSyncRunning() {
         return syncRunning.get();
     }
 
-    @Scheduled(
-            fixedDelayString = "#{${app.football-data.sync-interval-days:7} * 24 * 60 * 60 * 1000L}",
-            initialDelayString = "#{${app.football-data.sync-interval-days:7} * 24 * 60 * 60 * 1000L}"
-    )
+    @Async
+    @Scheduled(fixedDelayString = "${app.football-data.sync-interval:30m}",
+            initialDelayString = "${app.football-data.sync-interval:30m}")
     public void scheduledSync() {
         syncAll();
     }
 
     public SyncReport syncAll() {
         Instant now = clock.instant();
-        if (properties.token() == null || properties.token().isBlank()) {
-            log.warn("FOOTBALL_DATA_TOKEN is not configured; skipping football-data.org sync");
-            return new SyncReport(now, 0, 0, 0, 0, true);
-        }
 
         if (!syncRunning.compareAndSet(false, true)) {
             log.warn("Football-data sync is already running; skipping duplicate trigger");
             return new SyncReport(now, 0, 0, 0, 0, false);
         }
 
+        return runSync();
+    }
+
+    private SyncReport runSync() {
+        try {
+            lastReport = null;
+            if (properties.token() == null || properties.token().isBlank()) {
+                log.warn("Football data sync skipped because the provider is not configured");
+                return lastReport = new SyncReport(clock.instant(), 0, 0, 0, 0, true);
+            }
+            return lastReport = importCompetitions();
+        } finally {
+            syncRunning.set(false);
+        }
+    }
+
+    private SyncReport importCompetitions() {
+        int season = properties.seasonAt(java.time.LocalDate.now(clock));
+        var failures = new java.util.LinkedHashSet<String>();
         int competitionsProcessed = 0;
         int teamsUpserted = 0;
         int matchesUpserted = 0;
         int matchesSkipped = 0;
 
-        try {
-            List<String> codes = properties.competitions();
-            for (int i = 0; i < codes.size(); i++) {
-                String code = codes.get(i).trim().toUpperCase();
-                Competition competition = competitionRepository.findByCode(code).orElse(null);
-                if (competition == null) {
-                    log.warn("Competition code={} not found in DB; skipping", code);
-                    continue;
-                }
-
+        boolean sent = false;
+        for (String raw : properties.competitions()) {
+            String code = raw.trim().toUpperCase(java.util.Locale.ROOT);
+            try {
+                var competition = competitionRepository.findByCode(code).orElseThrow();
+                if (sent) pauseForRateLimit();
+                sent = true;
                 try {
-                    FootballDataTeamsResponse teamsResp = client.fetchTeams(code, properties.season());
-                    if (teamsResp != null && teamsResp.teams() != null) {
-                        Integer count = transactionTemplate.execute(
-                                status -> upsertTeams(teamsResp.teams()));
-                        teamsUpserted += count != null ? count : 0;
-                    }
-
-                    pauseForRateLimit();
-
-                    FootballDataMatchesResponse matchesResp = client.fetchMatches(code, properties.season());
-                    if (matchesResp != null && matchesResp.matches() != null) {
-                        // Do not retain one fixture's locks while waiting for another.
-                        for (var fixture : matchesResp.matches()) {
-                            boolean changed = Boolean.TRUE.equals(transactionTemplate.execute(
-                                    status -> upsertMatch(competition, fixture)));
-                            if (changed) matchesUpserted++;
-                            else matchesSkipped++;
-                        }
-                    }
-
-                    competitionsProcessed++;
-                    if (i < codes.size() - 1) {
-                        pauseForRateLimit();
-                    }
-                } catch (RestClientException ex) {
-                    log.error("Failed to sync competition {}: {}", code, ex.getMessage());
+                    var teams = client.fetchTeams(code, season);
+                    if (teams == null || teams.teams() == null) throw new IllegalStateException();
+                    Integer count = transactionTemplate.execute(tx -> upsertTeams(teams.teams()));
+                    if (count != null) teamsUpserted += count;
+                } catch (RuntimeException failure) {
+                    // Known teams can still receive time-critical cancellations.
+                    failures.add(code);
+                    log.warn("Team sync failed for {} ({})", code, failure.getClass().getSimpleName());
                 }
+                pauseForRateLimit();
+                var matches = client.fetchMatches(code, season);
+                if (matches == null || matches.matches() == null) throw new IllegalStateException();
+                for (var fixture : matches.matches()) {
+                    try {
+                        if (Boolean.TRUE.equals(transactionTemplate.execute(
+                                tx -> upsertMatch(competition, fixture, season)))) matchesUpserted++;
+                        else matchesSkipped++;
+                    } catch (RuntimeException failure) {
+                        failures.add(code);
+                        matchesSkipped++;
+                        log.warn("Fixture sync failed for {} ({})", code, failure.getClass().getSimpleName());
+                    }
+                }
+                if (!failures.contains(code)) competitionsProcessed++;
+            } catch (RuntimeException failure) {
+                failures.add(code);
+                log.warn("Sync failed for {} ({})", code, failure.getClass().getSimpleName());
+                if (Thread.currentThread().isInterrupted()) break;
             }
-
-            evictCaches();
-            recordLastSyncTimestamp(clock.instant());
-            log.info("Football-data sync finished: competitions={}, teamsUpserted={}, matchesUpserted={}, matchesSkipped={}",
-                    competitionsProcessed, teamsUpserted, matchesUpserted, matchesSkipped);
-        } finally {
-            syncRunning.set(false);
         }
-
+        evictCaches();
         SyncReport report = new SyncReport(clock.instant(), competitionsProcessed, teamsUpserted,
-                matchesUpserted, matchesSkipped, false);
+                matchesUpserted, matchesSkipped, false, List.copyOf(failures));
+        log.info("Football-data sync completed: {}", report);
         if (teamsUpserted > 0 || matchesUpserted > 0) events.publishEvent(report);
+        if (failures.isEmpty()) recordLastSyncTimestamp(clock.instant());
         return report;
     }
 
@@ -211,7 +232,7 @@ public class FootballDataSyncService {
                         Stadium.create(normalizedVenue, null, normalizedCountry)));
     }
 
-    private boolean upsertMatch(Competition competition, ApiMatch fixture) {
+    private boolean upsertMatch(Competition competition, ApiMatch fixture, int season) {
         if (fixture == null || fixture.id() == null) return false;
         MatchStatus status = parseStatus(fixture.status());
         if (status == null) return false;
@@ -242,11 +263,11 @@ public class FootballDataSyncService {
 
         LocalDateTime kickoff = toUtcLocalDateTime(fixture.utcDate());
         if (match == null) {
-            matchRepository.save(Match.create(fixture.id(), competition, properties.season(), fixture.matchday(),
+            matchRepository.save(Match.create(fixture.id(), competition, season, fixture.matchday(),
                     home, away, home.getStadium(), kickoff, status, updated));
         } else {
             match.setCompetition(competition);
-            match.setSeason(properties.season());
+            match.setSeason(season);
             match.setMatchday(fixture.matchday());
             match.setHomeTeam(home);
             match.setAwayTeam(away);
@@ -279,7 +300,7 @@ public class FootballDataSyncService {
                     Duration.ofDays(properties.syncIntervalDays())
             );
         } catch (Exception ex) {
-            log.warn("Could not record last sync timestamp in Redis: {}", ex.getMessage());
+            log.warn("Could not record last sync timestamp in Redis: {}", ex.getClass().getSimpleName());
         }
     }
 
@@ -288,6 +309,7 @@ public class FootballDataSyncService {
             Thread.sleep(properties.requestDelayMs());
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
+            throw new IllegalStateException("Sync interrupted");
         }
     }
 

@@ -26,14 +26,14 @@ public interface OrderRepository extends JpaRepository<Order, Integer> {
             SELECT o FROM Order o
             WHERE o.user.id = :userId
               AND (:status IS NULL OR
-                  (o.status = :status AND (o.status <> 'PENDING' OR o.orderedAt > :cutoff)) OR
-                  (:status = com.backend.order.enums.OrderStatus.EXPIRED AND o.status = 'PENDING' AND o.orderedAt <= :cutoff))
+                  (o.status = :status AND (o.status <> 'PENDING' OR (o.orderedAt > :cutoff AND o.match.kickoffAt > :now))) OR
+                  (:status = com.backend.order.enums.OrderStatus.EXPIRED AND o.status = 'PENDING' AND (o.orderedAt <= :cutoff OR o.match.kickoffAt <= :now)))
               AND (:paymentStatus IS NULL OR o.paymentStatus = :paymentStatus)
             """)
     Page<Order> findByUserIdAndFilters(@Param("userId") Integer userId,
                                        @Param("status") OrderStatus status,
                                        @Param("paymentStatus") PaymentStatus paymentStatus,
-                                       @Param("cutoff") LocalDateTime cutoff,
+                                       @Param("cutoff") LocalDateTime cutoff, @Param("now") LocalDateTime now,
                                        Pageable pageable);
 
     @EntityGraph(attributePaths = {"user", "match", "match.homeTeam", "match.awayTeam", "match.competition", "match.stadium"})
@@ -53,7 +53,7 @@ public interface OrderRepository extends JpaRepository<Order, Integer> {
 
     Optional<Order> findByPaymentReference(String paymentReference);
 
-    @Query("SELECT o.id FROM Order o WHERE o.status = :status AND o.orderedAt <= :cutoff ORDER BY o.id")
-    List<Integer> expiredIds(@Param("status") OrderStatus status, @Param("cutoff") LocalDateTime cutoff,
+    @Query("SELECT o.id FROM Order o WHERE o.status = :status AND (o.orderedAt <= :cutoff OR o.match.kickoffAt <= :now) ORDER BY o.id")
+    List<Integer> expiredIds(@Param("status") OrderStatus status, @Param("cutoff") LocalDateTime cutoff, @Param("now") LocalDateTime now,
                              Pageable pageable);
 }

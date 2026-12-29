@@ -20,7 +20,10 @@ import { buttonVariants } from "../../../shared/ui/button.jsx";
 
 const benefits = [
   ["Personalized tickets", "Find your tickets and QR codes in one place."],
-  ["Temporary seat hold", "You have 10 minutes to confirm your seats."],
+  [
+    "Temporary seat hold",
+    "Seats are held for up to 10 minutes, until kickoff at the latest.",
+  ],
   ["Ticket prices", "All prices are shown in Moroccan dirhams."],
   ["Official resale", "List your ticket at or below its original price."],
 ];

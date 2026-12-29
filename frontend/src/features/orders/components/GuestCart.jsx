@@ -8,6 +8,7 @@ import { matchPath, reserveMatchSeats } from "../../matches/api/matchService.js"
 import { reservationMessages } from "../../matches/model/reservationMessages.js";
 import { getPublic } from "../../../shared/api/services.js";
 import { Modal } from "../../../shared/ui/modal.jsx";
+import { RecoverHolds } from "./RecoverHolds.jsx";
 import { Card } from "../../../shared/ui/card.jsx";
 import { Button } from "../../../shared/ui/button.jsx";
 import { ActionError } from "../../../shared/ui/ActionError.jsx";
@@ -92,8 +93,12 @@ export function GuestCart({ checkout, action, sandbox }) {
         />
         <strong>Total {money(sumPrices(seats))}</strong>
         <ActionError action={action} />
-        <div className="flex items-center justify-end gap-4">
-          <Link to={review} state={{ reviewCart: true }}>
+        <div className="flex flex-wrap items-center justify-end gap-4">
+          <Link
+            className="text-control font-semibold hover:underline"
+            to={review}
+            state={{ reviewCart: true }}
+          >
             Review seats
           </Link>
           <Button
@@ -106,11 +111,16 @@ export function GuestCart({ checkout, action, sandbox }) {
           </Button>
         </div>
       </Card>
+      {user && action.error && !action.busy && <RecoverHolds />}
       <Modal
         open={!!mode}
         title={mode === "register" ? "Create an account" : "Sign in to pay"}
         onClose={() => setMode(null)}
       >
+        <p className="mb-3 text-meta text-ink-soft">
+          Your selection stays in your cart. We’ll recheck the seats and prices when you
+          continue.
+        </p>
         <LoginRegisterForm
           key={mode}
           register={mode === "register"}

@@ -18,6 +18,7 @@ export function resaleState(listing, id, user, now = Date.now()) {
       before(listing.kickoffAt, 0, now),
     canPay:
       buyer &&
+      (listing.kickoffAt == null || before(listing.kickoffAt, 0, now)) &&
       listing.canPay === true &&
       listing.status === "RESERVED" &&
       ["NOT_ATTEMPTED", "DECLINED"].includes(listing.paymentStatus) &&

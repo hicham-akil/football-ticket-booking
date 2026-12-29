@@ -24,6 +24,12 @@ public class SeatController {
 
     private final SeatService seatService;
 
+    @GetMapping("/seats/suggestions")
+    public ApiResponse<java.util.List<SeatService.SuggestedSeat>> suggestions(
+            @PathVariable int matchId, @RequestParam int zoneId, @RequestParam int count) {
+        return ApiResponse.of("Consecutive seats", seatService.suggest(matchId, zoneId, count));
+    }
+
     @GetMapping("/seats")
     public ApiResponse<PagedResponse<SeatResponse>> getSeats(
             @PathVariable Integer matchId,

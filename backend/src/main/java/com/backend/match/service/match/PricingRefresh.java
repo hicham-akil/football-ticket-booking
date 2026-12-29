@@ -49,9 +49,9 @@ public class PricingRefresh {
                 """, Integer.class, LocalDateTime.now(clock), includeDrafts);
         for (var id : ids) {
             try {
-                pricing.preview(id);
+                pricing.refresh(id);
             } catch (RuntimeException ex) {
-                log.warn("Could not refresh match {} prices. Will retry next cycle.", id, ex);
+                log.warn("Could not refresh match {} prices. Will retry next cycle. Failure type {}", id, ex.getClass().getSimpleName());
             }
         }
     }

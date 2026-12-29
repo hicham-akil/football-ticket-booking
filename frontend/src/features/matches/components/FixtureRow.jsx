@@ -44,9 +44,11 @@ export function FixtureRow({ match, featured }) {
         >
           {open
             ? "Booking open"
-            : bookingOpen(match)
-              ? "No seats available"
-              : enumLabel(match.status)}
+            : match.salesPaused
+              ? "Sales paused"
+              : bookingOpen(match)
+                ? "No seats available"
+                : enumLabel(match.status)}
           {open && Number.isInteger(match.availableSeats) && (
             <>
               {" "}

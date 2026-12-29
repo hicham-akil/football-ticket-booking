@@ -1,4 +1,7 @@
 spring:
+  profiles:
+    group:
+      production: prod
   application:
     name: backend
   config:
@@ -78,13 +81,18 @@ app:
       enabled: ${AUTH_RATE_LIMIT_ENABLED:true}
       max-requests: ${AUTH_RATE_LIMIT_MAX_REQUESTS:10}
       window: ${AUTH_RATE_LIMIT_WINDOW:1m}
+      limits:
+        register: ${AUTH_REGISTER_LIMIT:5}
+        forgot-password: ${AUTH_FORGOT_LIMIT:3}
+        reset-password: ${AUTH_RESET_LIMIT:5}
+        refresh: ${AUTH_REFRESH_LIMIT:60}
   football-data:
     base-url: https://api.football-data.org/v4
     token: ${FOOTBALL_DATA_TOKEN:}      # sent as the X-Auth-Token header
-    season: 2026
+    season: ${FOOTBALL_DATA_SEASON:0}
     competitions: PL,PD,BL1,SA,FL1
     request-delay-ms: 6500             # free plan: 10 requests/minute
-    sync-interval-days: 7
+    sync-interval: ${FOOTBALL_DATA_SYNC_INTERVAL:30m}
     sync-on-startup-if-empty: true
 
 management:

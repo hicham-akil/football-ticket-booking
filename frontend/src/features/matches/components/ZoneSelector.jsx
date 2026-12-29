@@ -17,6 +17,7 @@ export function ZoneSelector({
       <h2>Stands</h2>
       <Status
         state={zones}
+        showStale
         layout="compact"
         subject="stands"
         empty="No stands are available for this match."
@@ -37,7 +38,7 @@ export function ZoneSelector({
               onMouseLeave={() => onHighlight(null)}
               onClick={() => onChange(stand.zoneId)}
               className={
-                "grid grid-cols-[1fr_auto] items-center gap-1 rounded-control border p-3 text-left text-meta enabled:cursor-pointer " +
+                "grid grid-cols-[1fr_auto] items-center gap-1 rounded-control border p-3 text-left text-meta enabled:cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink " +
                 (selected ? "border-ink shadow-selection" : "border-divider") +
                 (stand.zoneId === highlight ? " bg-soft" : "")
               }

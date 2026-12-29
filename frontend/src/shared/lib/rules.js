@@ -27,6 +27,7 @@ export const qrOK = (t) => t.status === "VALID" && !!t.qrToken;
 
 export const bookingOpen = (m, now = Date.now()) =>
   m?.published === true &&
+  !m.salesPaused &&
   ["SCHEDULED", "TIMED"].includes(m.status) &&
   before(m.kickoffAt, 0, now);
 

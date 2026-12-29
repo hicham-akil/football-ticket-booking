@@ -18,13 +18,7 @@ public class BookingEmail {
         this.sender = sender;
     }
 
-    // Deliver only after commit, outside the checkout request thread.
-    @org.springframework.transaction.event.TransactionalEventListener
-    public void confirmed(BookingConfirmed event) {
-        Thread.startVirtualThread(() -> send(event));
-    }
-
-    void send(BookingConfirmed event) {
+    boolean send(BookingConfirmed event) {
         var message = new SimpleMailMessage();
         message.setFrom(sender);
         message.setTo(event.recipient());
@@ -32,8 +26,10 @@ public class BookingEmail {
         message.setText(event.summary());
         try {
             mail.send(message);
+            return true;
         } catch (RuntimeException failure) {
             log.warn("Confirmation email failed for {} ({})", event.reference(), failure.getClass().getSimpleName());
+            return false;
         }
     }
 }

@@ -1,0 +1,22 @@
+# Enable only behind a TLS endpoint or with Spring TLS configured.
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  data:
+    redis:
+      password: ${REDIS_PASSWORD}
+server:
+  forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:none}
+  tomcat:
+    remoteip:
+      internal-proxies: ${TRUSTED_PROXY_REGEX:127[.]0[.]0[.]1}
+app:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

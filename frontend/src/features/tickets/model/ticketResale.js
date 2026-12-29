@@ -22,6 +22,7 @@ export function canResellTicket(ticket, id, now = Date.now()) {
     validTicketId(id) &&
     ticket?.id === id &&
     ticket.status === "VALID" &&
+    ticket.resaleOpen !== false &&
     resaleLimit(ticket) > 0 &&
     before(ticket.kickoffAt, 0, now)
   );

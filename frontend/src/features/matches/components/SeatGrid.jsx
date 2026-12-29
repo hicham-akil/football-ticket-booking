@@ -1,6 +1,6 @@
 import { Check, LockKeyhole, X } from "lucide-react";
 import { Button } from "../../../shared/ui/button.jsx";
-import { enumLabel } from "../../../shared/lib/formatters.js";
+import { money } from "../../../shared/lib/formatters.js";
 import { seatAvailable } from "../../../shared/lib/rules.js";
 const states = {
   available: [
@@ -9,14 +9,28 @@ const states = {
     "Available",
   ],
   selected: ["border-primary bg-primary text-primary-foreground", Check, "Selected"],
+  reserved: [
+    "border-success bg-success-soft text-success",
+    LockKeyhole,
+    "Your reservation",
+  ],
+  unavailable: ["border-divider bg-soft text-ink-soft", X, "Unavailable"],
   held: [
     "border-dashed border-warning/60 bg-warning-soft text-warning",
     LockKeyhole,
-    "Held",
+    "Temporarily held",
   ],
   sold: ["border-divider bg-soft text-ink-soft/60 line-through", X, "Sold"],
 };
-export function SeatGrid({ available, now, picked, limit, disabled, onToggle }) {
+export function SeatGrid({
+  available,
+  now,
+  picked,
+  reserved = [],
+  limit,
+  disabled,
+  onToggle,
+}) {
   const rows = new Map();
   for (const seat of available) {
     if (!rows.has(seat.seatRow)) rows.set(seat.seatRow, []);
@@ -27,10 +41,10 @@ export function SeatGrid({ available, now, picked, limit, disabled, onToggle }) 
       <div className="my-4 flex flex-wrap justify-center gap-3 text-legend text-ink-soft">
         {Object.entries(states).map(([key, [color, Icon, label]]) => (
           <span key={key} className="inline-flex items-center gap-1.5">
-            <span
-              className={"grid size-3.5 place-items-center rounded-full border " + color}
-            >
-              {Icon && <Icon size={9} />}
+            <span className={"relative size-3.5 shrink-0 rounded-full border " + color}>
+              {Icon && (
+                <Icon size={10} className="absolute inset-0 m-auto" aria-hidden="true" />
+              )}
             </span>
             {label}
           </span>
@@ -38,7 +52,12 @@ export function SeatGrid({ available, now, picked, limit, disabled, onToggle }) 
       </div>
       <div className="grid gap-1.5">
         {Array.from(rows, ([row, seats]) => (
-          <div key={row} className="grid grid-cols-[minmax(1.25rem,auto)_1fr] gap-2">
+          <div
+            key={row}
+            role="group"
+            aria-label={"Row " + row}
+            className="grid grid-cols-[minmax(1.25rem,auto)_1fr] gap-2"
+          >
             <b className="pt-2 text-control">{row}</b>
             <div className="grid grid-cols-[repeat(auto-fit,minmax(38px,1fr))] gap-1 max-tablet:grid-cols-[repeat(auto-fit,minmax(44px,1fr))]">
               {seats.map((seat) => {
@@ -49,8 +68,12 @@ export function SeatGrid({ available, now, picked, limit, disabled, onToggle }) 
                   : free
                     ? "available"
                     : seat.status === "LOCKED"
-                      ? "held"
-                      : "sold";
+                      ? reserved.includes(seat.id)
+                        ? "reserved"
+                        : "held"
+                      : seat.status === "SOLD"
+                        ? "sold"
+                        : "unavailable";
                 const [color, Icon] = states[state];
                 return (
                   <Button
@@ -62,13 +85,32 @@ export function SeatGrid({ available, now, picked, limit, disabled, onToggle }) 
                       ", seat " +
                       seat.seatNumber +
                       ", " +
-                      (free ? "Available" : enumLabel(seat.status))
+                      states[state][2] +
+                      (free ? ", " + money(seat.price) : "")
                     }
                     aria-pressed={selected}
                     disabled={!free || disabled || (!selected && picked.length >= limit)}
+                    onKeyDown={(event) => {
+                      const controls = Array.from(
+                        event.currentTarget.parentElement.querySelectorAll(
+                          "button:enabled",
+                        ),
+                      );
+                      const index = controls.indexOf(event.currentTarget);
+                      const destination = {
+                        ArrowLeft: index - 1,
+                        ArrowRight: index + 1,
+                        Home: 0,
+                        End: controls.length - 1,
+                      }[event.key];
+                      if (controls[destination]) {
+                        event.preventDefault();
+                        controls[destination].focus();
+                      }
+                    }}
                     onClick={() => onToggle(seat)}
                     className={
-                      "flex min-h-(--fp-control-height) items-center justify-center gap-0.5 rounded-badge border text-legend font-semibold enabled:cursor-pointer disabled:cursor-not-allowed " +
+                      "flex min-h-(--fp-control-height) items-center justify-center gap-0.5 rounded-badge border text-legend font-semibold enabled:cursor-pointer disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink " +
                       color
                     }
                   >
