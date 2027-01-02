@@ -82,6 +82,44 @@ class SecurityAndAuthIntegrationTest {
                 .andExpect(status().isBadRequest());
     }
 
+    @Autowired private com.backend.common.JobLocks jobs;
+    @Autowired private com.backend.auth.service.PasswordRecovery recovery;
+    @Autowired private org.springframework.transaction.support.TransactionTemplate transactions;
+
+    @Test
+    void jobLockExcludesAnotherConnectionAndReleasesOnClose() {
+        try (var first = jobs.tryAcquire("test")) {
+            assertThat(first).isNotNull();
+            assertThat(jobs.isRunning("test")).isTrue();
+            assertThat(jobs.tryAcquire("test")).isNull();
+        }
+        assertThat(jobs.isRunning("test")).isFalse();
+        try (var next = jobs.tryAcquire("test")) {
+            assertThat(next).isNotNull();
+        }
+    }
+
+    @Test
+    void failedDeliveryAllowsImmediateRetryAndRollbackPreservesGrant() {
+        var user = userRepository.save(com.backend.user.entity.User.create("Test", "Retry", "retry@example.com",
+                null, "old", com.backend.user.enums.Role.SUPPORTER));
+        // Invoke the delivery worker synchronously so the retry cannot race the failure.
+        com.backend.auth.service.PasswordRecovery worker =
+                org.springframework.test.util.AopTestUtils.getUltimateTargetObject(recovery);
+        var receiver = new java.util.concurrent.atomic.AtomicReference<String>();
+        worker.request(user.getEmail(), (email, code) -> { throw new IllegalStateException(); });
+        assertThat(redis.hasKey("reset:cooldown:" + user.getId())).isFalse();
+        worker.request(user.getEmail(), (email, code) -> receiver.set(code));
+        String code = receiver.get();
+        assertThat(code).isNotBlank();
+        transactions.executeWithoutResult(tx -> {
+            recovery.reset(code, "NewPass123!");
+            tx.setRollbackOnly();
+        });
+        recovery.reset(code, "RetryPass123!");
+        assertThat(userRepository.findById(user.getId()).orElseThrow().getSessionVersion()).isEqualTo(1);
+    }
+
     @BeforeEach
     void cleanUsers() {
         userRepository.deleteAll();
@@ -114,6 +152,13 @@ class SecurityAndAuthIntegrationTest {
                 AuthResponse.class);
         assertThat(registered.accessToken()).isNotBlank();
         assertThat(registered.refreshToken()).isNotBlank();
+        assertThat(redis.hasKey("jwt:refresh:" + registered.refreshToken())).isFalse();
+        assertThat(redis.hasKey("jwt:refresh-digest:" + com.backend.security.TokenKeys.digest(registered.refreshToken()))).isTrue();
+        mockMvc.perform(get("/api/tickets/me").param("sort", "qrToken,asc")
+                        .header("Authorization", "Bearer " + registered.accessToken()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_SORT"))
+                .andExpect(jsonPath("$.fieldErrors.sort").exists());
 
         // Unauthenticated -> 401 with ErrorResponse JSON
         mockMvc.perform(get("/api/users/me"))

@@ -101,7 +101,8 @@ class FootballDataSyncServiceUnitTest {
                         mock(com.backend.order.repository.OrderRepository.class),
                         mock(com.backend.seat.repository.SeatRepository.class),
                         mock(com.backend.ticket.repository.TicketStore.class),
-                        mock(com.backend.resale.repository.ResaleListingRepository.class), clock)
+                        mock(com.backend.resale.repository.ResaleListingRepository.class), clock),
+                mock(com.backend.common.JobLocks.class, org.mockito.Answers.RETURNS_MOCKS)
         );
 
         existingMatch.setSalesPaused(true);

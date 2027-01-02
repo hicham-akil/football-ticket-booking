@@ -1,5 +1,6 @@
 package com.backend.seat.service;
 
+import com.backend.common.exception.BookingConflict;
 import com.backend.common.ListSort;
 
 import com.backend.common.response.PagedResponse;
@@ -68,7 +69,7 @@ public class SeatService {
     public List<SuggestedSeat> suggest(int matchId, int zoneId, int count) {
         var match = findPublished(matchId);
         requireBookable(match);
-        if (match.isSalesPaused()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Ticket sales are paused.");
+        if (match.isSalesPaused()) throw new BookingConflict(BookingConflict.Code.SALES_PAUSED, "Ticket sales are paused.");
         if (count < 2 || count > Math.min(10, match.getMaxTicketsPerUser()))
             throw new com.backend.common.exception.InvalidFieldException("count", "Choose two or more seats within the match limit.");
         var now = LocalDateTime.now(clock);
@@ -109,6 +110,7 @@ public class SeatService {
         findPublished(matchId);
         LocalDateTime now = LocalDateTime.now(clock);
         ListSort.validate(pageable, "zoneId", "zoneName", "price", "totalSeats", "availableSeats", "lockedSeats", "soldSeats");
+        pageable = ListSort.stable(pageable, org.springframework.data.domain.Sort.by("zoneName"), "zoneId");
         return PagedResponse.from(seatRepository.findZoneAvailability(matchId, now, pageable)
                 .map(p -> new ZoneAvailabilityResponse(
                         p.getZoneId(),
@@ -139,7 +141,7 @@ public class SeatService {
 
         for (Seat seat : seats) {
             if (!seat.isEffectivelyAvailable(now) && (seat.getPendingOrderId() != null || !seat.isLockedBy(userId, now))) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                throw new BookingConflict(BookingConflict.Code.SEAT_UNAVAILABLE,
                         "Seat " + seat.getId() + " is not available");
             }
         }
@@ -147,7 +149,7 @@ public class SeatService {
         if (request.expectedPrices() != null && (!request.expectedPrices().keySet().equals(uniqueSeatIds)
                 || seats.stream().anyMatch(seat -> request.expectedPrices().get(seat.getId()).compareTo(
                 seat.isEffectivelyAvailable(now) ? seat.getPrice() : seat.acceptedPrice()) != 0))) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Seat prices changed. Review your selection.");
+            throw new BookingConflict(BookingConflict.Code.PRICE_CHANGED, "Seat prices changed. Review your selection.");
         }
         LocalDateTime expiresAt;
         if (additional != seats.size()) {
@@ -159,10 +161,10 @@ public class SeatService {
                     !java.util.Objects.equals(holdId, seat.getHoldId())
                             || !first.getLockExpiresAt().equals(seat.getLockExpiresAt()))
                     || (holdId != null && seatRepository.countByHoldId(holdId) != seats.size()))
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "Review your existing reservation first.");
+                throw new BookingConflict(BookingConflict.Code.HOLD_EXISTS, "Review your existing reservation first.");
         } else {
             if (match.isSalesPaused())
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "Ticket sales are paused.");
+                throw new BookingConflict(BookingConflict.Code.SALES_PAUSED, "Ticket sales are paused.");
             allowance.requireCapacity(userId, match, now, additional);
             var deadline = now.plus(LOCK_DURATION).withNano(0);
             expiresAt = deadline.isBefore(match.getKickoffAt()) ? deadline : match.getKickoffAt();
@@ -171,7 +173,7 @@ public class SeatService {
             seatRepository.saveAll(seats);
         }
 
-        log.info("Locked {} seats for matchId={}, userId={}, expiresAt={}", seats.size(), matchId, userId, expiresAt);
+        log.info("Locked {} seats for matchId={}", seats.size(), matchId);
         List<SeatResponse> responses = seats.stream()
                 .map(s -> seatMapper.toResponse(s, now))
                 .toList();
@@ -197,7 +199,7 @@ public class SeatService {
             seat.release();
         }
         seatRepository.saveAll(seats);
-        log.info("Unlocked {} seats for matchId={}, userId={}", seats.size(), matchId, userId);
+        log.info("Unlocked {} seats for matchId={}", seats.size(), matchId);
     }
 
     @Scheduled(fixedDelay = 60_000)
@@ -221,10 +223,10 @@ public class SeatService {
     private void requireBookable(Match match) {
         if (!match.isPublished()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Match not found");
         if (!match.getStatus().allowsBooking()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Match is not open for booking");
+            throw new BookingConflict(BookingConflict.Code.BOOKING_CLOSED, "Match is not open for booking");
         }
         if (!match.getKickoffAt().isAfter(LocalDateTime.now(clock))) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Match kickoff has already passed");
+            throw new BookingConflict(BookingConflict.Code.BOOKING_CLOSED, "Match kickoff has already passed");
         }
     }
 }

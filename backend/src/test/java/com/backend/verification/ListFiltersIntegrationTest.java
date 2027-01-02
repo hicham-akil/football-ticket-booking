@@ -330,6 +330,15 @@ class ListFiltersIntegrationTest {
                         new PublishMatchRequest.ZonePrice(z2.getId(), new BigDecimal("50.00"))
                 ), 4));
 
+        mockMvc.perform(get("/api/matches/" + m1.getId() + "/zones").param("sort", "price,asc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].zoneId").value(z2.getId()))
+                .andExpect(jsonPath("$.data.content[1].zoneId").value(z1.getId()));
+        for (String path : new String[]{"/api/teams", "/api/competitions", "/api/matches"}) {
+            mockMvc.perform(get(path).param("view", "options").param("sort", "unknown,asc"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("INVALID_SORT"));
+        }
         for (String path : new String[]{"/api/teams", "/api/competitions"}) {
             mockMvc.perform(get(path).param("view", "options").param("size", "1"))
                     .andExpect(status().isOk())

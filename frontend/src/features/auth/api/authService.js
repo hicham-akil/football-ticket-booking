@@ -1,6 +1,7 @@
 import {
   api,
   publicApi,
+  currentAccount,
   currentSession,
   sessionGeneration,
   validSession,
@@ -14,7 +15,7 @@ async function authenticate(path, data) {
   if (!validSession(result)) throw new Error("Invalid sign-in response");
   saveSession(result);
 
-  return result;
+  return currentAccount();
 }
 export async function logout() {
   const session = currentSession();

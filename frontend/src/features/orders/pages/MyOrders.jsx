@@ -133,7 +133,7 @@ export function MyOrders() {
                       paid
                         ? "Cancel order #" +
                             o.id +
-                            ", invalidate all its tickets and request a refund?"
+                            ", invalidate all its tickets and issue a simulated refund?"
                         : "Cancel pending order #" + o.id + " and release the seats?",
                       "Cancel order",
                       true,
@@ -157,7 +157,7 @@ export function MyOrders() {
                       if (booking?.order?.id === o.id) setBooking(null);
                       flash.success(
                         paid
-                          ? "Your order has been cancelled and refunded."
+                          ? "Order cancelled. Your simulated refund is complete."
                           : "Your order has been cancelled.",
                       );
                     } finally {

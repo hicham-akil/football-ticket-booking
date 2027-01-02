@@ -209,3 +209,20 @@ test("a paused fixture cannot start a new hold", async (t) => {
   assert.equal((await reserveSeats(args)).outcome, "closed");
   assert.equal(args.post.mock.callCount(), 0);
 });
+
+test("coded conflicts explain a changed price, closed match or existing hold without a second write", async (t) => {
+  const args = setup(t);
+  for (const [code, outcome] of [
+    ["PRICE_CHANGED", "changed"],
+    ["BOOKING_CLOSED", "closed"],
+    ["HOLD_EXISTS", "rejected"],
+    ["TICKET_LIMIT", "rejected"],
+    ["SEAT_UNAVAILABLE", "conflict"],
+  ]) {
+    const post = t.mock.fn(async () => {
+      throw { response: { status: 409, data: { code } } };
+    });
+    assert.equal((await reserveSeats({ ...args, post })).outcome, outcome);
+    assert.equal(post.mock.callCount(), 1);
+  }
+});

@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect } from "react";
 import { useLocation } from "react-router-dom";
-import { currentSession, sessionWarning } from "../../../shared/api/axios.js";
+import { currentAccount, sessionWarning } from "../../../shared/api/axios.js";
 import { logout, login, register } from "../api/authService.js";
 
 export const STAFF_ROLES = ["ADMIN", "MANAGEMENT"];
@@ -10,14 +10,14 @@ const AuthContext = createContext();
 export const useAuth = () => useContext(AuthContext);
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(currentSession);
+  const [user, setUser] = useState(currentAccount);
   const [warning, setWarning] = useState(sessionWarning);
   const { key } = useLocation();
   const [signedOutKey, setSignedOutKey] = useState(null);
 
   useEffect(() => {
     const update = () => {
-      setUser(currentSession());
+      setUser(currentAccount());
       setWarning(sessionWarning());
     };
     window.addEventListener("footpass-session", update);

@@ -30,7 +30,7 @@ public class AuthService {
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
-        String email = request.email().trim().toLowerCase();
+        String email = request.email().trim().toLowerCase(java.util.Locale.ROOT);
         if (userRepository.existsByEmail(email)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already registered");
         }
@@ -50,7 +50,7 @@ public class AuthService {
 
     @Transactional(readOnly = true)
     public AuthResponse login(LoginRequest request) {
-        String email = request.email().trim().toLowerCase();
+        String email = request.email().trim().toLowerCase(java.util.Locale.ROOT);
 
         User user = userRepository.findByEmail(email)
                 .filter(u -> passwordEncoder.matches(request.password(), u.getPasswordHash()))
@@ -69,7 +69,7 @@ public class AuthService {
         return issueTokens(user);
     }
 
-    public void logout(String token, String refreshToken, String email) {
+    public void logout(String token, String refreshToken) {
         if (token != null && !token.isBlank()) {
             jwtService.revokeToken(token);
         }

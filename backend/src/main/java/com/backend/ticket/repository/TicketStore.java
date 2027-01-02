@@ -76,6 +76,12 @@ public class TicketStore {
                                       TicketStatus status,
                                       Integer matchId,
                                       Pageable pageable) {
+        com.backend.common.ListSort.validate(pageable, "createdAt", "id", "pricePaid", "status");
+        pageable = com.backend.common.ListSort.stable(pageable,
+                org.springframework.data.domain.Sort.by("createdAt", "id").descending());
+        String order = pageable.getSort().stream()
+                .map(field -> "t." + field.getProperty() + " " + field.getDirection().name())
+                .collect(java.util.stream.Collectors.joining(", "));
         long total = em.createQuery("""
                         SELECT COUNT(t) FROM Ticket t
                         WHERE t.owner.id = :ownerId
@@ -103,8 +109,8 @@ public class TicketStore {
                         WHERE t.owner.id = :ownerId
                           AND (:status IS NULL OR t.status = :status)
                           AND (:matchId IS NULL OR m.id = :matchId)
-                        ORDER BY t.createdAt DESC, t.id DESC
-                        """, Ticket.class)
+                        ORDER BY %s
+                        """.formatted(order), Ticket.class)
                 .setParameter("ownerId", ownerId)
                 .setParameter("status", status)
                 .setParameter("matchId", matchId)

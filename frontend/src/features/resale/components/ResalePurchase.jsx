@@ -117,7 +117,7 @@ export function ResalePurchase({ id }) {
       )}
       {v && (
         <article className="grid items-start gap-5 min-[1051px]:grid-cols-[minmax(0,1fr)_var(--container-detail)]">
-          <Card className="grid gap-6 p-7">
+          <Card className="grid min-w-0 gap-6 p-7 max-tablet:gap-4 max-tablet:p-4 [overflow-wrap:anywhere]">
             <div className="flex justify-center">
               <StatusBadge status={v.status} />
             </div>
@@ -169,11 +169,13 @@ export function ResalePurchase({ id }) {
             <ul className="grid gap-1.5 text-meta text-muted-foreground">
               <li className="flex items-center gap-2">
                 <Check size={14} aria-hidden="true" className="shrink-0 text-ink-soft" />
-                Price capped at original ticket price
+                {v.originalPrice != null
+                  ? "Original ticket price " + money(v.originalPrice)
+                  : "Official ticket resale"}
               </li>
               <li className="flex items-center gap-2">
                 <Clock3 size={14} aria-hidden="true" className="shrink-0 text-ink-soft" />
-                Seat held for up to 10 minutes, ending by kickoff
+                Reservations last up to 10 minutes and end by kickoff.
               </li>
               <li className="flex items-center gap-2">
                 <Check size={14} aria-hidden="true" className="shrink-0 text-ink-soft" />

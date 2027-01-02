@@ -98,7 +98,6 @@ public interface SeatRepository extends JpaRepository<Seat, Integer> {
             FROM Seat s
             WHERE s.match.id = :matchId
             GROUP BY s.zone.id, s.zone.name
-            ORDER BY s.zone.name ASC, s.zone.id ASC
             """,
             countQuery = "SELECT COUNT(DISTINCT s.zone.id) FROM Seat s WHERE s.match.id = :matchId")
     Page<ZoneAvailabilityProjection> findZoneAvailability(@Param("matchId") Integer matchId,

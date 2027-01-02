@@ -87,14 +87,19 @@ public class GlobalExceptionHandler {
                 Map.of(ex.getName(), "Invalid parameter: " + ex.getName()));
     }
 
+    @ExceptionHandler(BookingConflict.class)
+    public ResponseEntity<ErrorResponse> handleBookingConflict(BookingConflict ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ErrorResponse(clock.instant(), 409,
+                "Conflict", ex.getReason(), request.getRequestURI(), null, ex.code().name()));
+    }
+
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<ErrorResponse> handleResponseStatus(ResponseStatusException ex,
                                                               HttpServletRequest request) {
         String message = ex.getReason() != null ? ex.getReason() : "Request failed";
         if (ex.getStatusCode().is5xxServerError() && ex.getStatusCode().value() != 503)
             message = "Service temporarily unavailable";
-        return buildResponse(ex.getStatusCode(), message, request,
-                message.startsWith("Unsupported sort field:") ? Map.of("sort", message) : null);
+        return buildResponse(ex.getStatusCode(), message, request, null);
     }
 
     @ExceptionHandler(AccessDeniedException.class)
@@ -103,10 +108,16 @@ public class GlobalExceptionHandler {
         return buildResponse(HttpStatus.FORBIDDEN, "Access denied", request, null);
     }
 
+    @ExceptionHandler(org.springframework.data.redis.RedisConnectionFailureException.class)
+    public ResponseEntity<ErrorResponse> handleStoreUnavailable(HttpServletRequest request) {
+        return buildResponse(HttpStatus.SERVICE_UNAVAILABLE, "Service temporarily unavailable", request, null);
+    }
+
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ErrorResponse> handleDataIntegrity(DataIntegrityViolationException ex,
                                                              HttpServletRequest request) {
-        log.warn("Data integrity violation on {} {}", request.getMethod(), request.getRequestURI());
+        log.warn("Data integrity violation on {} {}", request.getMethod(),
+                request.getAttribute(org.springframework.web.servlet.HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE));
         return buildResponse(HttpStatus.CONFLICT,
                 "Operation conflicts with existing data or constraints", request, null);
     }

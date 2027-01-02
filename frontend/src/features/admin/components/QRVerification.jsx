@@ -1,7 +1,8 @@
 import { CheckCircle2, CircleAlert } from "lucide-react";
 import { Field, Input } from "../../../shared/ui/controls.jsx";
 import { Card } from "../../../shared/ui/card.jsx";
-import { useRef, useState } from "react";
+import { QrCamera } from "./QrCamera.jsx";
+import { useCallback, useRef, useState } from "react";
 import { useData } from "../../../shared/hooks/useData.js";
 import { list } from "../../../shared/api/services.js";
 import { kickoff } from "../../../shared/lib/formatters.js";
@@ -48,8 +49,18 @@ export function QRVerification() {
       " - " +
       kickoff(match.kickoffAt),
   }));
-  const selected = options.some((option) => option.value === matchId);
+  const selected = options.find((option) => option.value === matchId);
   const scanner = useRef(null);
+  const { setError } = action;
+  const readCode = useCallback(
+    (value) => {
+      setResult(null);
+      setError("");
+      setToken(value);
+      requestAnimationFrame(() => scanner.current?.focus());
+    },
+    [setError],
+  );
   function chooseMatch(value) {
     setMatchId(value);
     setToken("");
@@ -106,6 +117,22 @@ export function QRVerification() {
           chooseMatch("");
         }}
       />
+      {selected && (
+        <div className="grid gap-1 rounded-control bg-soft p-3 text-meta [overflow-wrap:anywhere]">
+          <span className="text-legend text-ink-soft">Checking admission for</span>
+          <strong>{selected.label}</strong>
+        </div>
+      )}
+      {selected && !action.busy && !token && (
+        <QrCamera
+          key={matchId}
+          onRead={readCode}
+          onStart={() => {
+            setResult(null);
+            setError("");
+          }}
+        />
+      )}
       <form
         className="grid gap-3.5"
         onSubmit={(e) => {
@@ -139,6 +166,9 @@ export function QRVerification() {
               setToken(e.target.value);
             }}
             autoComplete="off"
+            spellCheck={false}
+            autoCapitalize="none"
+            maxLength={36}
           />
         </Field>
         <Button

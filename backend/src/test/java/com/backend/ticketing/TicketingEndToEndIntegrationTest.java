@@ -277,6 +277,9 @@ class TicketingEndToEndIntegrationTest {
         List<TicketResponse> sellerTickets = ticketService.getMyTickets(
                 sellerUser.getId(), null, null, PageRequest.of(0, 10)).content();
         assertThat(sellerTickets).hasSize(2);
+        assertThat(ticketService.getMyTickets(sellerUser.getId(), null, null,
+                PageRequest.of(0, 2, org.springframework.data.domain.Sort.by("id"))).content())
+                .extracting(TicketResponse::id).isSorted();
         TicketResponse ticketToResell = sellerTickets.get(0);
         TicketResponse ticketToScan = sellerTickets.get(1);
         String originalQr = ticketToResell.qrToken();

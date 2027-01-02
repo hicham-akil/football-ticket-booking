@@ -6,6 +6,7 @@ import {
   validSession,
   saveSession,
   currentSession,
+  currentAccount,
   sessionWarning,
 } from "../src/shared/api/axios.js";
 import { logout } from "../src/features/auth/api/authService.js";
@@ -137,4 +138,29 @@ test("a new account renews independently and retries with its own fresh token", 
   await outdated;
   assert.equal((await active).status, 200);
   assert.deepEqual(currentSession(), renewed);
+});
+
+test("component accounts omit credentials and requests cannot send them off-site", async (t) => {
+  globalThis.window = new EventTarget();
+  t.after(() => {
+    saveSession(null);
+    delete globalThis.window;
+  });
+  saveSession(user);
+  assert.equal(currentAccount().role, "SUPPORTER");
+  assert.equal("refreshToken" in currentAccount(), false);
+  assert.equal("accessToken" in currentAccount(), false);
+  for (const url of ["https://outside.example/users", "//outside.example/users"]) {
+    await assert.rejects(
+      api.get(url, { adapter: () => assert.fail("sent") }),
+      /relative API path/,
+    );
+  }
+  await assert.rejects(
+    api.get("/users", {
+      baseURL: "https://outside.example",
+      adapter: () => assert.fail("sent"),
+    }),
+    /relative API path/,
+  );
 });

@@ -2,7 +2,6 @@ package com.backend.auth.controller;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -46,12 +45,10 @@ public class AuthController {
     @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void logout(@RequestHeader(HttpHeaders.AUTHORIZATION) String authorizationHeader,
-                       @RequestHeader(value = "X-Refresh-Token", required = false) String refreshToken,
-                       Authentication authentication) {
+                       @RequestHeader(value = "X-Refresh-Token", required = false) String refreshToken) {
         String token = authorizationHeader != null && authorizationHeader.startsWith("Bearer ")
                 ? authorizationHeader.substring(7)
                 : null;
-        String email = authentication != null ? authentication.getName() : null;
-        authService.logout(token, refreshToken, email);
+        authService.logout(token, refreshToken);
     }
 }

@@ -66,7 +66,8 @@ class SyncControllerAndServiceTest {
                 mock(CacheManager.class),
                 mock(StringRedisTemplate.class),
                 clock, mock(org.springframework.context.ApplicationEventPublisher.class),
-                mock(com.backend.match.service.match.MatchLifecycle.class)
+                mock(com.backend.match.service.match.MatchLifecycle.class),
+                mock(com.backend.common.JobLocks.class, org.mockito.Answers.RETURNS_MOCKS)
         );
 
         SyncReport report = service.syncAll();
@@ -125,7 +126,8 @@ class SyncControllerAndServiceTest {
         FootballDataSyncService service = new FootballDataSyncService(
                 client, properties, competitionRepo, stadiumRepo, teamRepo, matchRepo,
                 txTemplate, mock(CacheManager.class), mock(StringRedisTemplate.class), clock, mock(org.springframework.context.ApplicationEventPublisher.class),
-                mock(com.backend.match.service.match.MatchLifecycle.class)
+                mock(com.backend.match.service.match.MatchLifecycle.class),
+                mock(com.backend.common.JobLocks.class, org.mockito.Answers.RETURNS_MOCKS)
         );
 
         SyncReport report = service.syncAll();

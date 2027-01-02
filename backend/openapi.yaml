@@ -1,0 +1,1014 @@
+openapi: "3.1.0"
+info:
+  title: "FootPass booking and admission API"
+  version: "1.0.0"
+  description: "Core client contracts. Response schemas describe the fields needed by these workflows. Other administrative endpoints are outside this specification. All payments and refunds are simulated."
+servers: [{"url":"/api"}]
+security: [{"Bearer":[]}]
+paths:
+  "/auth/register":
+    post:
+      summary: "Create a supporter account"
+      security: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              required: ["firstName","lastName","email","password"]
+              properties:
+                firstName: {"type":"string","maxLength":60}
+                lastName: {"type":"string","maxLength":60}
+                email: {"type":"string","format":"email","maxLength":120}
+                password: {"type":"string","minLength":8,"maxLength":72,"writeOnly":true}
+                phone: {"type":"string"}
+      responses:
+        "201":
+          description: "Create a supporter account"
+          content:
+            "application/json":
+              schema: {"type":"object","properties":{"message":{"type":"string"},"data":{"$ref":"#/components/schemas/Session"}}}
+        default: {"$ref":"#/components/responses/Error"}
+  "/auth/login":
+    post:
+      summary: "Sign in"
+      security: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              required: ["email","password"]
+              properties: {"email":{"type":"string","format":"email","maxLength":120},"password":{"type":"string","writeOnly":true}}
+      responses:
+        "200":
+          description: "Sign in"
+          content:
+            "application/json":
+              schema: {"type":"object","properties":{"message":{"type":"string"},"data":{"$ref":"#/components/schemas/Session"}}}
+        default: {"$ref":"#/components/responses/Error"}
+  "/auth/refresh":
+    post:
+      summary: "Rotate a single-use refresh token"
+      security: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              required: ["refreshToken"]
+              properties: {"refreshToken":{"type":"string","writeOnly":true}}
+      responses:
+        "200":
+          description: "Rotate a single-use refresh token"
+          content:
+            "application/json":
+              schema: {"type":"object","properties":{"message":{"type":"string"},"data":{"$ref":"#/components/schemas/Session"}}}
+        default: {"$ref":"#/components/responses/Error"}
+  "/auth/logout":
+    post:
+      summary: "Revoke credentials"
+      parameters: [{"name":"X-Refresh-Token","in":"header","required":false,"schema":{"type":"string"}}]
+      responses: {"204":{"description":"Revoke credentials"},"default":{"$ref":"#/components/responses/Error"}}
+  "/auth/forgot-password":
+    post:
+      summary: "Request a recovery email without revealing account existence"
+      security: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              required: ["email"]
+              properties: {"email":{"type":"string","format":"email","maxLength":120}}
+      responses:
+        "202":
+          description: "Request a recovery email without revealing account existence"
+          content: {"application/json":{"schema":{"type":"object","properties":{"message":{"type":"string"},"data":{}}}}}
+        default: {"$ref":"#/components/responses/Error"}
+  "/auth/reset-password":
+    post:
+      summary: "Consume the emailed grant and invalidate previous sessions"
+      security: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              required: ["code","password"]
+              properties:
+                code: {"type":"string","pattern":"^[a-f0-9]{32}$","writeOnly":true}
+                password: {"type":"string","minLength":8,"maxLength":72,"writeOnly":true}
+      responses:
+        "200":
+          description: "Consume the emailed grant and invalidate previous sessions"
+          content: {"application/json":{"schema":{"type":"object","properties":{"message":{"type":"string"},"data":{}}}}}
+        default: {"$ref":"#/components/responses/Error"}
+  "/matches":
+    get:
+      summary: "Browse fixtures"
+      description: "Use ISO local date-times without an offset for from and to. The options projection is separate and defaults to 100 rows."
+      security: []
+      parameters:
+        -
+          name: "competition"
+          in: "query"
+          required: false
+          schema: {"type":"string"}
+        -
+          name: "search"
+          in: "query"
+          required: false
+          schema: {"type":"string"}
+        -
+          name: "status"
+          in: "query"
+          required: false
+          schema: {"type":"string"}
+        -
+          name: "from"
+          in: "query"
+          required: false
+          schema: {"type":"string"}
+        -
+          name: "to"
+          in: "query"
+          required: false
+          schema: {"type":"string"}
+        -
+          name: "competitionId"
+          in: "query"
+          required: false
+          schema: {"type":"integer"}
+        -
+          name: "teamId"
+          in: "query"
+          required: false
+          schema: {"type":"integer"}
+        -
+          name: "season"
+          in: "query"
+          required: false
+          schema: {"type":"integer"}
+        -
+          name: "published"
+          in: "query"
+          required: false
+          schema: {"type":"boolean"}
+        -
+          name: "availableOnly"
+          in: "query"
+          required: false
+          schema: {"type":"boolean"}
+        -
+          name: "maxPrice"
+          in: "query"
+          required: false
+          schema: {"type":"number","description":"Moroccan dirhams"}
+        -
+          $ref: "#/components/parameters/page"
+        -
+          $ref: "#/components/parameters/size"
+        -
+          name: "sort"
+          in: "query"
+          required: false
+          schema: {"type":"array","items":{"type":"string"}}
+          description: "kickoffAt, id, season, matchday, status or published. Append ,asc or ,desc. Repeat for multiple fields."
+      responses:
+        "200":
+          description: "Browse fixtures"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message: {"type":"string"}
+                  data:
+                    allOf:
+                      -
+                        $ref: "#/components/schemas/Page"
+                      -
+                        type: "object"
+                        properties: {"content":{"type":"array","items":{"$ref":"#/components/schemas/Match"}}}
+        default: {"$ref":"#/components/responses/Error"}
+  "/matches/{id}":
+    get:
+      summary: "Read match details"
+      security: []
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"integer"}}]
+      responses:
+        "200":
+          description: "Read match details"
+          content:
+            "application/json":
+              schema: {"type":"object","properties":{"message":{"type":"string"},"data":{"$ref":"#/components/schemas/Match"}}}
+        default: {"$ref":"#/components/responses/Error"}
+  "/matches/{matchId}/zones":
+    get:
+      summary: "Read aggregated availability"
+      security: []
+      parameters:
+        -
+          name: "matchId"
+          in: "path"
+          required: true
+          schema: {"type":"integer"}
+        -
+          $ref: "#/components/parameters/page"
+        -
+          $ref: "#/components/parameters/size"
+        -
+          name: "sort"
+          in: "query"
+          required: false
+          schema: {"type":"array","items":{"type":"string"}}
+          description: "zoneName, zoneId, price, totalSeats, availableSeats, lockedSeats or soldSeats. Append ,asc or ,desc. Repeat for multiple fields."
+      responses:
+        "200":
+          description: "Read aggregated availability"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message: {"type":"string"}
+                  data:
+                    allOf:
+                      -
+                        $ref: "#/components/schemas/Page"
+                      -
+                        type: "object"
+                        properties: {"content":{"type":"array","items":{"$ref":"#/components/schemas/Zone"}}}
+        default: {"$ref":"#/components/responses/Error"}
+  "/matches/{matchId}/seats":
+    get:
+      summary: "Read seat availability"
+      security: []
+      parameters:
+        -
+          name: "matchId"
+          in: "path"
+          required: true
+          schema: {"type":"integer"}
+        -
+          name: "zoneId"
+          in: "query"
+          required: false
+          schema: {"type":"integer"}
+        -
+          name: "status"
+          in: "query"
+          required: false
+          schema: {"type":"string"}
+        -
+          $ref: "#/components/parameters/page"
+        -
+          $ref: "#/components/parameters/size"
+        -
+          name: "sort"
+          in: "query"
+          required: false
+          schema: {"type":"array","items":{"type":"string"}}
+          description: "id, seatRow, seatNumber, price, status, zone.id, zone.name or lockExpiresAt. Append ,asc or ,desc. Repeat for multiple fields."
+      responses:
+        "200":
+          description: "Read seat availability"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message: {"type":"string"}
+                  data:
+                    allOf:
+                      -
+                        $ref: "#/components/schemas/Page"
+                      -
+                        type: "object"
+                        properties: {"content":{"type":"array","items":{"$ref":"#/components/schemas/Seat"}}}
+        default: {"$ref":"#/components/responses/Error"}
+  "/matches/{matchId}/seats/suggestions":
+    get:
+      summary: "Find consecutive seats in ID-ordered pages of 100"
+      security: []
+      parameters:
+        -
+          name: "matchId"
+          in: "path"
+          required: true
+          schema: {"type":"integer"}
+        -
+          name: "zoneId"
+          in: "query"
+          required: true
+          schema: {"type":"integer"}
+        -
+          name: "count"
+          in: "query"
+          required: true
+          schema: {"type":"integer","minimum":2,"maximum":10}
+      responses:
+        "200":
+          description: "Find consecutive seats in ID-ordered pages of 100"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message: {"type":"string"}
+                  data: {"type":"array","items":{"type":"object","properties":{"id":{"type":"integer"},"page":{"type":"integer"}}}}
+        default: {"$ref":"#/components/responses/Error"}
+  "/matches/{matchId}/seats/lock":
+    post:
+      summary: "Hold seats without extending an existing reservation"
+      parameters: [{"name":"matchId","in":"path","required":true,"schema":{"type":"integer"}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SeatSelection"}}}}
+      responses:
+        "200":
+          description: "Hold seats without extending an existing reservation"
+          content:
+            "application/json":
+              schema: {"type":"object","properties":{"message":{"type":"string"},"data":{"$ref":"#/components/schemas/Hold"}}}
+        default: {"$ref":"#/components/responses/Error"}
+  "/matches/{matchId}/seats/unlock":
+    post:
+      summary: "Release eligible holds"
+      parameters: [{"name":"matchId","in":"path","required":true,"schema":{"type":"integer"}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SeatSelection"}}}}
+      responses: {"204":{"description":"Release eligible holds"},"default":{"$ref":"#/components/responses/Error"}}
+  "/orders/holds":
+    get:
+      summary: "Recover active holds"
+      responses:
+        "200":
+          description: "Recover active holds"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties: {"message":{"type":"string"},"data":{"type":"array","items":{"$ref":"#/components/schemas/Hold"}}}
+        default: {"$ref":"#/components/responses/Error"}
+  "/orders":
+    get:
+      summary: "List my orders"
+      parameters:
+        -
+          name: "status"
+          in: "query"
+          required: false
+          schema: {"type":"string","enum":["PENDING","PAID","EXPIRED","CANCELLED"]}
+        -
+          name: "paymentStatus"
+          in: "query"
+          required: false
+          schema: {"type":"string","enum":["NOT_ATTEMPTED","ACCEPTED","DECLINED","REFUNDED"]}
+        -
+          $ref: "#/components/parameters/page"
+        -
+          $ref: "#/components/parameters/size"
+        -
+          name: "sort"
+          in: "query"
+          required: false
+          schema: {"type":"array","items":{"type":"string"}}
+          description: "id, orderedAt, paidAt, status, paymentStatus, totalAmount, cancelledAt or updatedAt. Append ,asc or ,desc. Repeat for multiple fields."
+      responses:
+        "200":
+          description: "List my orders"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message: {"type":"string"}
+                  data:
+                    allOf:
+                      -
+                        $ref: "#/components/schemas/Page"
+                      -
+                        type: "object"
+                        properties: {"content":{"type":"array","items":{"$ref":"#/components/schemas/Order"}}}
+        default: {"$ref":"#/components/responses/Error"}
+    post:
+      summary: "Create an order for held seats"
+      description: "Reuse a single key for the same request. Reconcile ambiguous outcomes through GET /orders/by-request."
+      parameters: [{"name":"Idempotency-Key","in":"header","required":false,"schema":{"type":"string"}}]
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              required: ["matchId","seatIds"]
+              properties:
+                matchId: {"type":"integer"}
+                seatIds: {"type":"array","items":{"type":"integer"},"minItems":1,"maxItems":10}
+      responses:
+        "201":
+          description: "Create an order for held seats"
+          content:
+            "application/json":
+              schema: {"type":"object","properties":{"message":{"type":"string"},"data":{"$ref":"#/components/schemas/Order"}}}
+        default: {"$ref":"#/components/responses/Error"}
+  "/orders/by-request":
+    get:
+      summary: "Look up an order by request key"
+      parameters: [{"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string"}}]
+      responses:
+        "200":
+          description: "Look up an order by request key"
+          content:
+            "application/json":
+              schema: {"type":"object","properties":{"message":{"type":"string"},"data":{"$ref":"#/components/schemas/Order"}}}
+        default: {"$ref":"#/components/responses/Error"}
+  "/orders/{id}":
+    get:
+      summary: "Reconcile order status"
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"integer"}}]
+      responses:
+        "200":
+          description: "Reconcile order status"
+          content:
+            "application/json":
+              schema: {"type":"object","properties":{"message":{"type":"string"},"data":{"$ref":"#/components/schemas/Order"}}}
+        default: {"$ref":"#/components/responses/Error"}
+  "/orders/{id}/pay":
+    post:
+      summary: "Simulate a payment decision"
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"integer"}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Payment"}}}}
+      responses:
+        "200":
+          description: "Simulate a payment decision"
+          content:
+            "application/json":
+              schema: {"type":"object","properties":{"message":{"type":"string"},"data":{"$ref":"#/components/schemas/Order"}}}
+        default: {"$ref":"#/components/responses/Error"}
+  "/orders/{id}/cancel":
+    post:
+      summary: "Cancel an eligible order"
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"integer"}}]
+      responses:
+        "200":
+          description: "Cancel an eligible order"
+          content:
+            "application/json":
+              schema: {"type":"object","properties":{"message":{"type":"string"},"data":{"$ref":"#/components/schemas/Order"}}}
+        default: {"$ref":"#/components/responses/Error"}
+  "/tickets/me":
+    get:
+      summary: "List owned tickets"
+      parameters:
+        -
+          name: "status"
+          in: "query"
+          required: false
+          schema: {"type":"string","enum":["VALID","USED","CANCELLED","FOR_SALE"]}
+        -
+          name: "matchId"
+          in: "query"
+          required: false
+          schema: {"type":"integer"}
+        -
+          $ref: "#/components/parameters/page"
+        -
+          $ref: "#/components/parameters/size"
+        -
+          name: "sort"
+          in: "query"
+          required: false
+          schema: {"type":"array","items":{"type":"string"}}
+          description: "createdAt, id, pricePaid or status. Append ,asc or ,desc. Repeat for multiple fields."
+      responses:
+        "200":
+          description: "List owned tickets"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message: {"type":"string"}
+                  data:
+                    allOf:
+                      -
+                        $ref: "#/components/schemas/Page"
+                      -
+                        type: "object"
+                        properties: {"content":{"type":"array","items":{"$ref":"#/components/schemas/Ticket"}}}
+        default: {"$ref":"#/components/responses/Error"}
+  "/tickets/{id}":
+    get:
+      summary: "Read ticket details"
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"integer"}}]
+      responses:
+        "200":
+          description: "Read ticket details"
+          content:
+            "application/json":
+              schema: {"type":"object","properties":{"message":{"type":"string"},"data":{"$ref":"#/components/schemas/Ticket"}}}
+        default: {"$ref":"#/components/responses/Error"}
+  "/tickets/validate-qr":
+    post:
+      summary: "Check in once for the selected match"
+      description: "ADMIN or MANAGEMENT. This consumes an eligible ticket. HTTP 200 also carries refusals. Admit only on valid=true, CHECKED_IN, USED and a matching matchId."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              required: ["matchId","qrToken"]
+              properties: {"matchId":{"type":"integer","minimum":1},"qrToken":{"type":"string","maxLength":36,"writeOnly":true}}
+      responses:
+        "200":
+          description: "Check in once for the selected match"
+          content:
+            "application/json":
+              schema: {"type":"object","properties":{"message":{"type":"string"},"data":{"$ref":"#/components/schemas/CheckIn"}}}
+        default: {"$ref":"#/components/responses/Error"}
+  "/resale":
+    get:
+      summary: "Public listings"
+      security: []
+      parameters:
+        -
+          name: "matchId"
+          in: "query"
+          required: false
+          schema: {"type":"integer"}
+        -
+          name: "status"
+          in: "query"
+          required: false
+          schema: {"type":"string","enum":["ACTIVE","RESERVED","SOLD","WITHDRAWN"]}
+        -
+          name: "minPrice"
+          in: "query"
+          required: false
+          schema: {"type":"number","description":"Moroccan dirhams"}
+        -
+          name: "maxPrice"
+          in: "query"
+          required: false
+          schema: {"type":"number","description":"Moroccan dirhams"}
+        -
+          $ref: "#/components/parameters/page"
+        -
+          $ref: "#/components/parameters/size"
+        -
+          name: "sort"
+          in: "query"
+          required: false
+          schema: {"type":"array","items":{"type":"string"}}
+          description: "id, createdAt, updatedAt, status, price, reservedUntil, paymentStatus, paidAt or transferredAt. Append ,asc or ,desc. Repeat for multiple fields."
+      responses:
+        "200":
+          description: "Public listings"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message: {"type":"string"}
+                  data:
+                    allOf:
+                      -
+                        $ref: "#/components/schemas/Page"
+                      -
+                        type: "object"
+                        properties: {"content":{"type":"array","items":{"$ref":"#/components/schemas/PublicListing"}}}
+        default: {"$ref":"#/components/responses/Error"}
+    post:
+      summary: "List an eligible ticket at or below face value"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              required: ["ticketId","price"]
+              properties: {"ticketId":{"type":"integer"},"price":{"type":"number","description":"Moroccan dirhams"}}
+      responses:
+        "201":
+          description: "List an eligible ticket at or below face value"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties: {"message":{"type":"string"},"data":{"$ref":"#/components/schemas/ListingReceipt"}}
+        default: {"$ref":"#/components/responses/Error"}
+  "/resale/{id}":
+    get:
+      summary: "Public listings by ID"
+      security: []
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"integer"}}]
+      responses:
+        "200":
+          description: "Public listings by ID"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties: {"message":{"type":"string"},"data":{"$ref":"#/components/schemas/PublicListing"}}
+        default: {"$ref":"#/components/responses/Error"}
+  "/resale/viewer":
+    get:
+      summary: "Listings with permitted actions"
+      parameters:
+        -
+          name: "matchId"
+          in: "query"
+          required: false
+          schema: {"type":"integer"}
+        -
+          name: "status"
+          in: "query"
+          required: false
+          schema: {"type":"string","enum":["ACTIVE","RESERVED","SOLD","WITHDRAWN"]}
+        -
+          name: "minPrice"
+          in: "query"
+          required: false
+          schema: {"type":"number","description":"Moroccan dirhams"}
+        -
+          name: "maxPrice"
+          in: "query"
+          required: false
+          schema: {"type":"number","description":"Moroccan dirhams"}
+        -
+          $ref: "#/components/parameters/page"
+        -
+          $ref: "#/components/parameters/size"
+        -
+          name: "sort"
+          in: "query"
+          required: false
+          schema: {"type":"array","items":{"type":"string"}}
+          description: "id, createdAt, updatedAt, status, price, reservedUntil, paymentStatus, paidAt or transferredAt. Append ,asc or ,desc. Repeat for multiple fields."
+      responses:
+        "200":
+          description: "Listings with permitted actions"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message: {"type":"string"}
+                  data:
+                    allOf:
+                      -
+                        $ref: "#/components/schemas/Page"
+                      -
+                        type: "object"
+                        properties: {"content":{"type":"array","items":{"$ref":"#/components/schemas/ViewerListing"}}}
+        default: {"$ref":"#/components/responses/Error"}
+  "/resale/viewer/{id}":
+    get:
+      summary: "Listings with permitted actions by ID"
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"integer"}}]
+      responses:
+        "200":
+          description: "Listings with permitted actions by ID"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties: {"message":{"type":"string"},"data":{"$ref":"#/components/schemas/ViewerListing"}}
+        default: {"$ref":"#/components/responses/Error"}
+  "/resale/me":
+    get:
+      summary: "My seller listings"
+      parameters:
+        -
+          name: "matchId"
+          in: "query"
+          required: false
+          schema: {"type":"integer"}
+        -
+          name: "status"
+          in: "query"
+          required: false
+          schema: {"type":"string","enum":["ACTIVE","RESERVED","SOLD","WITHDRAWN"]}
+        -
+          name: "minPrice"
+          in: "query"
+          required: false
+          schema: {"type":"number","description":"Moroccan dirhams"}
+        -
+          name: "maxPrice"
+          in: "query"
+          required: false
+          schema: {"type":"number","description":"Moroccan dirhams"}
+        -
+          $ref: "#/components/parameters/page"
+        -
+          $ref: "#/components/parameters/size"
+        -
+          name: "sort"
+          in: "query"
+          required: false
+          schema: {"type":"array","items":{"type":"string"}}
+          description: "id, createdAt, updatedAt, status, price, reservedUntil, paymentStatus, paidAt or transferredAt. Append ,asc or ,desc. Repeat for multiple fields."
+      responses:
+        "200":
+          description: "My seller listings"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message: {"type":"string"}
+                  data:
+                    allOf:
+                      -
+                        $ref: "#/components/schemas/Page"
+                      -
+                        type: "object"
+                        properties: {"content":{"type":"array","items":{"$ref":"#/components/schemas/ListingReceipt"}}}
+        default: {"$ref":"#/components/responses/Error"}
+  "/resale/purchases":
+    get:
+      summary: "My resale purchases"
+      parameters:
+        -
+          $ref: "#/components/parameters/page"
+        -
+          $ref: "#/components/parameters/size"
+        -
+          name: "sort"
+          in: "query"
+          required: false
+          schema: {"type":"array","items":{"type":"string"}}
+          description: "id, createdAt, updatedAt, status, price, reservedUntil, paymentStatus, paidAt or transferredAt. Append ,asc or ,desc. Repeat for multiple fields."
+      responses:
+        "200":
+          description: "My resale purchases"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message: {"type":"string"}
+                  data:
+                    allOf:
+                      -
+                        $ref: "#/components/schemas/Page"
+                      -
+                        type: "object"
+                        properties: {"content":{"type":"array","items":{"$ref":"#/components/schemas/ViewerListing"}}}
+        default: {"$ref":"#/components/responses/Error"}
+  "/resale/{id}/reserve":
+    post:
+      summary: "Reserve a resale listing"
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"integer"}}]
+      responses:
+        "200":
+          description: "Reserve a resale listing"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties: {"message":{"type":"string"},"data":{"$ref":"#/components/schemas/ListingReceipt"}}
+        default: {"$ref":"#/components/responses/Error"}
+  "/resale/{id}/withdraw":
+    post:
+      summary: "Withdraw a resale listing"
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"integer"}}]
+      responses:
+        "200":
+          description: "Withdraw a resale listing"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties: {"message":{"type":"string"},"data":{"$ref":"#/components/schemas/ListingReceipt"}}
+        default: {"$ref":"#/components/responses/Error"}
+  "/resale/{id}/pay":
+    post:
+      summary: "Simulate a resale payment"
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"integer"}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Payment"}}}}
+      responses:
+        "200":
+          description: "Simulate a resale payment"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties: {"message":{"type":"string"},"data":{"$ref":"#/components/schemas/ListingReceipt"}}
+        default: {"$ref":"#/components/responses/Error"}
+components:
+  securitySchemes: {"Bearer":{"type":"http","scheme":"bearer","bearerFormat":"JWT"}}
+  parameters:
+    page: {"name":"page","in":"query","required":false,"schema":{"type":"integer","minimum":0,"default":0}}
+    size:
+      name: "size"
+      in: "query"
+      required: false
+      schema: {"type":"integer","minimum":1,"maximum":100,"default":5}
+  responses:
+    Error:
+      description: "400 validation, 401 authentication, 403 authorization, 404 absent, 409 conflict, 429 throttled or 5xx service failure."
+      content: {"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}
+  schemas:
+    Error:
+      type: "object"
+      required: ["status","code","message"]
+      properties:
+        timestamp: {"type":"string","format":"date-time"}
+        status: {"type":"integer"}
+        code:
+          type: "string"
+          description: "Stable reason or HTTP status name. Examples include INVALID_SORT, VALIDATION_FAILED, TICKET_LIMIT, PRICE_CHANGED, OWN_LISTING and ORDER_EXPIRED."
+        error: {"type":"string"}
+        message: {"type":"string"}
+        path: {"type":"string"}
+        fieldErrors: {"type":"object","additionalProperties":{"type":"string"}}
+    Page:
+      type: "object"
+      properties:
+        page: {"type":"integer"}
+        size: {"type":"integer"}
+        totalPages: {"type":"integer"}
+        totalElements: {"type":"integer"}
+        first: {"type":"boolean"}
+        last: {"type":"boolean"}
+        content: {"type":"array","items":{}}
+    Session:
+      type: "object"
+      properties:
+        id: {"type":"integer"}
+        firstName: {"type":"string"}
+        lastName: {"type":"string"}
+        email: {"type":"string","format":"email","maxLength":120}
+        role: {"type":"string","enum":["SUPPORTER","MANAGEMENT","ADMIN"]}
+        accessToken: {"type":"string"}
+        refreshToken: {"type":"string"}
+    Match:
+      type: "object"
+      properties:
+        id: {"type":"integer"}
+        homeTeamName: {"type":"string"}
+        awayTeamName: {"type":"string"}
+        kickoffAt: {"type":"string"}
+        stadiumName: {"type":["string","null"]}
+        competitionCode: {"type":"string"}
+        competitionName: {"type":"string"}
+        bookable: {"type":"boolean"}
+        salesPaused: {"type":"boolean"}
+        published: {"type":"boolean"}
+        maxTicketsPerUser: {"type":"integer"}
+        availableSeats: {"type":"integer"}
+        fromPrice: {"type":["number","null"],"description":"Moroccan dirhams"}
+        status: {"type":"string"}
+    Zone:
+      type: "object"
+      properties:
+        zoneId: {"type":"integer"}
+        zoneName: {"type":"string"}
+        price: {"type":"number","description":"Moroccan dirhams"}
+        totalSeats: {"type":"integer"}
+        availableSeats: {"type":"integer"}
+        lockedSeats: {"type":"integer"}
+        soldSeats: {"type":"integer"}
+    Seat:
+      type: "object"
+      properties:
+        id: {"type":"integer"}
+        matchId: {"type":"integer"}
+        zoneId: {"type":"integer"}
+        zoneName: {"type":"string"}
+        seatRow: {"type":"integer"}
+        seatNumber: {"type":"integer"}
+        price: {"type":"number","description":"Moroccan dirhams"}
+        status: {"type":"string"}
+        lockExpiresAt: {"type":["string","null"]}
+    Hold:
+      type: "object"
+      properties:
+        matchId: {"type":"integer"}
+        lockExpiresAt: {"type":["string","null"]}
+        seats: {"type":"array","items":{"$ref":"#/components/schemas/Seat"}}
+    Order:
+      type: "object"
+      properties:
+        id: {"type":"integer"}
+        matchId: {"type":"integer"}
+        homeTeamName: {"type":"string"}
+        awayTeamName: {"type":"string"}
+        kickoffAt: {"type":"string"}
+        stadiumName: {"type":["string","null"]}
+        status: {"type":"string","enum":["PENDING","PAID","EXPIRED","CANCELLED"]}
+        paymentStatus: {"type":"string","enum":["NOT_ATTEMPTED","ACCEPTED","DECLINED","REFUNDED"]}
+        totalAmount: {"type":"number","description":"Moroccan dirhams"}
+        orderedAt: {"type":["string","null"]}
+        expiresAt: {"type":["string","null"]}
+        refundAmount: {"type":["number","null"],"description":"Moroccan dirhams"}
+        items:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              id: {"type":"integer"}
+              seatId: {"type":"integer"}
+              zoneId: {"type":"integer"}
+              zoneName: {"type":"string"}
+              seatRow: {"type":"integer"}
+              seatNumber: {"type":"integer"}
+              price: {"type":"number","description":"Moroccan dirhams"}
+    Ticket:
+      type: "object"
+      properties:
+        id: {"type":"integer"}
+        matchId: {"type":"integer"}
+        homeTeamName: {"type":"string"}
+        awayTeamName: {"type":"string"}
+        kickoffAt: {"type":"string"}
+        stadiumName: {"type":["string","null"]}
+        zoneName: {"type":"string"}
+        seatRow: {"type":"integer"}
+        seatNumber: {"type":"integer"}
+        orderId: {"type":"integer"}
+        seatId: {"type":"integer"}
+        originalPrice: {"type":"number","description":"Moroccan dirhams"}
+        pricePaid: {"type":"number","description":"Moroccan dirhams"}
+        status: {"type":"string","enum":["VALID","USED","CANCELLED","FOR_SALE"]}
+        qrToken: {"type":["string","null"]}
+        refundAmount: {"type":["number","null"],"description":"Moroccan dirhams"}
+        resaleOpen: {"type":"boolean"}
+    CheckIn:
+      type: "object"
+      required: ["valid","code","message"]
+      properties:
+        valid: {"type":"boolean"}
+        code:
+          type: "string"
+          enum: ["CHECKED_IN", "ALREADY_USED", "MATCH_NOT_FOUND", "WRONG_MATCH", "INVALID_QR", "REPLACED_QR", "MATCH_CANCELLED", "TICKET_INACTIVE", "ADMISSION_DENIED"]
+        message: {"type":"string"}
+        ticketId: {"type":["integer","null"]}
+        matchId: {"type":["integer","null"]}
+        zoneName: {"type":["string","null"]}
+        seatRow: {"type":["integer","null"]}
+        seatNumber: {"type":["integer","null"]}
+        status: {"type":["string","null"],"enum":["VALID","USED","CANCELLED","FOR_SALE",null]}
+    PublicListing:
+      type: "object"
+      properties:
+        id: {"type":"integer"}
+        matchId: {"type":"integer"}
+        homeTeamName: {"type":"string"}
+        awayTeamName: {"type":"string"}
+        kickoffAt: {"type":"string"}
+        stadiumName: {"type":["string","null"]}
+        zoneName: {"type":"string"}
+        seatRow: {"type":"integer"}
+        seatNumber: {"type":"integer"}
+        price: {"type":"number","description":"Moroccan dirhams"}
+        originalPrice: {"type":"number","description":"Moroccan dirhams"}
+        status: {"type":"string","enum":["ACTIVE","RESERVED","SOLD","WITHDRAWN"]}
+    ViewerListing:
+      allOf:
+        -
+          $ref: "#/components/schemas/PublicListing"
+        -
+          type: "object"
+          properties:
+            isSeller: {"type":"boolean"}
+            isBuyer: {"type":"boolean"}
+            canReserve: {"type":"boolean"}
+            canPay: {"type":"boolean"}
+            canWithdraw: {"type":"boolean"}
+            reservedUntil: {"type":"string"}
+            paymentStatus: {"type":"string","enum":["NOT_ATTEMPTED","ACCEPTED","DECLINED","REFUNDED"]}
+    ListingReceipt:
+      type: "object"
+      properties:
+        id: {"type":"integer"}
+        matchId: {"type":"integer"}
+        homeTeamName: {"type":"string"}
+        awayTeamName: {"type":"string"}
+        kickoffAt: {"type":"string"}
+        stadiumName: {"type":["string","null"]}
+        zoneName: {"type":"string"}
+        seatRow: {"type":"integer"}
+        seatNumber: {"type":"integer"}
+        price: {"type":"number","description":"Moroccan dirhams"}
+        originalPrice: {"type":"number","description":"Moroccan dirhams"}
+        status: {"type":"string","enum":["ACTIVE","RESERVED","SOLD","WITHDRAWN"]}
+        paymentStatus: {"type":"string","enum":["NOT_ATTEMPTED","ACCEPTED","DECLINED","REFUNDED"]}
+    Payment:
+      type: "object"
+      required: ["paymentReference","accepted"]
+      properties: {"paymentReference":{"type":"string","maxLength":40},"accepted":{"type":"boolean"}}
+    SeatSelection:
+      type: "object"
+      required: ["seatIds"]
+      properties:
+        seatIds: {"type":"array","items":{"type":"integer"},"minItems":1,"maxItems":10}
+        expectedPrices: {"type":"object","additionalProperties":{"type":"number","description":"Moroccan dirhams"}}
