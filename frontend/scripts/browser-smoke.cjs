@@ -1316,7 +1316,10 @@ const account = (email, role = "SUPPORTER") => ({
     await approve.waitFor();
     releaseRead();
     assert.equal(reserveCount, 1);
+    const reservedNotice = p.getByText("Resale ticket reserved.", { exact: true });
+    await reservedNotice.waitFor();
     await clickTwice(decline);
+    await reservedNotice.waitFor({ state: "hidden", timeout: 1500 });
     const declined = p.getByText("Payment declined. Check your reservation.");
     await declined.waitFor();
     assert.deepEqual(resalePayments, [false]);
@@ -1342,7 +1345,9 @@ const account = (email, role = "SUPPORTER") => ({
     await hold.click();
     await approve.waitFor();
     assert.equal(await declined.count(), 0);
+    await reservedNotice.waitFor();
     await clickTwice(approve);
+    await reservedNotice.waitFor({ state: "hidden", timeout: 1500 });
     await p.getByRole("button", { name: "Try again" }).waitFor();
     await p.getByText(/Outcome unknown/).waitFor();
     assert.equal(await approve.count(), 0);

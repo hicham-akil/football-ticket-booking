@@ -31,7 +31,7 @@ Nginx serves the built frontend in Compose. Vite replaces it during development.
 | --- | --- | --- |
 | Browser | React 18, JavaScript, React Router, Context, Axios, Zod | Routing, session state, HTTP requests and validation |
 | Presentation | Tailwind CSS 4, Motion, Lucide, qrcode.react | Responsive controls, transitions, icons and digital tickets |
-| Backend | Java 21, Spring Boot 4.2, Spring MVC, Spring Security, JJWT | REST API, authentication, authorization and business rules |
+| Backend | Java 21, Spring Boot 4.2, Spring MVC, Spring Security, JAVA JWT | REST API, authentication, authorization and business rules |
 | Persistence | Spring Data JPA, Hibernate, JDBC, MySQL 8.0, Flyway | Transactions, inventory locking, queries and schema migrations |
 | Shared state | Redis 7, Spring Data Redis | Refresh grants, password recovery, rate limits and caching |
 | Integrations | football-data.org, Spring Mail, Power BI client | Fixtures, email delivery and optional reporting |

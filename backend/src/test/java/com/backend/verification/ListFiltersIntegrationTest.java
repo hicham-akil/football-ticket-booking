@@ -456,6 +456,13 @@ class ListFiltersIntegrationTest {
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.fieldErrors.sort").isString());
         }
+        for (String path : new String[]{"/api/matches", "/api/orders", "/api/tickets/me", "/api/resale",
+                "/api/matches/" + m1.getId() + "/zones"}) {
+            mockMvc.perform(get(path).param("page", "214748365").param("size", "10")
+                            .header("Authorization", "Bearer " + fan1Token))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.fieldErrors.page").isString());
+        }
         mockMvc.perform(get("/api/orders").param("sort", "id,asc").param("size", "1")
                         .param("page", "1").header("Authorization", "Bearer " + fan1Token))
                 .andExpect(status().isOk())

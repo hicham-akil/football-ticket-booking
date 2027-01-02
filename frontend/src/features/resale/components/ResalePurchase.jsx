@@ -1,6 +1,6 @@
 import { useSandboxPayments } from "../../../shared/hooks/paymentCapabilities.js";
 import { useFlash } from "../../../shared/hooks/FlashContext.jsx";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   CalendarDays,
   Check,
@@ -38,6 +38,7 @@ import { Button, buttonVariants } from "../../../shared/ui/button.jsx";
 export function ResalePurchase({ id }) {
   const { user } = useAuth();
   const flash = useFlash();
+  const reservationNotice = useRef(null);
   const listingState = useData(user ? viewerListingPath(id) : listingPath(id), {
       poll: 10000,
       publicOnly: !user,
@@ -67,6 +68,10 @@ export function ResalePurchase({ id }) {
       setAttempt(paying ? v.reservedUntil : "reserve");
       try {
         if (paying) {
+          if (reservationNotice.current != null) {
+            flash.dismiss(reservationNotice.current);
+            reservationNotice.current = null;
+          }
           await payForListing(id, {
             paymentReference: paymentReference(),
             accepted,
@@ -74,7 +79,7 @@ export function ResalePurchase({ id }) {
         } else {
           const result = await reserveListing(id);
           if (result?.id === Number(id) && result.status === "RESERVED")
-            flash.success("Resale ticket reserved.");
+            reservationNotice.current = flash.success("Resale ticket reserved.");
         }
       } finally {
         // Invalidate any in-flight poll, including after a lost write response.
