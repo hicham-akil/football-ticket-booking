@@ -26,6 +26,10 @@ public final class ListSort {
     }
 
     public static void validate(Pageable pageable, String... fields) {
+        // Spring computes a long offset, but JPA setFirstResult accepts only an int.
+        if (pageable.isPaged() && pageable.getOffset() > Integer.MAX_VALUE) {
+            throw new InvalidFieldException("page", "Page is too large for the requested page size.");
+        }
         var allowed = Set.of(fields);
         for (var order : pageable.getSort()) {
             if (!allowed.contains(order.getProperty())) {
