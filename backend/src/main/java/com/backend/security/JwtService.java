@@ -115,7 +115,7 @@ public class JwtService {
         String token = UUID.randomUUID().toString();
         try {
             redisTemplate.opsForValue().set(
-                    REFRESH_TOKEN_PREFIX + token,
+                    refreshKey(token),
                     user.getId() + ":" + user.getSessionVersion(),
                     jwtProperties.refreshExpiration()
             );
@@ -125,16 +125,24 @@ public class JwtService {
         }
     }
 
+    private static String refreshKey(String token) {
+        return "jwt:refresh-digest:" + TokenKeys.digest(token.trim());
+    }
+
     public record Session(Integer userId, int version) {}
 
     public Session consumeRefreshToken(String refreshToken) {
         if (refreshToken == null || refreshToken.isBlank()) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid refresh token");
         }
-        String key = REFRESH_TOKEN_PREFIX + refreshToken.trim();
+        String key = refreshKey(refreshToken);
         String userIdRaw;
         try {
             userIdRaw = redisTemplate.opsForValue().getAndDelete(key);
+            // Rotate legacy UUID credentials on their first use during rolling upgrades.
+            if (userIdRaw == null && refreshToken.trim().length() == 36) {
+                userIdRaw = redisTemplate.opsForValue().getAndDelete(REFRESH_TOKEN_PREFIX + refreshToken.trim());
+            }
         } catch (DataAccessException ex) {
             log.warn("Redis unavailable while validating refresh token");
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Authentication service temporarily unavailable");
@@ -156,7 +164,9 @@ public class JwtService {
             return;
         }
         try {
-            redisTemplate.delete(REFRESH_TOKEN_PREFIX + refreshToken.trim());
+            redisTemplate.delete(refreshKey(refreshToken));
+            if (refreshToken.trim().length() == 36)
+                redisTemplate.delete(REFRESH_TOKEN_PREFIX + refreshToken.trim());
         } catch (DataAccessException ex) {
             throw unavailable();
         }

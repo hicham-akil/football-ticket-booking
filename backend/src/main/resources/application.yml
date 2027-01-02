@@ -1,3 +1,11 @@
+# Request/response DTOs include credentials, recovery codes and admission QR codes.
+logging:
+  level:
+    org.springframework.web: INFO
+    org.springframework.security: INFO
+    org.hibernate.orm.jdbc.bind: "OFF"
+    org.hibernate.orm.jdbc.extract: "OFF"
+
 spring:
   profiles:
     group:

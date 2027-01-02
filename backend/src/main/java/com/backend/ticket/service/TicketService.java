@@ -5,6 +5,7 @@ import com.backend.match.enums.MatchStatus;
 import com.backend.resale.repository.ResaleListingRepository;
 import com.backend.security.principal.AuthenticatedUser;
 import com.backend.ticket.dto.QrValidationRequest;
+import com.backend.ticket.dto.QrValidationResponse.Code;
 import com.backend.ticket.dto.QrValidationResponse;
 import com.backend.ticket.dto.TicketResponse;
 import com.backend.ticket.entity.Ticket;
@@ -56,56 +57,36 @@ public class TicketService {
     public QrValidationResponse validateQr(QrValidationRequest request) {
         var match = matches.findGuardedById(request.matchId()).orElse(null);
         if (match == null)
-            return new QrValidationResponse(false, "Match not found", null, null, null, null, null, null);
+            return QrValidationResponse.refused(Code.MATCH_NOT_FOUND, "Match not found");
         String token = request.qrToken().trim();
         Ticket ticket = ticketStore.findByQrTokenForUpdate(token).orElse(null);
-
         if (ticket == null) {
-            if (resaleListingRepository.existsByOldQrToken(token)) {
-                return new QrValidationResponse(
-                        false, "Ticket QR code was replaced by a resale transfer",
-                        null, null, null, null, null, null
-                );
-            }
-            return new QrValidationResponse(
-                    false, "Invalid QR code",
-                    null, null, null, null, null, null
-            );
+            if (resaleListingRepository.existsByOldQrToken(token))
+                return QrValidationResponse.refused(Code.REPLACED_QR, "Ticket QR code was replaced by a resale transfer");
+            return QrValidationResponse.refused(Code.INVALID_QR, "Invalid QR code");
         }
-
-        var seat = ticket.getSeat();
-        if (!seat.getMatch().getId().equals(match.getId()))
-            return new QrValidationResponse(false, "Ticket is for a different match", null, null, null, null, null, null);
-
-        if (match.getStatus() == MatchStatus.CANCELLED) {
-            return new QrValidationResponse(
-                    false, "Match was cancelled",
-                    ticket.getId(), match.getId(), seat.getZone().getName(),
-                    seat.getSeatRow(), seat.getSeatNumber(), ticket.getStatus()
-            );
-        }
-
-        if (ticket.getStatus() != TicketStatus.VALID) {
-            return new QrValidationResponse(
-                    false, "Ticket is not valid (status: " + ticket.getStatus() + ")",
-                    ticket.getId(), match.getId(), seat.getZone().getName(),
-                    seat.getSeatRow(), seat.getSeatNumber(), ticket.getStatus()
-            );
-        }
+        if (!ticket.getSeat().getMatch().getId().equals(match.getId()))
+            return QrValidationResponse.refused(Code.WRONG_MATCH, "Ticket is for a different match");
+        if (match.getStatus() == MatchStatus.CANCELLED)
+            return outcome(ticket, Code.MATCH_CANCELLED, "Match was cancelled");
+        if (ticket.getStatus() == TicketStatus.USED)
+            return outcome(ticket, Code.ALREADY_USED, "Ticket already checked in");
+        if (ticket.getStatus() != TicketStatus.VALID)
+            return outcome(ticket, Code.TICKET_INACTIVE, "Ticket is not valid (status: " + ticket.getStatus() + ")");
 
         String rejection = window.rejection(match, java.time.LocalDateTime.now(clock));
-        if (rejection != null) {
-            return new QrValidationResponse(false, rejection, ticket.getId(), match.getId(),
-                    seat.getZone().getName(), seat.getSeatRow(), seat.getSeatNumber(), ticket.getStatus());
-        }
+        if (rejection != null) return outcome(ticket, Code.ADMISSION_DENIED, rejection);
+
         ticket.setStatus(TicketStatus.USED);
         ticketStore.save(ticket);
-        log.info("Ticket checked in via QR: ticketId={}, matchId={}", ticket.getId(), match.getId());
+        log.info("Ticket checked in for matchId={}", match.getId());
+        return outcome(ticket, Code.CHECKED_IN, "Ticket validated and checked in");
+    }
 
-        return new QrValidationResponse(
-                true, "Ticket validated and checked in",
-                ticket.getId(), match.getId(), seat.getZone().getName(),
-                seat.getSeatRow(), seat.getSeatNumber(), TicketStatus.USED
-        );
+    private QrValidationResponse outcome(Ticket ticket, Code code, String message) {
+        var seat = ticket.getSeat();
+        return new QrValidationResponse(code == Code.CHECKED_IN, message, ticket.getId(),
+                seat.getMatch().getId(), seat.getZone().getName(), seat.getSeatRow(), seat.getSeatNumber(),
+                ticket.getStatus(), code);
     }
 }

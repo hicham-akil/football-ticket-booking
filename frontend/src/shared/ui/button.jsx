@@ -4,7 +4,7 @@ import { cva } from "class-variance-authority";
 import { cn } from "../lib/utils.js";
 
 export const buttonVariants = cva(
-  "relative inline-flex motion-safe:transition-[color,background-color,border-color,opacity,scale] motion-safe:duration-150 motion-safe:not-disabled:active:scale-95 items-center justify-center gap-2 rounded-control font-semibold text-control cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 aria-busy:cursor-progress [&_svg]:size-4 shrink-0",
+  "relative inline-flex motion-safe:transition-[color,background-color,border-color,opacity,scale] motion-safe:duration-150 motion-safe:not-disabled:active:scale-95 items-center justify-center gap-2 max-w-full [overflow-wrap:anywhere] rounded-control font-semibold text-control cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 aria-busy:cursor-progress [&_svg]:size-4 shrink-0",
   {
     variants: {
       variant: {

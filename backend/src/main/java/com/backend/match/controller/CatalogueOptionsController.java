@@ -7,7 +7,8 @@ import com.backend.competition.repository.CompetitionRepository;
 import com.backend.match.repository.match.MatchRepository;
 import com.backend.match.repository.team.TeamRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.PageRequest;
+import com.backend.common.ListSort;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,22 +27,23 @@ public class CatalogueOptionsController {
 
     @GetMapping(value = "/api/teams", params = "view=options")
     public ApiResponse<PagedResponse<NameOption>> teams(@PageableDefault(size = 100) Pageable page) {
-        return ApiResponse.of("Team options", PagedResponse.from(teams.findAllProjectedBy(byId(page))));
+        return ApiResponse.of("Team options", PagedResponse.from(teams.findAllProjectedBy(byNameOrId(page))));
     }
 
     @GetMapping(value = "/api/competitions", params = "view=options")
     public ApiResponse<PagedResponse<NameOption>> competitions(@PageableDefault(size = 100) Pageable page) {
-        return ApiResponse.of("Competition options", PagedResponse.from(competitions.findAllProjectedBy(byId(page))));
+        return ApiResponse.of("Competition options", PagedResponse.from(competitions.findAllProjectedBy(byNameOrId(page))));
     }
 
     @GetMapping(value = "/api/matches", params = "view=options")
     public ApiResponse<PagedResponse<MatchRepository.MatchOption>> matches(@PageableDefault(size = 100) Pageable page) {
-        var options = matches.findPublicOptions(LocalDateTime.now(clock),
-                PageRequest.of(page.getPageNumber(), page.getPageSize()));
+        ListSort.validate(page, "kickoffAt", "id");
+        var options = matches.findPublicOptions(LocalDateTime.now(clock), ListSort.stable(page, Sort.by("kickoffAt")));
         return ApiResponse.of("Match options", PagedResponse.from(options));
     }
 
-    private Pageable byId(Pageable page) {
-        return PageRequest.of(page.getPageNumber(), page.getPageSize(), org.springframework.data.domain.Sort.by("id"));
+    private Pageable byNameOrId(Pageable page) {
+        ListSort.validate(page, "id", "name");
+        return ListSort.stable(page);
     }
 }

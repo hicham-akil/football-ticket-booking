@@ -1,4 +1,4 @@
-import { Check, LockKeyhole, X } from "lucide-react";
+import { Ban, Check, LockKeyhole, X } from "lucide-react";
 import { Button } from "../../../shared/ui/button.jsx";
 import { money } from "../../../shared/lib/formatters.js";
 import { seatAvailable } from "../../../shared/lib/rules.js";
@@ -20,7 +20,7 @@ const states = {
     LockKeyhole,
     "Temporarily held",
   ],
-  sold: ["border-divider bg-soft text-ink-soft/60 line-through", X, "Sold"],
+  sold: ["border-divider bg-soft text-ink-soft", Ban, "Sold"],
 };
 export function SeatGrid({
   available,
@@ -38,13 +38,20 @@ export function SeatGrid({
   }
   return (
     <>
-      <div className="my-4 flex flex-wrap justify-center gap-3 text-legend text-ink-soft">
+      <div
+        role="group"
+        aria-label="Seat availability key"
+        className="my-4 flex flex-wrap justify-center gap-x-3 gap-y-2 text-legend text-ink-soft"
+      >
         {Object.entries(states).map(([key, [color, Icon, label]]) => (
           <span key={key} className="inline-flex items-center gap-1.5">
-            <span className={"relative size-3.5 shrink-0 rounded-full border " + color}>
-              {Icon && (
-                <Icon size={10} className="absolute inset-0 m-auto" aria-hidden="true" />
-              )}
+            <span
+              className={
+                "inline-grid size-4 shrink-0 place-items-center rounded-full border " +
+                color
+              }
+            >
+              {Icon && <Icon size={11} strokeWidth={2.5} aria-hidden="true" />}
             </span>
             {label}
           </span>

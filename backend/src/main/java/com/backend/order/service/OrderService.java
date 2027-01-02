@@ -1,5 +1,6 @@
 package com.backend.order.service;
 
+import com.backend.common.exception.BookingConflict;
 import com.backend.common.ListSort;
 
 import com.backend.common.response.PagedResponse;
@@ -85,7 +86,7 @@ public class OrderService {
         }
         if (!match.isPublished()
                 || !match.getStatus().allowsBooking()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Match is not open for booking");
+            throw new BookingConflict(BookingConflict.Code.BOOKING_CLOSED, "Match is not open for booking");
         }
         List<Seat> seats = seatRepository.findByIdInAndMatchIdForUpdate(uniqueSeatIds, match.getId());
         if (seats.size() != uniqueSeatIds.size()) {
@@ -94,7 +95,7 @@ public class OrderService {
 
         LocalDateTime now = LocalDateTime.now(clock);
         if (!match.getKickoffAt().isAfter(now)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Match kickoff has already passed");
+            throw new BookingConflict(BookingConflict.Code.BOOKING_CLOSED, "Match kickoff has already passed");
         }
         var attached = seats.stream().map(Seat::getPendingOrderId).filter(java.util.Objects::nonNull).findFirst();
         if (attached.isPresent()) {
@@ -131,7 +132,7 @@ public class OrderService {
 
         Order loaded = orderRepository.findWithDetailsById(order.getId()).orElse(order);
         List<OrderItem> loadedItems = orderItemRepository.findByOrderId(order.getId());
-        log.info("Order created: id={}, userId={}, matchId={}, total={}", order.getId(), userId, match.getId(), total);
+        log.info("Order created: id={}, matchId={}", order.getId(), match.getId());
         return orderMapper.toResponse(loaded, loadedItems);
     }
 
@@ -196,7 +197,7 @@ public class OrderService {
                         orderRepository.findWithDetailsById(orderId).orElse(order),
                         orderItemRepository.findByOrderId(orderId));
             }
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Order is already paid with a different reference");
+            throw new BookingConflict(BookingConflict.Code.ORDER_ALREADY_PAID, "Order is already paid with a different reference");
         }
         if (order.getStatus() != OrderStatus.PENDING) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Order is not pending payment");
@@ -205,7 +206,7 @@ public class OrderService {
         orderRepository.findByPaymentReference(reference)
                 .filter(existing -> !existing.getId().equals(orderId))
                 .ifPresent(existing -> {
-                    throw new ResponseStatusException(HttpStatus.CONFLICT, "Payment reference already used");
+                    throw new BookingConflict(BookingConflict.Code.PAYMENT_REFERENCE_USED, "Payment reference already used");
                 });
 
         List<Seat> seats = lockSeats(order);
@@ -275,7 +276,7 @@ public class OrderService {
 
         if (order.getStatus() == OrderStatus.EXPIRED || (order.getStatus() == OrderStatus.PENDING
                 && !order.getOrderedAt().plus(Order.PENDING_TTL).isAfter(LocalDateTime.now(clock)))) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Order has expired");
+            throw new BookingConflict(BookingConflict.Code.ORDER_EXPIRED, "Order has expired");
         }
         if (order.getStatus() == OrderStatus.CANCELLED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Order is already cancelled");

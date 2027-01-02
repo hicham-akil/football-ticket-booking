@@ -15,9 +15,13 @@ public final class ListSort {
     }
 
     public static Pageable stable(Pageable page, Sort fallback) {
+        return stable(page, fallback, "id");
+    }
+
+    public static Pageable stable(Pageable page, Sort fallback, String tieBreaker) {
         if (page.isUnpaged()) return page;
         Sort sort = page.getSortOr(fallback);
-        if (sort.getOrderFor("id") == null) sort = sort.and(Sort.by("id"));
+        if (sort.getOrderFor(tieBreaker) == null) sort = sort.and(Sort.by(tieBreaker));
         return PageRequest.of(page.getPageNumber(), page.getPageSize(), sort);
     }
 

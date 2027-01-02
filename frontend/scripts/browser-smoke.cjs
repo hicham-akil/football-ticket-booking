@@ -949,7 +949,7 @@ const account = (email, role = "SUPPORTER") => ({
         assert.equal(await ticketsLink.count(), path === "admin" ? 1 : 0);
       }
       await signOut.click();
-      await p.getByRole("link", { name: "Sign in" }).waitFor();
+      await primary.getByRole("link", { name: "Sign in", exact: true }).waitFor();
     }
 
     await p.goto(root + "login");
@@ -1964,7 +1964,37 @@ const account = (email, role = "SUPPORTER") => ({
     assert.equal(await checkIn.isDisabled(), true);
     const admission = p.getByRole("combobox", { name: "Admission match" });
     assert.equal(await qrInput.isDisabled(), true);
+    // Feed one test frame through the camera adapter. Scanning must never admit automatically.
+    await p.evaluate(() => {
+      window.BarcodeDetector = class {
+        async detect() {
+          return [{ rawValue: "camera-ticket" }];
+        }
+      };
+      navigator.mediaDevices.getUserMedia = async () => {
+        const frame = document.createElement("canvas");
+        const stream = frame.captureStream(5);
+        frame.getContext("2d").fillRect(0, 0, 20, 20);
+        window.cameraTestTrack = stream.getVideoTracks()[0];
+        return stream;
+      };
+    });
     await chooseFilter(admission, "2");
+    await p.getByText("Checking admission for").waitFor();
+    await p.getByRole("button", { name: "Scan with camera" }).click();
+    await p.waitForFunction(() => window.cameraTestTrack?.readyState === "ended");
+    assert.equal(await qrInput.inputValue(), "camera-ticket");
+    assert.equal(checkIns, 0);
+    await qrInput.fill("");
+    await p.evaluate(() => {
+      navigator.mediaDevices.getUserMedia = async () => {
+        throw new DOMException("Permission denied", "NotAllowedError");
+      };
+    });
+    await p.getByRole("button", { name: "Scan with camera" }).click();
+    await p.getByText(/Camera unavailable/).waitFor();
+    assert.equal(checkIns, 0);
+    assert.equal(await checkIn.isDisabled(), true);
     await qrInput.fill("must-clear-on-match-change");
     await chooseFilter(admission, "1");
     assert.equal(await qrInput.inputValue(), "");
@@ -1980,6 +2010,10 @@ const account = (email, role = "SUPPORTER") => ({
     await p.getByText("Ticket #21 · Match #1").waitFor();
     await p.getByText("Zone North · Row 3 · Seat 1").waitFor();
     assert.equal(await qrInput.inputValue(), "");
+    await p.getByRole("button", { name: "Scan with camera" }).click();
+    await p.getByText(/Camera unavailable/).waitFor();
+    assert.equal(await success.count(), 0);
+    assert.equal(checkIns, 1);
     await qrInput.fill("fixture-qr-1");
     assert.equal(await success.count(), 0);
     await qrInput.press("Enter");

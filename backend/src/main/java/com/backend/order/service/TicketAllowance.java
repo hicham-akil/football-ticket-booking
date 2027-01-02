@@ -1,13 +1,12 @@
 package com.backend.order.service;
 
+import com.backend.common.exception.BookingConflict;
 import com.backend.match.entity.Match;
 import com.backend.resale.repository.ResaleListingRepository;
 import com.backend.seat.repository.SeatRepository;
 import com.backend.ticket.repository.TicketStore;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 
@@ -26,7 +25,7 @@ public class TicketAllowance {
                 + seats.countActiveLocksByUserAndMatch(buyer, id, now)
                 + listings.activeReservations(buyer, id, now);
         if (allocated + additional > match.getMaxTicketsPerUser()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
+            throw new BookingConflict(BookingConflict.Code.TICKET_LIMIT,
                     "Exceeds maximum of " + match.getMaxTicketsPerUser() + " tickets per user for this match");
         }
     }

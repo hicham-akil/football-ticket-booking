@@ -116,7 +116,14 @@ export async function reserveSeats({
     });
   } catch (error) {
     const status = error.response?.status;
-    if (status === 409) return { outcome: "conflict" };
+    if (status === 409) {
+      const code = error.response.data?.code;
+      if (code === "PRICE_CHANGED") return { outcome: "changed" };
+      if (code === "BOOKING_CLOSED") return { outcome: "closed" };
+      if (["SALES_PAUSED", "HOLD_EXISTS", "TICKET_LIMIT"].includes(code))
+        return { outcome: "rejected", error };
+      return { outcome: "conflict" };
+    }
     if (status >= 400 && status < 500 && status !== 408)
       return { outcome: "rejected", error };
     response = null;

@@ -25,7 +25,10 @@ export function TicketCard({ t, stale = false, detail = false }) {
         detail ? "grid justify-items-start gap-2" : "grid justify-items-center gap-1.5"
       }
     >
-      <StatusBadge status={t.status} />
+      <div className="flex flex-wrap items-center gap-2">
+        <StatusBadge status={t.status} />
+        <span className="text-legend font-medium text-ink-soft">Ticket #{t.id}</span>
+      </div>
       {!detail && <MatchTeams match={t} />}
       <p className="text-meta font-medium text-ink-soft">
         {user.firstName} {user.lastName}
@@ -34,7 +37,9 @@ export function TicketCard({ t, stale = false, detail = false }) {
         {kickoff(t.kickoffAt)}
         {t.stadiumName && " · " + t.stadiumName}
       </p>
-      <p className="text-legend text-muted-foreground">{seatLabel(t)}</p>
+      <p className="rounded-control bg-soft px-3 py-2 text-control font-semibold tabular-nums">
+        {seatLabel(t)}
+      </p>
       <strong className="mt-1 text-price font-extrabold tracking-price tabular-nums">
         {money(t.pricePaid ?? t.originalPrice)}
       </strong>
@@ -65,7 +70,9 @@ export function TicketCard({ t, stale = false, detail = false }) {
         >
           <QRCodeSVG
             value={t.qrToken}
-            size={150}
+            size={detail ? 176 : 150}
+            marginSize={4}
+            className="h-auto max-w-full"
             role="img"
             aria-label={`Entry QR code for ticket ${t.id}`}
           />
@@ -92,7 +99,7 @@ export function TicketCard({ t, stale = false, detail = false }) {
     return (
       <Card
         as="article"
-        className="grid items-center gap-8 p-8 [overflow-wrap:anywhere] min-[801px]:grid-cols-2"
+        className="grid items-center gap-8 p-8 max-tablet:gap-4 max-tablet:p-4 [overflow-wrap:anywhere] min-[801px]:grid-cols-2"
       >
         <div className="grid justify-items-center">
           <MatchTeams large match={t} />

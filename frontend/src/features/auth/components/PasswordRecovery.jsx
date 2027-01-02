@@ -12,6 +12,7 @@ export const recoveryLink =
 export function PasswordRecovery({ onBack }) {
   const action = useAction();
   const flash = useFlash();
+  const [email, setEmail] = useState("");
   const [requested, setRequested] = useState(false);
   function submit(event) {
     event.preventDefault();
@@ -23,6 +24,7 @@ export function PasswordRecovery({ onBack }) {
         onBack();
       } else {
         await requestReset(data.email);
+        setEmail(data.email);
         setRequested(true);
       }
     });
@@ -34,6 +36,7 @@ export function PasswordRecovery({ onBack }) {
         <>
           <p role="status" className="text-meta">
             If an account exists, check your email for a code. It expires in 15 minutes.
+            Wait one minute before requesting another code.
           </p>
           <label>
             Reset code
@@ -62,6 +65,7 @@ export function PasswordRecovery({ onBack }) {
           <Input
             type="email"
             name="email"
+            defaultValue={email}
             required
             autoComplete="email"
             maxLength={120}

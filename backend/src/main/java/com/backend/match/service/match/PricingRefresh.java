@@ -18,6 +18,7 @@ import java.time.LocalDateTime;
 @RequiredArgsConstructor
 @Slf4j
 public class PricingRefresh {
+    private final com.backend.common.JobLocks jobs;
     private final JdbcTemplate jdbc;
     private final Clock clock;
     private final MatchPricing pricing;
@@ -30,7 +31,9 @@ public class PricingRefresh {
 
     @Scheduled(initialDelayString = "${app.pricing.refresh-ms}", fixedDelayString = "${app.pricing.refresh-ms}")
     public void refreshDemand() {
-        refresh(false);
+        try (var lease = jobs.tryAcquire("pricing")) {
+            if (lease != null) refresh(false);
+        }
     }
 
     private void refresh(boolean includeDrafts) {

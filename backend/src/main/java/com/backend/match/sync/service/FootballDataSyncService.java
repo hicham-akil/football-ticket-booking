@@ -36,7 +36,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicBoolean;
+import com.backend.common.JobLocks;
 
 @Slf4j
 @Service
@@ -58,7 +58,7 @@ public class FootballDataSyncService {
     private final org.springframework.context.ApplicationEventPublisher events;
     private final com.backend.match.service.match.MatchLifecycle lifecycle;
 
-    private final AtomicBoolean syncRunning = new AtomicBoolean(false);
+    private final JobLocks jobs;
 
     @Async
     @EventListener(ApplicationReadyEvent.class)
@@ -81,19 +81,25 @@ public class FootballDataSyncService {
     }
 
     public void triggerSyncAsync() {
-        if (!syncRunning.compareAndSet(false, true))
+        var lease = jobs.tryAcquire("provider");
+        if (lease == null)
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Football-data sync is already running");
-        Thread.startVirtualThread(() -> {
-            try {
-                runSync();
-            } catch (RuntimeException failure) {
-                log.warn("Sync could not finish ({})", failure.getClass().getSimpleName());
-            }
-        });
+        try {
+            Thread.startVirtualThread(() -> {
+                try {
+                    runSync(lease);
+                } catch (RuntimeException failure) {
+                    log.warn("Sync could not finish ({})", failure.getClass().getSimpleName());
+                }
+            });
+        } catch (RuntimeException | Error failure) {
+            lease.close();
+            throw failure;
+        }
     }
 
     public boolean isSyncRunning() {
-        return syncRunning.get();
+        return jobs.isRunning("provider");
     }
 
     @Async
@@ -106,15 +112,16 @@ public class FootballDataSyncService {
     public SyncReport syncAll() {
         Instant now = clock.instant();
 
-        if (!syncRunning.compareAndSet(false, true)) {
+        var lease = jobs.tryAcquire("provider");
+        if (lease == null) {
             log.warn("Football-data sync is already running; skipping duplicate trigger");
             return new SyncReport(now, 0, 0, 0, 0, false);
         }
 
-        return runSync();
+        return runSync(lease);
     }
 
-    private SyncReport runSync() {
+    private SyncReport runSync(JobLocks.Lease lease) {
         try {
             lastReport = null;
             if (properties.token() == null || properties.token().isBlank()) {
@@ -123,7 +130,7 @@ public class FootballDataSyncService {
             }
             return lastReport = importCompetitions();
         } finally {
-            syncRunning.set(false);
+            lease.close();
         }
     }
 

@@ -71,3 +71,23 @@ test("staff see the exact admission refusal and never receive permission to ente
     assert.ok(!result.accepted);
   }
 });
+
+test("coded responses distinguish cancellation, replacement and repeat admission", () => {
+  const used = { valid: false, status: "USED", matchId: 2 };
+  assert.equal(
+    checkInOutcome({ ...used, code: "ALREADY_USED" }, 2).title,
+    "Already checked in",
+  );
+  assert.match(
+    checkInOutcome({ ...used, code: "MATCH_CANCELLED" }, 2).message,
+    /cancelled/,
+  );
+  assert.match(
+    checkInOutcome({ valid: false, code: "REPLACED_QR" }, 2).message,
+    /replaced/,
+  );
+  assert.equal(
+    checkInOutcome({ ...used, valid: true, code: "WRONG_MATCH" }, 2).accepted,
+    undefined,
+  );
+});

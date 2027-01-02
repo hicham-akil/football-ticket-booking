@@ -86,12 +86,12 @@ function ModalDialog({ onClose, title, description, className, children }) {
         }
         transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
         className={cn(
-          "relative z-10 grid max-h-[calc(100dvh-2rem)] w-full max-w-lg gap-4 overflow-y-auto overscroll-contain rounded-hero border border-divider bg-canvas p-6 shadow-overlay will-change-[transform,opacity]",
+          "relative z-10 grid max-h-[calc(100dvh-2rem)] w-full max-w-lg gap-4 overflow-y-auto overscroll-contain rounded-hero border border-divider bg-canvas p-6 max-tablet:p-4 shadow-overlay will-change-[transform,opacity]",
           className,
         )}
       >
         <div className="flex items-start justify-between gap-3">
-          <div className="grid gap-1">
+          <div className="grid min-w-0 gap-1 [overflow-wrap:anywhere]">
             {title && <h2 className="m-0 text-section font-bold">{title}</h2>}
             {description && (
               <p className="text-meta text-muted-foreground">{description}</p>

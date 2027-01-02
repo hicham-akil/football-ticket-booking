@@ -197,6 +197,10 @@ function MatchScreen({ id }) {
                 />
                 <Card as="section" className="min-w-0 max-tablet:p-3">
                   <h2>Choose your seats</h2>
+                  <p className="mb-3 text-legend text-muted-foreground">
+                    Schematic stadium map. Stand positions are approximate. Follow venue
+                    signs on matchday.
+                  </p>
                   <Stadium
                     stands={stands}
                     selectedZone={selectedZoneId}
@@ -207,9 +211,8 @@ function MatchScreen({ id }) {
                   />
                   {stand && (
                     <p className="mt-2 text-legend text-ink-soft">
-                      Illustrative map of {match.stadiumName || "the stadium"} -{" "}
-                      {stand?.zoneName} - {stand?.availableSeats} available at{" "}
-                      {money(stand?.price)}
+                      <strong>{stand.zoneName}</strong> · {stand.availableSeats} available
+                      at {money(stand.price)} each
                     </p>
                   )}
                   <Status

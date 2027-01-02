@@ -1,16 +1,16 @@
 # FootPass frontend
 
-This React and Vite client integrates with the December 19, 2026 backend. The Premium and Power BI frontend replaced the original Vite scaffold in `frontend/`. The backend and Docker Compose configuration are unchanged.
+The React and Vite client uses the [FootPass booking API](../backend/openapi.yaml). See the [deployment and verification guide](../README.md) for runtime requirements and release checks.
 
 ## Getting started on Windows
 
 From the project root, copy the backend environment template if you do not already have a local configuration. Set the JWT secret, football-data token and database settings for your installation. Keep secrets out of version control.
 
 ```powershell
-Copy-Item backend/.env.example backend/.env
+if (-not (Test-Path backend/.env)) { Copy-Item backend/.env.example backend/.env }
 # After configuring the environment
-docker compose up --build -d
-docker compose ps
+docker compose --env-file backend/.env up --build -d
+docker compose --env-file backend/.env ps
 ```
 
 Open http://localhost:5173. Spring Boot listens on http://localhost:8080. To develop outside Docker, keep the backend, MySQL and Redis running and free port 5173 for Vite.
@@ -34,12 +34,12 @@ Vite proxies `/api` to http://localhost:8080 or `API_PROXY_TARGET`. The default 
 
 ## Features and integration limits
 
-- Registration creates a SUPPORTER. The backend manages MANAGEMENT and ADMIN accounts. Login, logout and refresh use the existing `{message, data}` envelope. The client rotates both tokens together and shares one refresh request per tab. Sessions use `sessionStorage`. Production hardening should address XSS and duplicated sessions and consider server-managed HttpOnly cookies.
+- Registration creates a SUPPORTER. The backend manages MANAGEMENT and ADMIN accounts. Login and refresh use the `{message, data}` envelope. Logout returns HTTP 204. The client rotates both tokens together and shares one refresh request per tab. Sessions use `sessionStorage`. Production hardening should address XSS and duplicated sessions and consider server-managed HttpOnly cookies.
 - Browse by competition, team or date. The API supplies crests, match details, zones and seat pages of 100 records.
-- Seats are held for 10 minutes. Orders have a 15-minute payment window. Simulated approvals and declines use unique UUID references. Reservations are stored per user in the tab. Pending orders can be resumed from order history. A seat hold without an order cannot be restored in another browser because there is no cart retrieval endpoint.
-- The server enforces ticket limits from 1 to 10, with a default of 4. `MatchResponse` does not expose `maxTicketsPerUser`. Cancellation and resale eligibility use kickoff time, replacing the older 48-hour and 2-hour limits.
-- Supporters can manage profiles, view orders, cancel eligible orders, access eligible QR tickets, list tickets for resale, withdraw listings, reserve tickets and resume purchases. The form caps resale prices at the original price. The server must enforce prices, ownership, limits and transaction consistency.
-- Both staff roles manage stadiums, zones and team assignments and validate QR values by scanner or manual entry. There is no integrated camera. Administrators also manage users, competitions, publication, pricing, status and synchronization.
+- Guests can select seats before authentication. Only a confirmed server hold reserves them. Holds last up to ten minutes and checkout lasts up to fifteen minutes. Both windows end by kickoff. Repeating a hold does not reset its deadline. Recover active holds through GET /api/orders/holds and resume pending orders from order history.
+- MatchResponse exposes maxTicketsPerUser. The backend checks buyer capacity, current availability and accepted prices. For ambiguous payment results, reconcile the order before deciding whether another attempt is allowed.
+- Supporters can manage profiles, view orders, cancel eligible orders, access eligible QR tickets, list tickets for resale, withdraw listings, reserve tickets and resume purchases. The form caps resale prices at the original price. The server checks ownership and listing eligibility. Ticket details use the buyer’s actual purchase price.
+- ADMIN and MANAGEMENT can manage stadiums, zones, match pricing and popularity ratings. Both roles check tickets against a selected match. Enter the code or scan using a keyboard scanner. On supported secure browsers, the native camera detector can fill the code. Only explicit confirmation consumes a valid ticket. A duplicate scan refuses entry. User management, competition management and provider synchronization require ADMIN.
 - The original Power BI report is in `bi/`. Embedding requires a separately configured server endpoint. The dashboard uses no simulated KPI data.
 
 The client uses UTC timestamps and the browser clock. No server clock endpoint is provided. Check uncertain outcomes against order history before retrying. The forms display server errors and validation details.
@@ -54,4 +54,4 @@ npm run build
 npm run test:smoke
 ```
 
-The Playwright smoke script starts its own Vite server and intercepts API calls with fixtures. It uses installed Chrome or Edge on Windows, a browser selected via `CHROMIUM_PATH`, or Playwright Chromium (`npx playwright install chromium`). Set `SMOKE_WIDTH` to change the viewport width. Real Spring Boot, Docker, MySQL, Redis, concurrency and token renewal still need integration testing before production use.
+The Playwright smoke script starts its own Vite server and intercepts API calls with fixtures. It uses installed Chrome or Edge on Windows, a browser selected via `CHROMIUM_PATH`, or Playwright Chromium (`npx playwright install chromium`). Set `SMOKE_WIDTH` to change the viewport width. The backend Maven suite exercises Spring Boot with disposable MySQL and Redis containers. Verify the deployed client against a staging instance before release. Camera tests use a controlled video stream and detector. Verify scanning on a supported HTTPS device, including denied permissions and the manual fallback.

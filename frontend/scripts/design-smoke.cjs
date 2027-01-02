@@ -233,6 +233,19 @@ async function check() {
       assert.equal(await east.getAttribute("aria-pressed"), "true");
       const seat = page.getByRole("button", { name: /Row A, seat 1,/ });
       await seat.click();
+      await page.getByText(/Schematic stadium map/).waitFor();
+      const legend = page.getByRole("group", { name: "Seat availability key" });
+      for (const label of [
+        "Available",
+        "Selected",
+        "Your reservation",
+        "Temporarily held",
+        "Unavailable",
+        "Sold",
+      ])
+        await legend.getByText(label, { exact: true }).waitFor();
+      assert.match(await seat.getAttribute("aria-label"), /Selected/);
+      await capture("seat-selection");
       assert.match(
         await page.getByTestId("selection-summary").textContent(),
         /125\.00\s*DH/,

@@ -45,6 +45,13 @@ let refreshPromise = null,
 
 export const currentSession = () => session;
 
+// Keep bearer credentials out of component props, context and router state.
+export function currentAccount() {
+  if (!session) return null;
+  const { id, firstName, lastName, email, role } = session;
+  return { id, firstName, lastName, email, role };
+}
+
 export function saveSession(value, sameLogin = false, message = "") {
   if (value && !validSession(value)) throw new Error("Invalid session");
   if (!sameLogin) {
@@ -65,6 +72,9 @@ export function saveSession(value, sameLogin = false, message = "") {
 
 export const unwrap = (r) => (r.status === 204 ? null : r.data?.data);
 api.interceptors.request.use((c) => {
+  // Only the configured API may receive credentials, including on a retry.
+  if (c.baseURL !== api.defaults.baseURL || !/^\/(?![/\\])/.test(c.url))
+    throw new Error("Expected a relative API path");
   if (session?.accessToken && c.url !== "/auth/logout") {
     c.headers.Authorization = "Bearer " + session.accessToken;
     c._accountId = session.id;

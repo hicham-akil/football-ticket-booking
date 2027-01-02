@@ -43,15 +43,15 @@ export function Stadium({
             key={zoneId}
             data-zone={zoneId}
             fill={zoneColor(index)}
-            stroke="white"
-            strokeWidth={2}
+            stroke={active ? "var(--color-ink)" : "white"}
+            strokeWidth={active ? 3 : 2}
             className={
               "motion-safe:transition-opacity motion-safe:duration-150 " +
               (busy ? "" : "cursor-pointer")
             }
             opacity={highlight === zoneId ? 1 : active ? 0.95 : 0.23}
             onMouseEnter={() => onHighlight(zoneId)}
-            onClick={() => onChange(zoneId)}
+            onClick={() => !busy && onChange(zoneId)}
           >
             <title>{stands[index].zoneName}</title>
             {Array.from({ length: blocks }, (_, block) => {

@@ -307,7 +307,8 @@ class TicketingHttpAndConcurrencyIntegrationTest {
         // Seller cannot reserve own listing -> 409
         mockMvc.perform(post("/api/resale/" + listing2Id + "/reserve")
                         .header("Authorization", "Bearer " + user1Token))
-                .andExpect(status().isConflict());
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("OWN_LISTING"));
 
         // User2 reserves and sends declined payment
         mockMvc.perform(post("/api/resale/" + listing2Id + "/reserve")
@@ -543,6 +544,7 @@ class TicketingHttpAndConcurrencyIntegrationTest {
         var wrong = ticketService.validateQr(new QrValidationRequest(token, other.id()));
         assertThat(wrong.valid()).isFalse();
         assertThat(wrong.message()).contains("different match");
+        assertThat(wrong.code().name()).isEqualTo("WRONG_MATCH");
         assertThat(wrong.ticketId()).isNull();
         for (var paused : List.of(MatchStatus.SUSPENDED, MatchStatus.POSTPONED)) {
             matchAdmin.updateStatus(f.id(), new UpdateMatchStatusRequest(paused));

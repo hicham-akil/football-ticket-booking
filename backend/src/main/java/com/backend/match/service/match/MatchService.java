@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.PageRequest;
+import com.backend.common.ListSort;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -29,10 +29,6 @@ import java.util.Set;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class MatchService {
-
-    private static final Set<String> ALLOWED_SORT_FIELDS = Set.of(
-            "id", "kickoffAt", "season", "matchday", "status", "published"
-    );
 
     private final SeatRepository seatRepository;
     private final MatchRepository matchRepository;
@@ -90,8 +86,8 @@ public class MatchService {
             spec = spec.and(MatchSpecifications.kickoffTo(to));
         }
 
-        Sort sort = resolveSort(pageable.getSort());
-        Pageable sorted = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), sort);
+        ListSort.validate(pageable, "id", "kickoffAt", "season", "matchday", "status", "published");
+        Pageable sorted = ListSort.stable(pageable, Sort.by("kickoffAt", "id"));
 
         var page = matchRepository.findAll(spec, sorted);
         var ids = page.stream().map(Match::getId).toList();
@@ -102,19 +98,6 @@ public class MatchService {
         var configured = stadiumIds.isEmpty() ? Set.<Integer>of() : zones.configuredStadiums(stadiumIds);
         return PagedResponse.from(page.map(match -> matchMapper.toResponse(match, inventory.get(match.getId()), now,
                 match.getStadium() != null && configured.contains(match.getStadium().getId()))));
-    }
-
-    private Sort resolveSort(Sort requestedSort) {
-        if (requestedSort == null || requestedSort.isUnsorted()) {
-            return Sort.by("kickoffAt", "id").ascending();
-        }
-        for (Sort.Order order : requestedSort) {
-            if (!ALLOWED_SORT_FIELDS.contains(order.getProperty())) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                        "Unsupported sort field: " + order.getProperty());
-            }
-        }
-        return requestedSort.getOrderFor("id") == null ? requestedSort.and(Sort.by("id")) : requestedSort;
     }
 
     public MatchResponse getById(Integer id) {

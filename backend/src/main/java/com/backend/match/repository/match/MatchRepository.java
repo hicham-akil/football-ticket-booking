@@ -44,7 +44,6 @@ public interface MatchRepository extends JpaRepository<Match, Integer>, JpaSpeci
             select m.id, m.homeTeam.name, m.awayTeam.name from Match m
             where m.published = true and m.kickoffAt > :now
               and m.status in ('SCHEDULED', 'TIMED')
-            order by m.kickoffAt, m.id
             """)
     Page<MatchOption> findPublicOptions(java.time.LocalDateTime now, Pageable pageable);
 

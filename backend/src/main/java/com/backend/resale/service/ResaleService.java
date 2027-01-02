@@ -1,5 +1,6 @@
 package com.backend.resale.service;
 
+import com.backend.common.exception.BookingConflict;
 import com.backend.common.ListSort;
 
 import com.backend.common.exception.InvalidFieldException;
@@ -193,8 +194,7 @@ public class ResaleService {
 
         ResaleListing saved = resaleListingRepository.saveAndFlush(
                 ResaleListing.create(ticket, ticket.getOwner(), request.price()));
-        log.info("Resale listing created: id={}, ticketId={}, sellerId={}, price={}",
-                saved.getId(), ticket.getId(), userId, request.price());
+        log.info("Resale listing created: id={}", saved.getId());
         return resaleMapper.toResponse(
                 resaleListingRepository.findWithDetailsById(saved.getId()).orElse(saved));
     }
@@ -253,12 +253,12 @@ public class ResaleService {
         ResaleListing listing = lockListing(listingId);
 
         if (listing.getSeller().getId().equals(buyerId)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "You cannot buy your own resale listing");
+            throw new BookingConflict(BookingConflict.Code.OWN_LISTING, "You cannot buy your own resale listing");
         }
 
         LocalDateTime now = LocalDateTime.now(clock);
         if (listing.getStatus() != ResaleListingStatus.ACTIVE && !listing.expiredAt(now)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Resale listing is not available");
+            throw new BookingConflict(BookingConflict.Code.LISTING_UNAVAILABLE, "Resale listing is not available");
         }
 
         var match = listing.getTicket().getSeat().getMatch();
@@ -276,7 +276,7 @@ public class ResaleService {
         listing.setReservedUntil(deadline.isBefore(match.getKickoffAt()) ? deadline : match.getKickoffAt());
         resaleListingRepository.saveAndFlush(listing);
 
-        log.info("Resale listing reserved: id={}, buyerId={}", listingId, buyerId);
+        log.info("Resale listing reserved: id={}", listingId);
         return resaleMapper.toResponse(
                 resaleListingRepository.findWithDetailsById(listingId).orElse(listing));
     }
@@ -295,7 +295,7 @@ public class ResaleService {
                 return resaleMapper.toResponse(
                         resaleListingRepository.findWithDetailsById(listingId).orElse(listing));
             }
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Resale listing is already sold");
+            throw new BookingConflict(BookingConflict.Code.LISTING_UNAVAILABLE, "Resale listing is already sold");
         }
 
         LocalDateTime now = LocalDateTime.now(clock);
@@ -317,7 +317,7 @@ public class ResaleService {
         resaleListingRepository.findByPaymentReference(reference)
                 .filter(existing -> !existing.getId().equals(listingId))
                 .ifPresent(existing -> {
-                    throw new ResponseStatusException(HttpStatus.CONFLICT, "Payment reference already used");
+                    throw new BookingConflict(BookingConflict.Code.PAYMENT_REFERENCE_USED, "Payment reference already used");
                 });
 
         if (!request.accepted() && reference.equals(listing.getPaymentReference())
@@ -355,8 +355,7 @@ public class ResaleService {
 
         events.publishEvent(com.backend.order.service.BookingConfirmed.paid(
                 listing.getBuyer().getEmail(), "Resale #" + listingId, match, 1, listing.getPrice()));
-        log.info("Resale listing sold & ticket transferred: listingId={}, ticketId={}, buyerId={}",
-                listingId, ticket.getId(), buyerId);
+        log.info("Resale listing sold: id={}", listingId);
         return resaleMapper.toResponse(
                 resaleListingRepository.findWithDetailsById(listingId).orElse(listing));
     }
